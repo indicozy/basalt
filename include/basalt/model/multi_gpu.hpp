@@ -56,11 +56,14 @@ struct SplitSpec {
     std::vector<uint64_t> layer;        ///< per layer: its weights plus its KV and state at the context and slots
     std::vector<uint64_t> fixed;        ///< per card: what it holds whatever its layers (the main card's head, drafter, scratch)
     std::vector<uint64_t> room;         ///< per card: the bytes it has for the model, past its reserves
+    std::vector<uint64_t> floor;        ///< per layer: the bytes that cannot leave the card (empty: no layer may spill)
+    std::vector<uint64_t> floor_fixed;  ///< per card: added to `fixed` in the floor test only (the staging)
 };
 
 struct SplitCut {
     std::vector<int> first;             ///< per card: its first layer; card i runs [first[i], first[i + 1]), the last up to n
     std::vector<uint64_t> need;         ///< per card: fixed plus its layers
+    std::vector<uint8_t> spills;        ///< per card: its full need is over its room, and its floor fits (`SplitSpec::floor`)
     std::string error;                  ///< non-empty: no run (a card would hold nothing, or its part does not fit)
 };
 
@@ -68,7 +71,8 @@ struct SplitCut {
 /// shares of every card's bytes, fixed included (the head, the drafter, the scratch). Without `gpu-share`, when that
 /// cut does not fit, layers move onto a card that has room, the nearest such cut, and a cut that still does not fit is
 /// refused. `gpu-share` and --diag-gpu-cut stay as given. A card whose share is less than a layer would hold nothing
-/// and is refused; so is a card whose part does not fit its room, with its numbers.
+/// and is refused; so is a card whose part does not fit its room, with its numbers. With `SplitSpec::floor`, a card whose
+/// part does not fit may take it when its floor does; `spills` marks it.
 SplitCut split_cut(const GpuCards& c, const SplitSpec& s);
 
 /// "layers 0-29" of card `i` of a cut over `n_layers`.

@@ -187,12 +187,44 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
             }
         }
     }
-    for (size_t i = 0; i < n; ++i) {
-        const int e = i + 1 < n ? cut.first[i + 1] : L;
-        cut.need.push_back(fixed(i) + below[(size_t) e] - below[(size_t) cut.first[i]]);
+    // the bytes of card i under `first`, with `bel` the prefix sums of its layers' bytes and `fix` its fixed bytes
+    auto part = [&](const std::vector<int>& first, size_t i, const std::vector<uint64_t>& bel, uint64_t fix) {
+        const int e = i + 1 < n ? first[i + 1] : L;
+        return fix + bel[(size_t) e] - bel[(size_t) first[i]];
+    };
+    // A card over its room on its full bytes may still fit on its floor, when its experts may spill to RAM. The floor
+    // test takes the cut chosen above; when it does not fit, the nearest cut whose floors fit, as above.
+    std::vector<uint64_t> fbelow, ffix;
+    bool over = false;
+    for (size_t i = 0; i < n; ++i) over = over || part(cut.first, i, below, fixed(i)) > room(i);
+    if (over && !s.floor.empty()) {
+        if (s.floor.size() != (size_t) L) {
+            cut.error = "gpu-mode split: " + std::to_string(s.floor.size()) + " floors for " + std::to_string(L) + " layers";
+            return cut;
+        }
+        fbelow.assign((size_t) L + 1, 0);
+        for (int l = 0; l < L; ++l) fbelow[(size_t) l + 1] = fbelow[(size_t) l] + s.floor[(size_t) l];
+        for (size_t i = 0; i < n; ++i) ffix.push_back(fixed(i) + (i < s.floor_fixed.size() ? s.floor_fixed[i] : 0));
+        auto floor_fits = [&](const std::vector<int>& first) {
+            for (size_t i = 0; i < n; ++i)
+                if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
+            return true;
+        };
+        if (!floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
+            std::vector<uint64_t> rm(n);
+            for (size_t i = 0; i < n; ++i) rm[i] = room(i);
+            std::vector<int> moved = cut.first;
+            if (nearest_fit(L, n, fbelow, ffix, rm, cut.first, moved)) cut.first = std::move(moved);
+        }
     }
+    for (size_t i = 0; i < n; ++i) cut.need.push_back(part(cut.first, i, below, fixed(i)));
+    cut.spills.assign(n, 0);
     for (size_t i = 0; i < n; ++i)
         if (cut.need[i] > room(i)) {
+            if (!fbelow.empty() && part(cut.first, i, fbelow, ffix[i]) <= room(i)) {
+                cut.spills[i] = 1;
+                continue;
+            }
             cut.error = "gpu-mode split: " + c.cards[i].label + " takes " + cut_layers(cut, i, L) +
                         (c.diag_cut > 0 ? " at --diag-gpu-cut " + std::to_string(c.diag_cut) : " at share " + share_text(sh.of[i])) +
                         " and needs " + gib(cut.need[i]) + ", " + gib(room(i)) +

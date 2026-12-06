@@ -233,6 +233,66 @@ int main() {
         CHECK(cut.first == std::vector<int>({0, 1, 4}));
     }
 
+    // ---- split floor: a card over its room on its full bytes fits when its floor does (its experts may spill)
+    {
+        // (a) no floor: the refusal above, and no card spills
+        GpuCards c = two(GpuMode::Split);
+        c.given = {0.4, 0.6};
+        const SplitCut cut = split_cut(c, spec);
+        CHECK(!cut.error.empty() && cut.spills == std::vector<uint8_t>({0, 0}));
+    }
+    {
+        // (b) the floors of layers 18-47 (a quarter GiB each) fit card 1's room: no error, card 1 spills, the cut kept
+        SplitSpec s = spec;
+        s.floor.assign(48, GiB / 4);
+        GpuCards c = two(GpuMode::Split);
+        c.given = {0.4, 0.6};
+        const SplitCut cut = split_cut(c, s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 18}));
+        CHECK(cut.need[1] == 16 * GiB);
+        CHECK(cut.spills == std::vector<uint8_t>({0, 1}));
+    }
+    {
+        // (c) the floor fits nowhere at the share's cut but does one layer on: the cut moves there, and card 0 spills.
+        // gpu-share is not moved, so the same spec is refused.
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {30, 20};
+        s.floor = {1, 1, 1, 10, 10, 10};
+        GpuCards c = two(GpuMode::Split, GiB, GiB);
+        const SplitCut cut = split_cut(c, s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 4}));
+        CHECK(cut.need == std::vector<uint64_t>({40, 20}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+        c.given = {0.5, 0.5};
+        CHECK(!split_cut(c, s).error.empty());
+    }
+    {
+        // (d) the floor fits nowhere: the refusal names the card and its layers, and a floor list of the wrong length is refused
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {30, 20};
+        s.floor.assign(6, 10);
+        GpuCards c = two(GpuMode::Split, GiB, GiB);
+        const SplitCut cut = split_cut(c, s);
+        CHECK(!cut.error.empty() && cut.error.find("takes layers 3-5") != std::string::npos);
+        s.floor.assign(2, 1);
+        CHECK(split_cut(c, s).error == "gpu-mode split: 2 floors for 6 layers");
+    }
+    {
+        // (e) a spec that fits today: with a floor the cut, the need and no spill are the same as without it
+        SplitSpec s = spec;
+        s.floor.assign(48, GiB / 4);
+        const SplitCut with = split_cut(two(GpuMode::Split), s);
+        const SplitCut without = split_cut(two(GpuMode::Split), spec);
+        CHECK(with.error.empty() && with.first == without.first && with.need == without.need);
+        CHECK(with.spills == std::vector<uint8_t>({0, 0}));
+    }
+
     // ---- peer: the expert deal by share
     {
         // one peer takes what fits its room, hottest first, whatever its share
