@@ -950,9 +950,14 @@ public:
         if (cudaStreamSynchronize(stream_) != cudaSuccess)
             return {model::Status::Error, "inkling2: the session stream failed before resizing VRAM"};
         if (!feed_heat()) return wedged();
-        const bool fits = m_.resize_reserve((uint64_t) (mib < 0 ? std::max(m_.flags().vram_reserve_mib, 0) : mib) << 20);
+        const uint64_t mib_eff = (uint64_t) (mib < 0 ? std::max(m_.flags().vram_reserve_mib, 0) : mib);   // mib < 0: the start's reserve
+        int short_card = -1;
+        const bool fits = m_.resize_reserve(mib_eff << 20, short_card);
         expert_slots = m_.copies() ? expert_pairs() - m_.spill().spilled + m_.promoted() : -1;
-        if (!fits) return {model::Status::Error, "inkling2: the card cannot leave " + std::to_string(mib) + " MiB free: the experts it holds are not copies, or the copies could not go back"};
+        if (!fits) {
+            const std::string card = short_card >= 0 ? "CUDA" + std::to_string(m_.card_device(short_card)) : std::string("a card");
+            return {model::Status::Error, "inkling2: " + card + " cannot leave " + std::to_string(mib_eff) + " MiB free: the experts it holds are not copies, or the copies could not go back"};
+        }
         return {};
     }
 

@@ -533,7 +533,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         const auto kept_on = [&](int c) {
             return own_on(c) * (uint64_t) n_sess +
                    (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess) + batch_graphs_bytes(n_sess) + spare
-                           : shared_bytes(g, false, false, n_sess) + kCardSpare);
+                           : shared_bytes(g, false, false, n_sess) + spare_base);
         };
         const auto size_pool = [&](int c, uint64_t free_b) -> model::Result {
             const uint64_t kept = kept_on(c);
@@ -1027,10 +1027,11 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1);   // a slot's own beyond its caches (no layer on card 1)
     // the drafter (DSpark, as the load sizes it on card 0): its per-slot rings, its full layers' cells in the pool (once with the pool)
     const bool drafter = req.spec >= 2;
-    s.fixed = {kCardSpare + shared_bytes(g, drafter, true, n_sess) + batch_graphs_bytes(n_sess) +
+    const uint64_t spare_c = spare_ ? spare_ : kCardSpare;   // the asked reserve on both cards (card 0 and card 1 alike)
+    s.fixed = {spare_c + shared_bytes(g, drafter, true, n_sess) + batch_graphs_bytes(n_sess) +
                    (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
                    (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
-               kCardSpare + shared_bytes(g, false, false, n_sess) + slot_rest * n_sess};
+               spare_c + shared_bytes(g, false, false, n_sess) + slot_rest * n_sess};
     for (const model::GpuCards::Card& card : c.cards) {
         cudaSetDevice(card.device);
         size_t free_b = 0, total_b = 0;
@@ -1345,11 +1346,15 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
     // that leaves less than the flag asks is refused rather than served at a smaller reserve, so a --vram-reserve-mib
     // that cannot be met is never silently served
     if (spare_) {
-        size_t free_b = 0, total_b = 0;
-        if (cudaMemGetInfo(&free_b, &total_b) == cudaSuccess && free_b < spare_) {
-            return {model::Status::Error,
-                    "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) + " MiB cannot be met after loading: only " +
-                        std::to_string(free_b / kMiB) + " MiB free; lower --max-context or --spec, or use a bigger card"};
+        for (int c = 0; c < cards(); ++c) {
+            const OnCard on(*this, c);
+            size_t free_b = 0, total_b = 0;
+            if (basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b < spare_) {
+                return {model::Status::Error,
+                        "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) + " MiB cannot be met after loading on CUDA" +
+                            std::to_string(card_device(c)) + ": only " + std::to_string(free_b / kMiB) +
+                            " MiB free; lower --max-context or --spec, or use a bigger card"};
+            }
         }
     }
     if (copies()) {   // the sessions' buffers are in place (their caches back only what the pool gave them): the RAM experts
@@ -1448,9 +1453,9 @@ model::Result InklingModel::settle_start() {
     if (recount) log_copy_change("serving start", before, 0, true);
     for (int c = 0; c < cards(); ++c)
         if (spare_ && free_now[c] < spare_)
-            return {model::Status::Error, "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) +
-                                              " MiB cannot be met beside the server's buffers: only " + std::to_string(free_now[c] / kMiB) +
-                                              " MiB free; lower --max-context or --spec, or use a bigger card"};
+            return {model::Status::Error, "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) + " MiB cannot be met on CUDA" +
+                                              std::to_string(card_device(c)) + " beside the server's buffers: only " +
+                                              std::to_string(free_now[c] / kMiB) + " MiB free; lower --max-context or --spec, or use a bigger card"};
     start_settled_ = true;   // only a start that succeeded: a failed one reads the card again when called again
     return {};
 }
@@ -1611,8 +1616,9 @@ void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t t
         (unsigned long long) set);
 }
 
-bool InklingModel::resize_reserve(uint64_t free_bytes) {
+bool InklingModel::resize_reserve(uint64_t free_bytes, int& short_card) {
     const uint64_t want = std::max(spare_ ? spare_ : kCardSpare, free_bytes);
+    short_card = -1;
     // a resize is an order to look at each card again; every card must meet the reserve, or nothing moves
     uint64_t needed[2] = {};
     bool fits = true;
@@ -1621,7 +1627,10 @@ bool InklingModel::resize_reserve(uint64_t free_bytes) {
         needed[c] = room(c) < want ? want - room(c) : 0;
         const uint64_t reclaimable = promoted(c) > 0 && !lent_ && !cc_[c].retired && !wedged()
             ? (uint64_t) cc_[c].maps.size() * cc_[c].lay.gran : 0;
-        if (needed[c] > (has_spill_ ? reclaimable : 0)) fits = false;
+        if (needed[c] > (has_spill_ ? reclaimable : 0)) {
+            if (fits) short_card = c;
+            fits = false;
+        }
     }
     if (!has_spill_) {
         if (!fits || wedged()) return false;
@@ -1639,6 +1648,7 @@ bool InklingModel::resize_reserve(uint64_t free_bytes) {
         if (needed[c]) {
             uint64_t freed = 0;
             if (!demote(needed[c], freed, c)) {
+                short_card = c;
                 log_copy_change((event + " failed").c_str(), before);
                 return false;
             }
