@@ -99,6 +99,21 @@ uint64_t expert_stride(int gu_type, int d_type, uint64_t blob) {
     for (int t : {gu_type, d_type}) unit = std::lcm(unit, (uint64_t) ggml_type_size((ggml_type) t));
     return (blob + unit - 1) / unit * unit;
 }
+
+// Makes card `c` of a layer split the current device for a placement step; one card never switches.
+struct OnCard {
+    int prev = -1;
+    OnCard(const InklingModel& m, int c) {
+        if (m.cards() > 1) {
+            cudaGetDevice(&prev);
+            cudaSetDevice(m.card_device(c));
+        }
+    }
+    ~OnCard() {
+        if (prev >= 0) cudaSetDevice(prev);
+    }
+    OnCard(const OnCard&) = delete;
+};
 }  // namespace
 
 namespace {
@@ -1350,34 +1365,37 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
     return {};
 }
 
-bool InklingModel::copy_range() {
-    if (cc_[0].va) return true;
+bool InklingModel::copy_range(int c) {
+    CardCopies& k = cc_[c];
+    if (k.va) return true;
     const uint64_t gran = core::vmm::granularity();
     if (spill_.ram.empty() || !gran) return false;
     std::vector<uint64_t> strides;
-    for (const auto& [l, e] : spill_.ram) strides.push_back(layers_[(size_t) l].expert_stride);
-    cc_[0].lay.gran = gran;
-    cc_[0].reserved = copy_layout(strides, gran).bytes();
-    cc_[0].slots.reserve(strides.size());
-    cc_[0].lay.at.reserve(strides.size());
-    cc_[0].lay.end.reserve(strides.size());
-    cc_[0].va = core::vmm::reserve(cc_[0].reserved);
-    return cc_[0].va != nullptr;
+    for (const auto& [l, e] : spill_.ram) if (card_of(l) == c) strides.push_back(layers_[(size_t) l].expert_stride);
+    if (strides.empty()) return false;
+    k.lay.gran = gran;
+    k.reserved = copy_layout(strides, gran).bytes();
+    k.slots.reserve(strides.size());
+    k.lay.at.reserve(strides.size());
+    k.lay.end.reserve(strides.size());
+    k.va = core::vmm::reserve(k.reserved);
+    return k.va != nullptr;
 }
 
 // The granules past the last copy go back to the driver. One that could not be unmapped (or whose handle could not be
 // released) leaves the range in an unknown state: it stays tracked for the end, and the engine stops (wedge).
-bool InklingModel::trim_copies() {
-    const uint64_t gran = cc_[0].lay.gran, keep = cc_[0].lay.pages(promoted());
-    while (cc_[0].maps.size() > keep) {
-        if (!core::vmm::unmap(cc_[0].va + (cc_[0].maps.size() - 1) * gran, gran, cc_[0].maps.back())) {
-            cc_[0].retired = true;
+bool InklingModel::trim_copies(int c) {
+    CardCopies& k = cc_[c];
+    const uint64_t gran = k.lay.gran, keep = k.lay.pages(promoted(c));
+    while (k.maps.size() > keep) {
+        if (!core::vmm::unmap(k.va + (k.maps.size() - 1) * gran, gran, k.maps.back())) {
+            k.retired = true;
             wedge();
             basalt::log::error("basalt inkling2", "a granule of the expert copies could not be released; restart the engine");
             return false;
         }
-        cc_[0].maps.pop_back();
-        cc_[0].room += (int64_t) gran;
+        k.maps.pop_back();
+        k.room += (int64_t) gran;
     }
     return true;
 }
@@ -1416,15 +1434,17 @@ model::Result InklingModel::settle_start() {
     return {};
 }
 
-void InklingModel::sync_room() {
+void InklingModel::sync_room(int c) {
+    const OnCard on(*this, c);
     size_t free_b = 0, total_b = 0;
-    cc_[0].room = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b : 0;
+    cc_[c].room = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b : 0;
 }
 
-std::vector<size_t> InklingModel::copy_candidates() const {
+std::vector<size_t> InklingModel::copy_candidates(int c) const {
     const size_t ne = geo().n_expert;
     std::vector<size_t> pairs;
     for (const auto& [l, e] : spill_.ram) {
+        if (card_of(l) != c) continue;
         const size_t pair = (size_t) l * ne + e;
         if (!copy_[pair]) pairs.push_back(pair);
     }
@@ -1463,22 +1483,22 @@ bool InklingModel::publish_copy(size_t pair, const void* ptr) {
     return false;
 }
 
-uint64_t InklingModel::promote(uint64_t keep_free) {
-    if (cc_[0].retired || wedged() || (size_t) promoted() == spill_.ram.size()) return 0;
-    return promote_pairs(by_score_desc(heat_, copy_candidates()), keep_free + late_room());
+uint64_t InklingModel::promote(uint64_t keep_free, int c) {
+    if (cc_[c].retired || wedged() || (size_t) promoted() == spill_.ram.size()) return 0;
+    return promote_pairs(by_score_desc(heat_, copy_candidates(c)), keep_free + late_room(), c);
 }
 
-uint64_t InklingModel::copy_room_wanted(uint64_t keep_free) const {
-    if (!copies() || lent_ || cc_[0].retired || wedged()) return 0;
+uint64_t InklingModel::copy_room_wanted(uint64_t keep_free, int c) const {
+    if (!copies() || lent_ || cc_[c].retired || wedged()) return 0;
     uint64_t need = keep_free + late_room();
-    if (const std::vector<size_t> missing = copy_candidates(); !missing.empty()) {
-        need += cc_[0].lay.gran;   // the last granule's rounding
+    if (const std::vector<size_t> missing = copy_candidates(c); !missing.empty()) {
+        need += cc_[c].lay.gran;   // the last granule's rounding
         for (const size_t pair : missing) need += copy_stride(pair);
     }
-    return need > room() ? need - room() : 0;
+    return need > room(c) ? need - room(c) : 0;
 }
 
-uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free) {
+uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free, int c) {
     if (cc_[0].retired || wedged() || pairs.empty()) return 0;
     if (!copy_range()) {   // no address range for the copies (with virtual memory management): placement leaves its rule
         cc_[0].map_short = cc_[0].lay.gran != 0;
@@ -1654,7 +1674,7 @@ bool InklingModel::stage(int l, const uint8_t* want, void* stream, bool with_pee
     return true;
 }
 
-bool InklingModel::demote(uint64_t bytes, uint64_t& freed) {
+bool InklingModel::demote(uint64_t bytes, uint64_t& freed, int c) {
     freed = 0;
     if (wedged()) return false;
     if (cc_[0].slots.empty() || bytes == 0) return true;
@@ -1711,6 +1731,7 @@ bool InklingModel::demote(uint64_t bytes, uint64_t& freed) {
 }
 
 int InklingModel::rebalance(int max_swaps) {
+    if (cards() != 1) return 0;   // a split ranks by the load profile (no live heat)
     if (!copies() || lent_ || wedged() || cc_[0].retired || cc_[0].slots.empty() || max_swaps <= 0) return 0;
     const size_t ne = geo().n_expert;
     const auto plan = plan_swaps(heat_, cc_[0].slots, copy_candidates(),
