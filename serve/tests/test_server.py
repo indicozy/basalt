@@ -2275,7 +2275,7 @@ class LiveRate(unittest.TestCase):
         # 512 or more newly read tokens: the read rate, and no cache
         tm = request_timings(2000, 5, {"prompt_ms": 4000.0, "decode_ms": 500.0, "generated": 5})
         self.assertEqual(done_line(2, 2000, 5, "length", False, tm, 4.1, 9.0),
-                         "[server] s3 done  pp=2000/0c 4.0s 500t/s  tg=5 10.0t/s  ttft=4.1s  end=length")
+                         "[server] s3 done  pp=2000/0c 4.0s 500t/s  tg=5 10.0t/s  ttft=4.1s  end=length  hit=-  pcie=-")
         tm = request_timings(512, 5, {"prompt_ms": 1000.0, "decode_ms": 500.0, "generated": 5})
         self.assertIn(" 1.0s 512t/s", done_line(0, 512, 5, "stop", False, tm, 1.0, 9.0))
         tm = request_timings(511, 5, {"prompt_ms": 1000.0, "decode_ms": 500.0, "generated": 5})
@@ -2283,12 +2283,12 @@ class LiveRate(unittest.TestCase):
         # no drafting: no acc, no dl; a cancel
         tm = request_timings(3839, 10, {"prompt_ms": 30.0, "decode_ms": 200.0, "generated": 10, "reused": 3838})
         self.assertEqual(done_line(0, 3839, 10, "cancel", True, tm, 0.2, 50.0, 3.0),
-                         "[server] s1 done  pp=3839/3838c 0.0s  tg=10 50.0t/s  ttft=0.2s  end=cancelled")
+                         "[server] s1 done  pp=3839/3838c 0.0s  tg=10 50.0t/s  ttft=0.2s  end=cancelled  hit=-  pcie=-")
         # no engine clock: the wall rate from 16 tokens, no prompt timing
         self.assertEqual(done_line(0, 100, 0, "stop", False, None, None, 0.0),
-                         "[server] s1 done  pp=100/0c  tg=0  end=stop")
+                         "[server] s1 done  pp=100/0c  tg=0  end=stop  hit=-  pcie=-")
         self.assertEqual(done_line(None, 100, 7, "error", False, None, 0.5, 21.0),
-                         "[server] s? done  pp=100/0c  tg=7  ttft=0.5s  end=error")
+                         "[server] s? done  pp=100/0c  tg=7  ttft=0.5s  end=error  hit=-  pcie=-")
         self.assertIn("tg=20 21.0t/s", done_line(0, 100, 20, "stop", False, None, 0.5, 21.0))
 
     def live(self, rows, now):

@@ -2647,12 +2647,11 @@ def done_line(slot: int | None, prompt_total: int, generated: int, finish: str, 
     if ttft is not None:
         groups.append(f"ttft={ttft:.1f}s")
     groups.append("end=" + ("cancelled" if cancelled or finish == "cancel" else finish))
-    if hit is not None:
-        groups.append(f"hit={hit * 100:.1f}%")
-        if pcie is not None:
-            groups.append(f"pcie={pcie * 100:.1f}%")
-        if ssd:
-            groups.append(f"ssd={ssd * 100:.1f}%")
+    # the tallies are always on the line: "-" when the engine sent none for this request
+    groups.append(f"hit={hit * 100:.1f}%" if hit is not None else "hit=-")
+    groups.append(f"pcie={pcie * 100:.1f}%" if pcie is not None else "pcie=-")
+    if ssd:
+        groups.append(f"ssd={ssd * 100:.1f}%")
     return f"[server] {slot_tag(slot)} done  " + "  ".join(groups)
 
 
