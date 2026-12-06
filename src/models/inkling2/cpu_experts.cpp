@@ -321,8 +321,9 @@ std::unique_ptr<CpuExperts> CpuExperts::make(const InklingModel& m, std::string&
     int home = 0;
     cudaGetDevice(&home);
     const unsigned mapped = cudaHostAllocMapped | cudaHostAllocPortable;
+    const unsigned bell_flags = p.ndev > 1 ? mapped : cudaHostAllocMapped;   // one card: the bell as main allocates it
     bool ok = cudaSetDevice(p.dev[0]) == cudaSuccess &&
-              cudaHostAlloc((void**) &p.bell, sizeof(CpuBell), mapped) == cudaSuccess &&
+              cudaHostAlloc((void**) &p.bell, sizeof(CpuBell), bell_flags) == cudaSuccess &&
               cudaHostAlloc((void**) &p.input, (size_t) kBatchRows * kWidth * 4, mapped) == cudaSuccess &&
               cudaHostAlloc((void**) &p.ids, pairs * 4, mapped) == cudaSuccess &&
               cudaHostAlloc((void**) &p.out, pairs * kWidth * 4, mapped) == cudaSuccess;

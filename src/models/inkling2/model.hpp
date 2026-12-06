@@ -196,6 +196,7 @@ public:
     model::Result settle_start();
     /// Resizes the card's copies so that `free_bytes` are free: copies go back to RAM when short, return while there is
     /// room. False, with nothing moved, when even no copy at all leaves that much; false when the copies could not go back.
+    uint64_t reserve_floor() const;   // the free VRAM a card keeps at least: --vram-reserve-mib, else the card's own default
     bool resize_reserve(uint64_t free_bytes, int& short_card);   // short_card: the first card that could not meet it, -1 if none
     /// False when the copies could not all go back (a low `lend` then does not hold them off).
     bool lend(bool low);

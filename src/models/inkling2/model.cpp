@@ -1629,8 +1629,10 @@ void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t t
         (unsigned long long) set);
 }
 
+uint64_t InklingModel::reserve_floor() const { return spare_ ? spare_ : kCardSpare; }
+
 bool InklingModel::resize_reserve(uint64_t free_bytes, int& short_card) {
-    const uint64_t want = std::max(spare_ ? spare_ : kCardSpare, free_bytes);
+    const uint64_t want = std::max(reserve_floor(), free_bytes);
     short_card = -1;
     // a resize is an order to look at each card again; every card must meet the reserve, or nothing moves
     uint64_t needed[2] = {};
