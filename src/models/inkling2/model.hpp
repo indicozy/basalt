@@ -307,6 +307,7 @@ private:
     float* msg_queries_[2] = {};
     const model::LoadRequest* req_ = nullptr;   ///< what split_spec reads while plan_cards runs
     int cut_ = 0, second_ = -1;              ///< the layer split's cut (0: none) and the second card's device
+    int split_slots_ = 0;                    ///< the slots the split's cards hold (plan_cards; --max-running's count or fewer)
     std::vector<uint64_t> split_need_;       ///< the split's bytes on each card, as the cut counted them
     model::LoadRequest flags_;
     int device_ = 0, fd_ = -1;
