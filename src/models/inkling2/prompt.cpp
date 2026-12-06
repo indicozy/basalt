@@ -243,7 +243,7 @@ public:
             }
             routed_.assign((size_t) g_.n_expert, 0);
         }
-        // the next spilled visit after each step (a spill runs on the first card only)
+        // the next spilled visit after each step
         next_spill_.assign(walk_.steps.size(), -1);
         for (int si = (int) walk_.steps.size() - 1; si >= 0; --si) {
             next_spill_[(size_t) si] = first_spill_;
@@ -718,8 +718,9 @@ private:
             prompt_rows(b().pos, pos0, rows, b().dbounds, strm());
         }
         // a long chunk stages every RAM expert of a spilled layer: the copies need no routing, so they run ahead on the copy
-        // stream, each layer's once the spilled visit before it has read the staging
-        ahead_ = rows > kRoutedRows && first_spill_ >= 0;
+        // stream, each layer's once the spilled visit before it has read the staging. On a split a card 1 layer's copies would
+        // run on card 0's copy stream, so ahead staging is for one card only.
+        ahead_ = rows > kRoutedRows && first_spill_ >= 0 && m_.cards() == 1;
         fail_ = cudaSuccess;
         const bool prestaged = prestaged_;
         prestaged_ = false;
