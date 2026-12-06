@@ -566,6 +566,16 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         // profile's ranking (read when a card must spill or --expert-cache asks for one)
         const bool vmm = core::vmm::supported();
         const uint64_t vg = vmm ? core::vmm::granularity() : 0;
+        if (cut_ > 0 && vmm) {   // one granule for both cards: the pools and the experts' ranges are mapped with it on each card
+            uint64_t vg1 = 0;
+            {
+                const OnCard on(*this, 1);
+                vg1 = core::vmm::granularity();
+            }
+            if (vg1 != vg)
+                return fail("the two cards' VMM granularities differ (" + std::to_string(vg) + " and " + std::to_string(vg1) +
+                            " bytes), a layer split needs one");
+        }
         std::vector<uint64_t> stride;
         for (const LayerWeights& w : layers_) stride.push_back(w.expert_stride);
         uint64_t full = 0;
