@@ -134,6 +134,7 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
     for (int l = 0; l < L; ++l) below[(size_t) l + 1] = below[(size_t) l] + s.layer[(size_t) l];
     const Shares sh = shares_for(c, ShareUse::Split);
     cut.first.assign(n, 0);
+    double want0 = 0;   // the first card's share point (the floor block below)
     if (c.diag_cut > 0) {
         if (n != 2 || c.diag_cut >= L) {
             cut.error = "--diag-gpu-cut " + std::to_string(c.diag_cut) + ": expected a layer from 1 to " + std::to_string(L - 1) +
@@ -154,6 +155,7 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
         for (size_t i = 0; i + 1 < n; ++i) {
             // card i ends where cards 0..i come nearest their shares of every card's bytes, fixed included
             want += sh.of[i] * (double) total;
+            if (i == 0) want0 = want;
             fixed_upto += fixed(i);
             int best = cut.first[i];
             double best_off = -1;
@@ -210,6 +212,17 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
                 if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
             return true;
         };
+        // Two cuts sit beside the first card's share point. When both fit by floor, take the one that leaves less of
+        // the second card over its room, so the experts that go to RAM are the first card's (the user lists it first).
+        if (n == 2 && c.diag_cut == 0 && sh.from != "gpu-share" && floor_fits(cut.first)) {
+            const int b = cut.first[1];
+            const int alt = (double) (fixed(0) + below[(size_t) b]) > want0 ? b - 1 : b + 1;
+            auto over1 = [&](int x) {
+                const uint64_t need = fixed(1) + below[(size_t) L] - below[(size_t) x];
+                return need > room(1) ? need - room(1) : (uint64_t) 0;
+            };
+            if (alt >= 1 && alt < L && floor_fits({0, alt}) && over1(alt) < over1(b)) cut.first[1] = alt;
+        }
         if (!floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
             std::vector<uint64_t> rm(n);
             for (size_t i = 0; i < n; ++i) rm[i] = room(i);

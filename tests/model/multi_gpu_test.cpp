@@ -292,6 +292,45 @@ int main() {
         CHECK(with.error.empty() && with.first == without.first && with.need == without.need);
         CHECK(with.spills == std::vector<uint8_t>({0, 0}));
     }
+    {
+        // (f) no cut fits in full, and both cuts fit by floor (the share's cut 3, alt 4): the cut moves to 4, the one that
+        // leaves card 1 less over its room, so card 0 spills and card 1 does not. gpu-share (given) and a diagnostic cut
+        // are not moved.
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {25, 25};
+        s.floor.assign(6, 1);
+        GpuCards c = two(GpuMode::Split, GiB, GiB);
+        const SplitCut cut = split_cut(c, s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 4}));
+        CHECK(cut.need == std::vector<uint64_t>({40, 20}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+        c.given = {0.5, 0.5};
+        const SplitCut given = split_cut(c, s);
+        CHECK(given.first == std::vector<int>({0, 3}));
+        CHECK(given.spills == std::vector<uint8_t>({1, 1}));
+        c.given.clear();
+        c.diag_cut = 3;
+        const SplitCut diag = split_cut(c, s);
+        CHECK(diag.first == std::vector<int>({0, 3}));
+        CHECK(diag.spills == std::vector<uint8_t>({1, 1}));
+    }
+    {
+        // (g) no cut fits in full, and the share's cut 3 leaves card 1 as far over as cut 4 does (both 0 over): the cut
+        // stays at 3, the first card spills and card 1 does not
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {15, 30};
+        s.floor.assign(6, 1);
+        const SplitCut cut = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 3}));
+        CHECK(cut.need == std::vector<uint64_t>({30, 30}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+    }
 
     // ---- peer: the expert deal by share
     {
