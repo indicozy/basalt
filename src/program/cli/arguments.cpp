@@ -159,6 +159,9 @@ std::optional<int> parse_options(int argc, char** argv, CommonOptions& o, const 
         else if (a == "--prompt-timing") {
             basalt::core::diagnostics().prompt_timing = true;
         }
+        else if (a == "--split-pipeline") {
+            basalt::core::diagnostics().split_pipeline = true;
+        }
         else if (a == "--trace-ring" || a.rfind("--trace-ring=", 0) == 0) {
             const bool eq = a.size() > 12 && a[12] == '=';   // the value after the =
             std::string v = eq ? a.substr(13) : std::string("10");   // bare --trace-ring: 10 s of history

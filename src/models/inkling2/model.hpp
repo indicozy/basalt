@@ -451,6 +451,6 @@ uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, b
 /// The device bytes every session shares once on a card: the forward's scratch, the prompt path, the drafter's tap (the
 /// first card's) and, on the card that draws (`head`), the sampler's list for a request without a top-k limit. The
 /// batch-width part of the scratch follows `sessions`, the rows one window of the run can hold (plan_charge.hpp).
-uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions);
+uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions, int sets = 1);
 
 }  // namespace basalt::models::inkling2

@@ -1,5 +1,6 @@
 // src/models/inkling2/model.cpp - loads an Inkling 2 pack: every weight to the main card (with the layer split the later
 // layers' to the second), the embedding to mapped host memory, then the context sized from what the weights leave.
+#include "basalt/core/diag.hpp"
 #include "basalt/core/gpu_mem_info.hpp"
 #include "basalt/core/device_copy.hpp"
 #include "basalt/core/device.hpp"
@@ -171,10 +172,10 @@ uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, b
     return n;
 }
 
-uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions) {
+uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions, int sets) {
     // a lone slot never fills the batch width, so it is not charged the slab that width needs
     const int rows = plan_batch_rows(sessions);
-    return kSharedFixedMiB * kPlanMiB + shared_batch_slab(sessions) + prompt_bytes(g, drafter) +
+    return kSharedFixedMiB * kPlanMiB + shared_batch_slab(sessions) + prompt_bytes(g, drafter, sets) +
            (drafter ? dspark_tap_bytes(rows) + (32ull << 20) : 0) +   // PROMPT, DSPARK HOOKS
            (head ? kernels::sampler_wide_bytes((int) g.n_vocab) : 0);
 }
@@ -541,10 +542,12 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         // a position's bytes in card c's pool, granules aside
         const auto per_on = [&](int c) { return one_on(c, 2, 1) - one_on(c, 1, 1); };
         // what card c keeps beside its pool: the sessions' own buffers, what they share and the spare
+        // --split-pipeline: the split's prompt path holds a second chunk set on each card
+        const int split_sets = cut_ > 0 && basalt::core::diagnostics().split_pipeline ? 2 : 1;
         const auto kept_on = [&](int c) {
             return own_on(c) * (uint64_t) n_sess +
-                   (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess) + batch_graphs_bytes(n_sess) + spare
-                           : shared_bytes(g, false, false, n_sess) + spare_base);
+                   (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess, split_sets) + batch_graphs_bytes(n_sess) + spare
+                           : shared_bytes(g, false, false, n_sess, split_sets) + spare_base);
         };
         const auto size_pool = [&](int c, uint64_t free_b) -> model::Result {
             const uint64_t kept = kept_on(c);
@@ -1042,10 +1045,11 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     // the drafter (DSpark, as the load sizes it on card 0): its per-slot rings, its full layers' cells in the pool (once with the pool)
     const bool drafter = req.spec >= 2;
     const uint64_t spare_c = spare_ ? spare_ : kCardSpare;   // the asked reserve on both cards (card 0 and card 1 alike)
-    s.fixed = {spare_c + shared_bytes(g, drafter, true, n_sess) + batch_graphs_bytes(n_sess) +
+    const int split_sets = basalt::core::diagnostics().split_pipeline ? 2 : 1;   // --split-pipeline: a second chunk set per card
+    s.fixed = {spare_c + shared_bytes(g, drafter, true, n_sess, split_sets) + batch_graphs_bytes(n_sess) +
                    (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
                    (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
-               spare_c + shared_bytes(g, false, false, n_sess) + slot_rest * n_sess};
+               spare_c + shared_bytes(g, false, false, n_sess, split_sets) + slot_rest * n_sess};
     for (const model::GpuCards::Card& card : c.cards) {
         const OnDevice on(card.device);
         size_t free_b = 0, total_b = 0;

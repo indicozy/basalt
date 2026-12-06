@@ -86,9 +86,14 @@ struct Bufs {
     void *k_stage = nullptr, *v_stage = nullptr;
     float* tap = nullptr;        // DSpark prompt tap [4][chunk][E], carved inside the lane's arena (before ident)
     int32_t *pos = nullptr, *tokd = nullptr, *ident = nullptr, *dbounds = nullptr;
+    // the chunk sets (--split-pipeline: two): set j's role, tap, pos and dbounds. The fields above are the set in use (use_set).
+    float* roles[2][kBufs] = {};
+    float* taps[2] = {};
+    int32_t* poss[2] = {};
+    int32_t* dbs[2] = {};
 };
 
-void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false) {
+void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false, int sets = 1) {
     const size_t E = (size_t) g.n_embd, R = (size_t) chunk, P = R * (size_t) g.n_used;
     for (float*& p : b.role) p = c.take<float>(R * E);
     b.resid = c.take<float>(R * E);
@@ -146,6 +151,25 @@ void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false
     b.gsx = c.take<float>(R);
     b.tile_off = c.take<int32_t>((size_t) g.n_expert + 1);
     b.blk_off = c.take<int32_t>((size_t) g.n_expert + 1);
+    // set 0 is the set in use; a second set (sets == 2) is carved after the layout above, so sets == 1 keeps the layout
+    for (int i = 0; i < kBufs; ++i) b.roles[0][i] = b.role[i];
+    b.taps[0] = b.tap;
+    b.poss[0] = b.pos;
+    b.dbs[0] = b.dbounds;
+    if (sets == 2) {
+        for (float*& p : b.roles[1]) p = c.take<float>(R * E);
+        b.taps[1] = has_tap ? c.take<float>(4 * R * E) : nullptr;
+        b.poss[1] = c.take<int32_t>(R);
+        b.dbs[1] = c.take<int32_t>(2);
+    }
+}
+
+// Makes chunk set j the one the chunk's code reads (role, tap, pos, dbounds).
+inline void use_set(Bufs& b, int j) {
+    for (int i = 0; i < kBufs; ++i) b.role[i] = b.roles[j][i];
+    b.tap = b.taps[j];
+    b.pos = b.poss[j];
+    b.dbounds = b.dbs[j];
 }
 
 // One card's side of the prompt path: its chunk buffers, products and stream (the first card's: the reading session's).
@@ -156,6 +180,7 @@ struct Lane {
     mmq::Context mmq;
     cudaStream_t stream = nullptr;
     cudaEvent_t hand = nullptr;   // behind the card's half of a crossing
+    cudaEvent_t hand2 = nullptr;  // the second chunk set's crossing (--split-pipeline with two sets only)
     // a spill's card: the staging's copies run on `copy` while the visit before computes; `freed` follows the last spilled
     // visit's products over the staging, `staged` the next one's copies
     cudaStream_t copy = nullptr;
@@ -174,6 +199,7 @@ public:
             Lane& k = lane_[i];
             cudaSetDevice(k.device);
             if (k.hand) cudaEventDestroy(k.hand);
+            if (k.hand2) cudaEventDestroy(k.hand2);
             if (k.freed) cudaEventDestroy(k.freed);
             if (k.staged) cudaEventDestroy(k.staged);
             if (k.copy) cudaStreamDestroy(k.copy);
@@ -188,6 +214,7 @@ public:
         }
         cudaSetDevice(lane_[0].device);   // the main card's allocations
         if (hand_) cudaFreeHost(hand_);
+        if (tok_host_) cudaFreeHost(tok_host_);
         for (void* q : {(void*) px_nrm_, (void*) px_ids_, (void*) px_rw_, (void*) px_out_, (void*) px_cnt_})
             if (q) cudaFreeHost(q);
         if (row_ix_) cudaFree(row_ix_);
@@ -200,6 +227,7 @@ public:
     }
 
     bool init(std::string& err) {
+        sets_ = m_.cards() > 1 && basalt::core::diagnostics().split_pipeline ? 2 : 1;
         if (!walk(g_, walk_, err)) return false;
         {   // the runs of visits on each card (walk.hpp)
             std::vector<int> card_of((size_t) g_.n_layers);
@@ -220,6 +248,10 @@ public:
                 return false;
             }
             if (cudaEventCreateWithFlags(&lane_[i].hand, cudaEventDisableTiming) != cudaSuccess) {
+                err = "cannot create the prompt path's events";
+                return false;
+            }
+            if (sets_ == 2 && cudaEventCreateWithFlags(&lane_[i].hand2, cudaEventDisableTiming) != cudaSuccess) {
                 err = "cannot create the prompt path's events";
                 return false;
             }
@@ -266,12 +298,23 @@ public:
             size_t pulls = 0;
             for (const Segment& sg : segs_) pulls = std::max(pulls, sg.pull.size());
             tap_slot0_ = (int) pulls;
-            const size_t bytes = (pulls + kDsTargets) * (size_t) chunk_ * g_.n_embd * 4;
+            hand_stride_ = (pulls + kDsTargets) * (size_t) chunk_ * g_.n_embd;   // one set's floats
+            const size_t bytes = (size_t) sets_ * hand_stride_ * 4;
             if (cudaHostAlloc((void**) &hand_, bytes, cudaHostAllocPortable) != cudaSuccess) {
                 cudaGetLastError();
                 err = "cannot pin " + std::to_string(bytes >> 20) + " MiB for the layer split's prompt hand-offs";
                 return false;
             }
+            // page-locked token slots, one chunk per set (unused until chunks queue ahead)
+            const size_t tok_bytes = (size_t) sets_ * (size_t) chunk_ * 4;
+            if (cudaHostAlloc((void**) &tok_host_, tok_bytes, cudaHostAllocPortable) != cudaSuccess) {
+                cudaGetLastError();
+                err = "cannot pin the prompt path's token slots";
+                return false;
+            }
+            if (sets_ == 2)
+                basalt::log::info("basalt inkling2", "prompt pipeline: pinned host %.1f MiB (hand-offs and token slots, 2 chunk sets)",
+                                  (double) (bytes + tok_bytes) / (double) (1 << 20));
         }
         return true;
     }
@@ -298,6 +341,7 @@ public:
         if (arena_peer_dev_) { cudaFree(arena_peer_dev_); arena_peer_dev_ = nullptr; }
         if (lane_[1].stream) { cudaStreamDestroy(lane_[1].stream); lane_[1].stream = nullptr; }
         if (lane_[1].hand) { cudaEventDestroy(lane_[1].hand); lane_[1].hand = nullptr; }
+        if (lane_[1].hand2) { cudaEventDestroy(lane_[1].hand2); lane_[1].hand2 = nullptr; }
         if (lane_[1].mem) { cudaFree(lane_[1].mem); lane_[1].mem = nullptr; }
         cudaSetDevice(lane_[0].device);
         const size_t R = (size_t) chunk_, E = (size_t) g_.n_embd, P = R * (size_t) g_.n_used;
@@ -400,7 +444,7 @@ public:
     void carve_lane() {
         Carve c;
         c.base = static_cast<uint8_t*>(lane().mem);
-        carve(c, b(), g_, chunk_, cur_ == 0 && m_.dspark() != nullptr);
+        carve(c, b(), g_, chunk_, cur_ == 0 && m_.dspark() != nullptr, sets_);
         mmq::iota(b().ident, (int64_t) chunk_ * g_.n_used, strm());
         // the sorted entries past the ones a chunk fills (pairs another card computes are left out) read as row 0 of expert 0
         const size_t pair_bytes = (size_t) chunk_ * g_.n_used * 4;
@@ -481,13 +525,20 @@ public:
     bool init_lane(std::string& err) {
         const bool has_tap = cur_ == 0 && m_.dspark() != nullptr;
         Carve c;
-        carve(c, b(), g_, chunk_, has_tap);
+        carve(c, b(), g_, chunk_, has_tap, sets_);
+        if (sets_ == 2) {   // the second chunk set's share of the lane's arena (--split-pipeline)
+            Carve one;
+            Bufs b1;
+            carve(one, b1, g_, chunk_, has_tap, 1);
+            basalt::log::info("basalt inkling2", "prompt pipeline: second chunk set %.1f MiB on card %d",
+                              (double) (c.at - one.at) / (double) (1 << 20), lane_device(cur_));
+        }
         if (cur_ == 0 && wide_possible()) {
             // the arena in a range of the wide chunk's size, backed as far as the chunk of kPromptChunk rows needs; a long
             // read backs the rest while it runs
             Carve w;
             Bufs wb;
-            carve(w, wb, g_, kWidePromptChunk, has_tap);
+            carve(w, wb, g_, kWidePromptChunk, has_tap, sets_);
             const uint64_t gran = core::vmm::granularity();
             narrow_bytes_ = (c.at + gran - 1) / gran * gran;
             wide_bytes_ = (w.at + gran - 1) / gran * gran;
@@ -1332,6 +1383,9 @@ private:
     int32_t* arena_main_dev_ = nullptr;   // main card: the take-aware main table, uploaded for an interior take
     int32_t* arena_peer_dev_ = nullptr;   // second card: the take-aware peer table, uploaded for an interior take
     float* hand_ = nullptr;       // the layer split: page-locked slots of a chunk's rows crossing between the cards
+    size_t hand_stride_ = 0;      // one chunk set's crossing floats in hand_
+    int32_t* tok_host_ = nullptr; // page-locked: one chunk's tokens per set, for the pipeline's staged uploads (unused yet)
+    int sets_ = 1;                // chunk buffer sets per card: 2 under --split-pipeline on two cards
     int tap_slot0_ = 0;           // the first drafter tap's slot
     cudaEvent_t done_[2] = {};
     int32_t* routed_ids_ = nullptr;   // page-locked: a short chunk's pairs' expert ids, as the router chose them
@@ -1355,10 +1409,10 @@ std::unique_ptr<PromptRunner> make_prompt(InklingModel& m, void* stream, std::st
     return p;
 }
 
-uint64_t prompt_bytes(const Geometry& g, bool drafter) {
+uint64_t prompt_bytes(const Geometry& g, bool drafter, int sets) {
     Carve c;
     Bufs b;
-    carve(c, b, g, kPromptChunk, drafter);
+    carve(c, b, g, kPromptChunk, drafter, sets);
     return (uint64_t) c.at + kMmqSpare;
 }
 
