@@ -220,7 +220,7 @@ caches, rings and drafter context, its batch windows sized for N (16 rows a slot
 outside `gpu-mode split`, the slots whose own buffers and the batch's shared ones do not fit beside one conversation of the whole `--max-context`
 (with every expert that must leave in RAM) are not made, and the start log says how many were (a layer split does the same over its two cards);
 the forward's scratch, the prompt path and the drafter's tap are one for all of them. A slot's rings come from the KV pool
-while it holds a conversation, so idle slots leave the card to the expert copies. A slot alone drafts as the solo loop does
+while it holds a conversation, so idle slots leave the card to the expert copies. On a layer split, the slot count includes every expert that must leave in RAM, counted per card. A slot alone drafts as the solo loop does
 (prompt lookup beside the drafter, a long match taking the window, confident drafts continued from the conversation). The busy slots decode together, one pass through the weights of up to 8 rows
 ([batched decoding](../architecture/batching.md)), the rows going to the drafts likeliest kept. Their full visits' cells come
 from the card's KV pool as each conversation grows, and a new request's prompt reads in 4,096-row chunks of the canonical
@@ -262,10 +262,10 @@ checkerboard (8 x 8 squares of 204 and 153), as the model saw in training; the m
 
 ## Limits
 
-- Two cards: peer (the spilled experts on the second card) or split (never with experts in RAM), no third card. Experts in RAM run on the CPU,
+- Two cards: peer (the spilled experts on the second card) or split (each card sends the least routed experts of its own layers to RAM when its share does not fit, and takes them back when it has room), no third card. Experts in RAM run on the CPU,
   so a spilled card decodes slower than a full one: an RTX 5060 Ti alone at 180 W with a Ryzen 9 9950X and about 1,100 experts in RAM decodes conversation at 59 tok/s,
   struct at 118 and prose at 53, about 2.6 times as fast as reading them over the bus; prompts read as on a full card (2,430 tok/s
-  at 16K).
+  at 16K). On a split, the copies keep the order of the load profile. They do not follow the live routing.
 - The server's `decode expert cache hit rate` counts a lookup as a hit when its expert was on a GPU when it ran, the second
   card's included (a copy that moves later leaves its past lookups where they were); the engine's `experts: ... on the card, ... on GPU 1, ... on the CPU` line at the end of a session splits them.
 - No video.
