@@ -577,16 +577,21 @@ private:
             cudaSetDevice(lane_[0].device);
         }
     }
-    // The layer split: the chunk crosses from card `from` to segment `sg`'s card, which waits for it and takes the row
-    // buffers it reads that were last written on `from`, through the page-locked slots.
-    void cross(int from, const Segment& sg, int rows) {
+    // The layer split: the chunk crosses from card `from` to segment `next`'s card. send() copies the row buffers that
+    // `next` reads off `from`, through the page-locked slots, and records the event the receiver waits on.
+    void send(int from, const Segment& next, int rows) {
+        Lane& a = lane_[from];
+        const size_t n = (size_t) rows * g_.n_embd, slot = (size_t) chunk_ * g_.n_embd;
+        cudaSetDevice(a.device);
+        for (size_t i = 0; i < next.pull.size(); ++i)
+            cudaMemcpyAsync(hand_ + i * slot, a.b.role[(int) next.pull[i]], n * 4, cudaMemcpyDeviceToHost, a.stream);
+        cudaEventRecord(a.hand, a.stream);
+    }
+    // recv() is the other half: segment `sg`'s card waits for the chunk sent from card `from` and takes the row buffers it reads.
+    void recv(int from, const Segment& sg, int rows) {
         Lane& a = lane_[from];
         Lane& k = lane_[sg.card];
         const size_t n = (size_t) rows * g_.n_embd, slot = (size_t) chunk_ * g_.n_embd;
-        cudaSetDevice(a.device);
-        for (size_t i = 0; i < sg.pull.size(); ++i)
-            cudaMemcpyAsync(hand_ + i * slot, a.b.role[(int) sg.pull[i]], n * 4, cudaMemcpyDeviceToHost, a.stream);
-        cudaEventRecord(a.hand, a.stream);
         cudaSetDevice(k.device);
         cudaStreamWaitEvent(k.stream, a.hand, 0);
         for (size_t i = 0; i < sg.pull.size(); ++i)
@@ -757,8 +762,8 @@ private:
         return e == cudaSuccess;
     }
 
-    // One chunk of `rows` rows at pos0..: the embedding, the visits, the caches.
-    bool chunk(const int32_t* tokens, const float* emb, int rows, int64_t pos0, std::string& err) {
+    // The chunk's rows on each card: their positions, the ahead staging and the embedding.
+    bool begin_chunk(const int32_t* tokens, const float* emb, int rows, int64_t pos0, std::string& err) {
         const int E = g_.n_embd;
         for (int i = m_.cards() - 1; i >= 0; --i) {   // each card its rows' positions, the first card's last: it starts
             cur_ = i;
@@ -784,26 +789,31 @@ private:
             bk::iq_embed_rows(kTypeBF16, m_.embedding(), (size_t) E * 2, b().tokd, rows, E, b().mix, strm());
             bk::rms_norm_rows(b().mix, m_.embed_norm(), rows, E, g_.rms_eps, x0, strm());
         }
-        for (size_t gi = 0; gi < segs_.size(); ++gi) {   // one segment on one card; the layer split's crossings between
-            const Segment& sg = segs_[gi];
-            if (gi > 0) cross(segs_[gi - 1].card, sg, rows);
-            for (size_t si = sg.s0; si < sg.s1; ++si) {
-                const Step& s = walk_.steps[si];
-                if (beside_ && si % kBesideSteps == 0)   // a slice's share of the step budget (model/beside.hpp)
-                    model::beside_take(((int64_t) rows * std::min<int64_t>(kBesideSteps, (int64_t) walk_.steps.size() - (int64_t) si) +
-                                        (int64_t) walk_.steps.size() - 1) / (int64_t) walk_.steps.size());
-                if (const int k = ds_->slot_of_visit(s.visit); k >= 0) {   // the drafter's features: the visit's input rows
-                    if (cur_ == 0) cudaMemcpyAsync(ds_->tap(k), buf(s.hid), (size_t) rows * E * 4, cudaMemcpyDeviceToDevice, strm());
-                    else tap_across(k, buf(s.hid), rows);
-                }
-                step_ = (int) si;
-                if (!layer(s, rows, pos0)) {
-                    err = fail_why_.empty() ? staging_failed() : fail_why_;
-                    return false;
-                }
+        return true;
+    }
+
+    // one segment on one card; the layer split's crossings between
+    bool stage(size_t gi, int rows, int64_t pos0, std::string& err) {
+        const int E = g_.n_embd;
+        const Segment& sg = segs_[gi];
+        if (gi > 0) recv(segs_[gi - 1].card, sg, rows);
+        for (size_t si = sg.s0; si < sg.s1; ++si) {
+            const Step& s = walk_.steps[si];
+            if (beside_ && si % kBesideSteps == 0)   // a slice's share of the step budget (model/beside.hpp)
+                model::beside_take(((int64_t) rows * std::min<int64_t>(kBesideSteps, (int64_t) walk_.steps.size() - (int64_t) si) +
+                                    (int64_t) walk_.steps.size() - 1) / (int64_t) walk_.steps.size());
+            if (const int k = ds_->slot_of_visit(s.visit); k >= 0) {   // the drafter's features: the visit's input rows
+                if (cur_ == 0) cudaMemcpyAsync(ds_->tap(k), buf(s.hid), (size_t) rows * E * 4, cudaMemcpyDeviceToDevice, strm());
+                else tap_across(k, buf(s.hid), rows);
+            }
+            step_ = (int) si;
+            if (!layer(s, rows, pos0)) {
+                err = fail_why_.empty() ? staging_failed() : fail_why_;
+                return false;
             }
         }
-        if (ds_->on()) {   // and every row's final normed state, then the rows' context keys and values
+        if (gi + 1 < segs_.size()) send(sg.card, segs_[gi + 1], rows);
+        if (gi + 1 == segs_.size() && ds_->on()) {   // and every row's final normed state, then the rows' context keys and values
             MixStates st;
             for (int i = 0; i < walk_.n_blocks; ++i) st.s[st.n++] = buf(walk_.blocks[i]);
             st.s[st.n++] = buf(walk_.final_hid);
@@ -819,12 +829,24 @@ private:
             ps.ident = b().ident;
             ds_->commit_prompt(b().pos, rows, lane().mmq, ps, strm());
         }
+        return true;
+    }
+
+    bool finish_chunk(std::string& err) {
         const cudaError_t e = cudaGetLastError();
         if (e != cudaSuccess) {
             err = std::string("CUDA: ") + cudaGetErrorString(e);
             return false;
         }
         return true;
+    }
+
+    // One chunk of `rows` rows at pos0..: the embedding, the visits, the caches.
+    bool chunk(const int32_t* tokens, const float* emb, int rows, int64_t pos0, std::string& err) {
+        if (!begin_chunk(tokens, emb, rows, pos0, err)) return false;
+        for (size_t gi = 0; gi < segs_.size(); ++gi)
+            if (!stage(gi, rows, pos0, err)) return false;
+        return finish_chunk(err);
     }
 
     // x (rows of `cols` values) as MMQ's q8_1 rows for products of `type`
