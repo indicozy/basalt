@@ -16,7 +16,9 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cctype>
 #include <cstring>
+#include <unistd.h>
 
 namespace basalt::program::cli {
 
@@ -150,6 +152,34 @@ std::optional<int> start(int argc, char** argv, std::unique_ptr<CommonOptions>& 
         if (const auto code = parse_options(argc, argv, *out, adapter)) return *code;
     }
     CommonOptions& o = *out;
+    // one line per start: which process, which build, which pack and argv, for reading an engine log later
+    {
+        // secrets and prompt text never reach the log: the value after a sensitive flag, or the part after = in --flag=value
+        const auto sensitive = [](std::string f) {
+            for (char& c : f) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return f == "-p" || f.find("key") != std::string::npos || f.find("token") != std::string::npos ||
+                   f.find("secret") != std::string::npos || f.find("pass") != std::string::npos ||
+                   f.find("auth") != std::string::npos || f.find("prompt") != std::string::npos ||
+                   f.find("system") != std::string::npos;
+        };
+        std::string joined;
+        for (int i = 0; i < argc; ++i) {
+            const std::string a = argv[i];
+            std::string shown = a;
+            const size_t eq = a.find('=');
+            if (a.rfind("-", 0) == 0 && eq != std::string::npos && sensitive(a.substr(0, eq))) {
+                shown = a.substr(0, eq) + "=<redacted>";
+            } else if (a.rfind("-", 0) == 0 && sensitive(a)) {   // flags only: a path such as monkey.basalt is not a flag
+                if (i + 1 < argc && argv[i + 1][0] != '-') {
+                    shown = a + " <redacted>";
+                    ++i;
+                }
+            }
+            joined += std::string(joined.empty() ? "" : " ") + shown;
+        }
+        basalt::log::info("basalt", "engine start: pid %d, version %s, model %s, argv: %s",
+                          static_cast<int>(getpid()), BASALT_VERSION, o.model.c_str(), joined.c_str());
+    }
     if (adapter != nullptr) {
         if (o.gpu_plan) o.plan_spec = adapter->planned_spec(o);
         pack_tokens(*adapter, o);
