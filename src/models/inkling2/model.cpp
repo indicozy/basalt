@@ -181,8 +181,11 @@ InklingModel::~InklingModel() {
     }
     if (!peer_bufs_.empty()) cudaSetDevice(device_);
     for (void* p : dev_) cudaFree(p);
-    for (size_t g = 0; g < cc_[0].maps.size(); ++g) core::vmm::unmap(cc_[0].va + g * cc_[0].lay.gran, cc_[0].lay.gran, cc_[0].maps[g]);
-    if (cc_[0].va) core::vmm::release_range(cc_[0].va, cc_[0].reserved);
+    for (int c = 0; c < cards(); ++c) {
+        const OnCard on(*this, c);
+        for (size_t g = 0; g < cc_[c].maps.size(); ++g) core::vmm::unmap(cc_[c].va + g * cc_[c].lay.gran, cc_[c].lay.gran, cc_[c].maps[g]);
+        if (cc_[c].va) core::vmm::release_range(cc_[c].va, cc_[c].reserved);
+    }
     if (loan_stage_) {
         core::vmm::unmap_only(loan_stage_, loan_stage_bytes_);
         core::vmm::release_range(loan_stage_, loan_stage_bytes_);
@@ -1484,8 +1487,10 @@ bool InklingModel::publish_copy(size_t pair, const void* ptr) {
 }
 
 uint64_t InklingModel::promote(uint64_t keep_free, int c) {
-    if (cc_[c].retired || wedged() || (size_t) promoted() == spill_.ram.size()) return 0;
-    return promote_pairs(by_score_desc(heat_, copy_candidates(c)), keep_free + late_room(), c);
+    if (cc_[c].retired || wedged()) return 0;
+    const std::vector<size_t> missing = copy_candidates(c);
+    if (missing.empty()) return 0;
+    return promote_pairs(by_score_desc(heat_, missing), keep_free + late_room(), c);
 }
 
 uint64_t InklingModel::copy_room_wanted(uint64_t keep_free, int c) const {
@@ -1499,27 +1504,29 @@ uint64_t InklingModel::copy_room_wanted(uint64_t keep_free, int c) const {
 }
 
 uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free, int c) {
-    if (cc_[0].retired || wedged() || pairs.empty()) return 0;
-    if (!copy_range()) {   // no address range for the copies (with virtual memory management): placement leaves its rule
-        cc_[0].map_short = cc_[0].lay.gran != 0;
+    if (cc_[c].retired || wedged() || pairs.empty()) return 0;
+    const OnCard on(*this, c);
+    CardCopies& k = cc_[c];
+    if (!copy_range(c)) {   // no address range for the copies (with virtual memory management): placement leaves its rule
+        k.map_short = k.lay.gran != 0;
         return 0;
     }
     if (!join_placement()) return 0;
     const size_t ne = geo().n_expert;
-    const uint64_t gran = cc_[0].lay.gran;
+    const uint64_t gran = k.lay.gran;
     uint64_t moved = 0;
     for (const size_t pair : pairs) {
         const uint64_t stride = copy_stride(pair);
-        const uint64_t start = cc_[0].lay.end.empty() ? 0 : CopyLayout::aligned(cc_[0].lay.end.back());
-        const uint64_t mapped = (uint64_t) cc_[0].maps.size() * gran, end = start + stride;
+        const uint64_t start = k.lay.end.empty() ? 0 : CopyLayout::aligned(k.lay.end.back());
+        const uint64_t mapped = (uint64_t) k.maps.size() * gran, end = start + stride;
         const uint64_t grow = end > mapped ? (end - mapped + gran - 1) / gran * gran : 0;
-        if (room() < keep_free + grow) break;
+        if (room(c) < keep_free + grow) break;
         bool mapped_ok = true, out_of_memory = false;
         for (uint64_t g = 0; g < grow && mapped_ok; g += gran) {
-            const unsigned long long h = core::vmm::map(cc_[0].va + mapped + g, gran, &out_of_memory);
+            const unsigned long long h = core::vmm::map(k.va + mapped + g, gran, &out_of_memory);
             if (h) {
-                cc_[0].maps.push_back(h);
-                cc_[0].room -= (int64_t) gran;
+                k.maps.push_back(h);
+                k.room -= (int64_t) gran;
             } else {
                 mapped_ok = false;
             }
@@ -1530,42 +1537,49 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
             return moved;
         }
         if (!mapped_ok) {   // the card had less free memory than counted: the copies stop here and the count follows the card
-            cc_[0].map_short = true;
+            k.map_short = true;
             break;
         }
-        uint8_t* ptr = cc_[0].va + start;
+        uint8_t* ptr = k.va + start;
         if (basalt::core::device_copy(ptr, copy_source(pair), stride, cudaMemcpyDefault) != cudaSuccess) {
             wedge();
             basalt::log::error("basalt inkling2", "an expert copy upload failed; restart the engine");
             return moved;
         }
         if (!publish_copy(pair, ptr)) return moved;
-        cc_[0].lay.append(stride);
-        cc_[0].slots.push_back(pair);
+        k.lay.append(stride);
+        k.slots.push_back(pair);
         copy_[pair] = ptr;
         ++layer_copies_[pair / ne];
         moved += stride;
     }
-    if (join_placement()) trim_copies();   // a step that stopped part-way leaves no granule behind
-    if (cc_[0].map_short) {   // the count follows the card, and copies go back until it keeps `keep_free` free again
-        sync_room();
-        give_back(keep_free, [&] { return room(); }, [&] { return promoted(); },
-                  [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed); });
+    if (join_placement()) trim_copies(c);   // a step that stopped part-way leaves no granule behind
+    if (k.map_short) {   // the count follows the card, and copies go back until it keeps `keep_free` free again
+        sync_room(c);
+        give_back(keep_free, [&] { return room(c); }, [&] { return promoted(c); },
+                  [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed, c); });
     }
     return moved;
 }
 
 void InklingModel::note_shortage(const std::string& where) {
-    if (std::exchange(cc_[0].map_short, false))
+    const bool a = std::exchange(cc_[0].map_short, false), b = std::exchange(cc_[1].map_short, false);
+    if (a || b)
         basalt::log::warn("basalt inkling2", "elastic spill: placement changed by a memory shortage at %s", where.c_str());
 }
 
 void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t to_map, bool always, bool warning) const {
     const int64_t after = card_copies();
     if (before == after && !always && !wedged()) return;
-    size_t free_b = 0, total_b = 0;
-    const std::string free_mib = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess
-        ? std::to_string(free_b / kMiB) : "unknown";
+    std::string free_mib;
+    uint64_t paid = 0;
+    for (int c = 0; c < cards(); ++c) {
+        const OnCard on(*this, c);
+        size_t free_b = 0, total_b = 0;
+        free_mib += (c ? "/" : "") + (basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess
+                                          ? std::to_string(free_b / kMiB) : std::string("unknown"));
+        paid += (uint64_t) cc_[c].maps.size() * cc_[c].lay.gran;
+    }
     const auto log = warning || wedged() ? basalt::log::warn : basalt::log::info;
     // which experts have a copy, paid or loaned, as one number: equal runs log equal sets
     uint64_t set = 1469598103934665603ull;
@@ -1574,7 +1588,7 @@ void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t t
     log("basalt inkling2", "elastic spill: %s; expert copies %lld -> %lld%s (%lld loaned after); "
         "%s MiB free, %.2f MiB paid mapped, %.2f MiB to map; copy set %016llx",
         event, (long long) before, (long long) after, wedged() ? " (tracked; placement unconfirmed)" : "",
-        (long long) loaned(), free_mib.c_str(), (double) cc_[0].maps.size() * cc_[0].lay.gran / kMiB, (double) to_map / kMiB,
+        (long long) loaned(), free_mib.c_str(), (double) paid / kMiB, (double) to_map / kMiB,
         (unsigned long long) set);
 }
 
@@ -1677,10 +1691,12 @@ bool InklingModel::stage(int l, const uint8_t* want, void* stream, bool with_pee
 bool InklingModel::demote(uint64_t bytes, uint64_t& freed, int c) {
     freed = 0;
     if (wedged()) return false;
-    if (cc_[0].slots.empty() || bytes == 0) return true;
+    CardCopies& k = cc_[c];
+    if (k.slots.empty() || bytes == 0) return true;
+    const OnCard on(*this, c);
     const size_t ne = geo().n_expert;
-    const uint64_t mapped = cc_[0].maps.size(), gran = cc_[0].lay.gran;
-    const std::vector<size_t> held = by_score_desc(heat_, cc_[0].slots);
+    const uint64_t mapped = k.maps.size(), gran = k.lay.gran;
+    const std::vector<size_t> held = by_score_desc(heat_, k.slots);
     // The aligned sizes add up to the same granule count in rank order and in packed slot order.
     CopyLayout ranked;
     ranked.gran = gran;
@@ -1691,19 +1707,19 @@ bool InklingModel::demote(uint64_t bytes, uint64_t& freed, int c) {
 
     if (!join_placement()) return false;
     // Clear evicted entries first. Keep the survivors in slot order so each moves only left and cannot overwrite a later source.
-    for (const size_t pair : cc_[0].slots)
+    for (const size_t pair : k.slots)
         if (evict[pair] && !publish_copy(pair, nullptr)) return false;
 
     size_t keep = 0;
     uint64_t end = 0;
-    for (const size_t pair : cc_[0].slots) {
+    for (const size_t pair : k.slots) {
         if (evict[pair]) {
             copy_[pair] = nullptr;
             --layer_copies_[pair / ne];
             continue;
         }
         const uint64_t start = CopyLayout::aligned(end), stride = copy_stride(pair);
-        uint8_t* dst = cc_[0].va + start;
+        uint8_t* dst = k.va + start;
         if (dst != copy_[pair]) {
             // Device copies cannot overlap; the original RAM blob is still available.
             const bool overlaps = dst + stride > static_cast<uint8_t*>(copy_[pair]);
@@ -1716,17 +1732,17 @@ bool InklingModel::demote(uint64_t bytes, uint64_t& freed, int c) {
             copy_[pair] = dst;
         }
         end = start + stride;
-        cc_[0].slots[keep] = pair;
-        cc_[0].lay.at[keep] = start;
-        cc_[0].lay.end[keep++] = end;
+        k.slots[keep] = pair;
+        k.lay.at[keep] = start;
+        k.lay.end[keep++] = end;
     }
-    if (keep != cc_[0].slots.size()) ++epoch_;
-    cc_[0].slots.resize(keep);
-    cc_[0].lay.at.resize(keep);
-    cc_[0].lay.end.resize(keep);
+    if (keep != k.slots.size()) ++epoch_;
+    k.slots.resize(keep);
+    k.lay.at.resize(keep);
+    k.lay.end.resize(keep);
     if (!join_placement()) return false;
-    const bool ok = trim_copies();
-    freed = (mapped - (uint64_t) cc_[0].maps.size()) * gran;
+    const bool ok = trim_copies(c);
+    freed = (mapped - (uint64_t) k.maps.size()) * gran;
     return ok;
 }
 
