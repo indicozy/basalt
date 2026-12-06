@@ -7,6 +7,7 @@
 // (the chunk's keys are staged, then its last positions moved in) and the convolution rings' last kConvRing positions.
 #include "models/inkling2/prompt.hpp"
 
+#include "basalt/core/diag.hpp"
 #include "basalt/core/progress.hpp"
 #include "basalt/core/vmm.hpp"
 #include "basalt/kernels/dense_ops.hpp"
@@ -30,7 +31,9 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <stdexcept>
 #include <utility>
 
@@ -531,24 +534,24 @@ public:
     }
 
     model::Result read(const model::PrefillRequest& r, std::vector<int32_t>& hist, const std::vector<VisitCache>& caches,
-                       DsparkHook& dspark, void* stream, const Prepare& prepare) override {
+                       DsparkHook& dspark, void* stream, const Prepare& prepare, int slot) override {
         bind(caches, dspark, stream);
         beside_ = r.beside;
         struct Alone {
             bool& b;
             ~Alone() { b = false; }
         } alone{beside_};
-        return run(r.tokens, nullptr, r.n_tokens, r.pos, r, hist, 0, prepare);
+        return run(r.tokens, nullptr, r.n_tokens, r.pos, r, hist, 0, prepare, slot);
     }
 
     model::Result read_rows(const float* rows, int n, int64_t pos, int32_t pad, std::vector<int32_t>& hist,
                             const std::vector<VisitCache>& caches, DsparkHook& dspark, void* stream,
-                            const Prepare& prepare) override {
+                            const Prepare& prepare, int slot) override {
         bind(caches, dspark, stream);
         model::PrefillRequest r;
         r.n_tokens = n;
         r.pos = pos;
-        return run(nullptr, rows, n, pos, r, hist, pad, prepare);
+        return run(nullptr, rows, n, pos, r, hist, pad, prepare, slot);
     }
 
 private:
@@ -607,7 +610,7 @@ private:
     // which reports a chunk once the card has run it. A read that ends any other way than its final wait (an error, an
     // exception) runs out its streams first (drain), then a wide read gives its memory back (narrow).
     model::Result run(const int32_t* tokens, const float* emb, int n, int64_t pos, const model::PrefillRequest& r,
-                      std::vector<int32_t>& hist, int32_t pad, const Prepare& prepare) {
+                      std::vector<int32_t>& hist, int32_t pad, const Prepare& prepare, int slot) {
         struct TapBind {   // restores the decode tap after streams drain and narrow() completes
             Prompt* p;
             float* orig = nullptr;
@@ -647,6 +650,15 @@ private:
             ds_->use_tap(lane_[0].b.tap, chunk_);
         }
         const int per = model::prefill_chunk_rows(n, chunk_, r.chunk_rows);
+        // --prompt-timing: one log line per chunk and a tally for the read. Flag-only syncs; none when off.
+        const bool timing = basalt::core::diagnostics().prompt_timing;
+        int64_t lookups = 0, ram = 0, ram_bytes = 0, ahead = 0, ahead_bytes = 0;
+        spilled_steps_ = 0;
+        if (timing)
+            for (const auto& s : walk_.steps)
+                if (m_.layer(g_.visits[(size_t) s.visit].layer).slot_map) ++spilled_steps_;
+        for (auto& t : line_tally_) t = {};
+        for (auto& t : ahead_tally_) t = {};
         int paused = 0;
         for (int t0 = 0; go && t0 < n; t0 += per, ++k) {
             if (k > 0 && r.stop && r.stop()) break;
@@ -656,6 +668,8 @@ private:
             }
             const int rows = std::min(per, n - t0);
             next_long_ = t0 + per < n && std::min(per, n - t0 - per) > kRoutedRows;
+            const auto t_chunk = std::chrono::steady_clock::now();
+            const int64_t copies0 = timing ? m_.card_copies() : 0;
             if (!chunk(tokens ? tokens + t0 : nullptr, emb ? emb + (size_t) t0 * g_.n_embd : nullptr, rows, pos + t0, err))
                 return {model::Status::Error, "inkling2: " + err};
             ds_->note(pos + t0, rows);
@@ -664,6 +678,33 @@ private:
             if (!ok(cudaEventRecord(done_[k % 2], strm())) || (k > 0 && !ok(cudaEventSynchronize(done_[(k - 1) % 2]))))
                 return {model::Status::Error, std::string("inkling2: a prompt chunk's completion could not be waited for: ") +
                                                   cudaGetErrorString(fail_)};
+            if (timing) {   // this chunk's own event: its time, and the staging it queued
+                if (!ok(cudaEventSynchronize(done_[k % 2])))
+                    return {model::Status::Error, std::string("inkling2: a prompt chunk's timing wait failed: ") + cudaGetErrorString(fail_)};
+                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_chunk).count();
+                std::string in_line;
+                int64_t chunk_ahead = 0;
+                for (int c = 0; c < m_.cards(); ++c) {
+                    char b[96];
+                    std::snprintf(b, sizeof b, "%s card %d %lld experts (%.1f MiB)", c ? "," : "", c, (long long) line_tally_[c].ram,
+                                  line_tally_[c].ram_bytes / 1048576.0);
+                    in_line += b;
+                    chunk_ahead += ahead_tally_[c].ram;
+                    ram += line_tally_[c].ram;
+                    ram_bytes += line_tally_[c].ram_bytes;
+                    ahead += ahead_tally_[c].ram;
+                    ahead_bytes += ahead_tally_[c].ram_bytes;
+                }
+                lookups += (int64_t) rows * g_.n_used * spilled_steps_;
+                basalt::log::info("basalt inkling2",
+                                  "prompt chunk slot %d #%d [%lld,%lld) rows %d: %.1f ms, %.0f tok/s, card copies %lld -> %lld, "
+                                  "staged in line from RAM:%s, ahead %lld experts",
+                                  slot, k, (long long) (pos + t0), (long long) (pos + t0 + rows), rows, ms,
+                                  ms > 0 ? rows * 1000.0 / ms : 0.0, (long long) copies0, (long long) m_.card_copies(), in_line.c_str(),
+                                  (long long) chunk_ahead);
+                for (auto& t : line_tally_) t = {};
+                for (auto& t : ahead_tally_) t = {};
+            }
             if (k > 0 && r.progress) r.progress(reported);   // the chunk before this one has run
             reported = t0 + rows;
         }
@@ -673,6 +714,13 @@ private:
             return {model::Status::Error, "inkling2: the prompt staging failed"};
         if (!narrow(true)) return {model::Status::Error, "inkling2: a long prompt read's borrowed memory did not all come back"};
         guard.armed = false;
+        // The resident share (x% of the lookups) needs each pair's expert read back from the card: not counted, no sync for it.
+        if (timing && spilled_steps_ > 0)
+            basalt::log::info("basalt inkling2",
+                              "experts (prompt): %lld lookups, %lld staged in line from RAM (%.1f MiB), %lld staged ahead (%.1f MiB), "
+                              "%lld loaned",
+                              (long long) lookups, (long long) ram, ram_bytes / 1048576.0, (long long) ahead, ahead_bytes / 1048576.0,
+                              (long long) m_.loaned());
         if (r.progress && reported > 0) r.progress(reported);
         if (paused > 0) {
             r.yield->tokens = paused;
@@ -980,7 +1028,7 @@ private:
                         want = routed_.data();
                     } else if (!(want = routed(pairs))) return false;
                 }
-                if (!m_.stage(l, want, strm(), stage_verdict(arena, peer), !beside_) ||
+                if (!m_.stage(l, want, strm(), stage_verdict(arena, peer), !beside_, &line_tally_[m_.card_of(l)]) ||
                     !ok(cudaMemsetAsync(w.experts + (uint64_t) g_.n_expert * w.expert_stride, 0, kSlotGuard, strm())))
                     return false;   // the guard after the last slot: spill.hpp
             }
@@ -1097,7 +1145,7 @@ private:
         Lane& k = lane();
         const int l = g_.visits[(size_t) walk_.steps[(size_t) si].visit].layer;
         const LayerWeights& w = m_.layer(l);
-        return ok(cudaEventRecord(k.freed, k.stream)) && ok(cudaStreamWaitEvent(k.copy, k.freed, 0)) && m_.stage(l, nullptr, k.copy, stage_verdict(m_.layer_arena(l), m_.peer_runs(l)), !beside_) &&
+        return ok(cudaEventRecord(k.freed, k.stream)) && ok(cudaStreamWaitEvent(k.copy, k.freed, 0)) && m_.stage(l, nullptr, k.copy, stage_verdict(m_.layer_arena(l), m_.peer_runs(l)), !beside_, &ahead_tally_[m_.card_of(l)]) &&
                ok(cudaMemsetAsync(w.experts + (uint64_t) g_.n_expert * w.expert_stride, 0, kSlotGuard, k.copy)) &&
                ok(cudaEventRecord(k.staged, k.copy));
     }
@@ -1270,6 +1318,8 @@ private:
     int first_spill_ = -1;            // the first such step
     int step_ = 0;                    // the step being queued
     bool ahead_ = false;              // this chunk stages on the copy stream (stage_ahead)
+    InklingModel::StageTally line_tally_[2], ahead_tally_[2];   // --prompt-timing: the staging queued since the last chunk line, per card
+    int64_t spilled_steps_ = 0;       // --prompt-timing: the walk's steps whose layer has RAM experts
     bool next_long_ = false;          // the read's next chunk stages on the copy stream too
     bool prestaged_ = false;          // the chunk before staged this chunk's first spilled visit
     cudaError_t fail_ = cudaSuccess;  // the read's first failing call (ok)

@@ -187,6 +187,8 @@ void usage() {
                  "  --trace-gap-ms MS    a decode gap of MS ms or more dumps the flight recorder too, at\n"
                  "                       most once a minute (serve path)\n"
                  "  --decode-timing      one line per request: where its decode time went (serve path)\n"
+                 "  --prompt-timing      one engine-log line per prompt chunk (inkling2): time, tok/s, card copies,\n"
+                 "                       experts staged from RAM; plus a tally per prompt read with a spill\n"
                  "  --draft-log FILE     one line per decode window for draft-policy study\n"
                  "  --reproducible       decisions use fixed costs instead of measured times, so greedy requests replayed\n"
                  "                       one at a time repeat their text and expert placement (benchmarks)\n"

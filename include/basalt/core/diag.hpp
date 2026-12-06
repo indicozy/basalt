@@ -10,6 +10,7 @@ struct Diag {
     bool profile = false;      ///< --profile: per-stage GPU stamps of the verify window (turns PDL off; not for A/B)
     bool wait_stats = false;   ///< --wait-stats: the MoE tail's wait counters, one report per 200 windows
     bool decode_timing = false;   ///< --decode-timing: the per-request decode timing line
+    bool prompt_timing = false;   ///< --prompt-timing: one engine-log line per prompt chunk and a tally per prompt read (flag-only syncs)
     bool gap_warnings = false;      ///< --gap-warnings[=N|all]: a warning line per decode gap over N ms (50), rate-limited; all: no per-slot limit
     double gap_warnings_bar_ms = 50;
     bool gap_warnings_all = false;

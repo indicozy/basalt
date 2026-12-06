@@ -267,6 +267,7 @@ struct Lane {
 class Session final : public model::BatchSession, private Scratch {
 public:
     explicit Session(InklingModel& m) : m_(m), g_(m.geo()) {}
+    int slot_ = -1;   ///< the session's number since the engine started (--prompt-timing's log)
     ~Session() override {
         if (sh_) std::erase(sh_->heat_sessions, this);
         if (stream_) cudaStreamSynchronize(stream_);
@@ -801,7 +802,7 @@ public:
                     if (cudaStreamSynchronize(stream_) != cudaSuccess) return {model::Status::Error, "inkling2: the session stream failed"};
                     place.unlock();
                 }
-                res = sh_->prompt->read(q, hist_, vc_, dspark_, stream_, prepare);
+                res = sh_->prompt->read(q, hist_, vc_, dspark_, stream_, prepare, slot_);
                 if (grid == 0) {   // the call's own yield and progress
                     stale_ = !res.ok();
                     if (!res.ok()) hist_.resize((size_t) r.pos);
@@ -871,7 +872,7 @@ public:
         if (sh_->prompt && n_rows > kChunkRead) {
             PromptRunner::Prepare prepare;
             if (heat_tally_) prepare = [&] { return recall_loan(pos); };
-            const model::Result res = sh_->prompt->read_rows(rows, n_rows, pos, g_.image_token, hist_, vc_, dspark_, stream_, prepare);
+            const model::Result res = sh_->prompt->read_rows(rows, n_rows, pos, g_.image_token, hist_, vc_, dspark_, stream_, prepare, slot_);
             stale_ = !res.ok();
             if (!res.ok()) hist_.resize((size_t) pos);
             return res;
@@ -2508,7 +2509,9 @@ private:
 }  // namespace
 
 std::unique_ptr<model::ModelSession> make_session(InklingModel& model, std::string& err) {
+    static int sessions_made = 0;
     auto s = std::make_unique<Session>(model);
+    s->slot_ = sessions_made++;
     if (!s->init(err)) return nullptr;
     return s;
 }

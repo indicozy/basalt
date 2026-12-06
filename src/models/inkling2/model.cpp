@@ -1717,7 +1717,7 @@ uint64_t InklingModel::cpu_layers() const {
     return mask;
 }
 
-bool InklingModel::stage(int l, const uint8_t* want, void* stream, bool with_peer, bool from_copies) const {
+bool InklingModel::stage(int l, const uint8_t* want, void* stream, bool with_peer, bool from_copies, StageTally* tally) const {
     const LayerWeights& w = layers_[(size_t) l];
     if (wedged() || loaned() > 0) return false;   // a loan lives in the staging: a read takes it back first
     if (w.n_spill == 0) return true;
@@ -1741,6 +1741,11 @@ bool InklingModel::stage(int l, const uint8_t* want, void* stream, bool with_pee
                 : cudaMemcpyAsync(dst, w.spill_host + (uint64_t) op.slot * w.expert_stride, (size_t) op.n * w.expert_stride,
                                   cudaMemcpyHostToDevice, st);
         if (e != cudaSuccess) return false;
+        if (tally && op.kind == StageOp::Card) ++tally->copies;
+        if (tally && op.kind == StageOp::Ram) {
+            tally->ram += op.n;
+            tally->ram_bytes += (int64_t) op.n * (int64_t) w.expert_stride;
+        }
     }
     return true;
 }

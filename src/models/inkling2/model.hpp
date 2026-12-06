@@ -225,7 +225,11 @@ public:
     /// and the second card's slots - rather than only the RAM experts' slots, so the caller can stage the untaken run from
     /// the arena. `from_copies` false: every one from RAM (a read beside decode windows, whose grows may move the
     /// copies meanwhile); when true, the copies are the copy source. False when a copy could not be queued.
-    bool stage(int l, const uint8_t* want, void* stream, bool with_peer, bool from_copies) const;
+    /// What one stage() queued, for --prompt-timing: experts copied from RAM (and their bytes), and card copies re-used.
+    struct StageTally {
+        int64_t ram = 0, ram_bytes = 0, copies = 0;
+    };
+    bool stage(int l, const uint8_t* want, void* stream, bool with_peer, bool from_copies, StageTally* tally = nullptr) const;
     /// Every expert of layer l that left the card has a copy on it again (the elastic spill): the layer runs on the main card alone.
     bool all_copied(int l) const { return !layer_copies_.empty() && layers_[(size_t) l].n_spill > 0 && layer_copies_[(size_t) l] >= layers_[(size_t) l].n_spill; }
     /// A prompt chunk sends layer l's rows to the second card: it holds experts of the layer that the main card has no copy of.

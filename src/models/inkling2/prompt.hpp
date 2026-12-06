@@ -30,12 +30,12 @@ public:
     using Prepare = std::function<bool()>;
     /// Reads r.tokens at r.pos.. into a session's caches and drafter, on its stream; `hist` takes each token read.
     virtual model::Result read(const model::PrefillRequest& r, std::vector<int32_t>& hist, const std::vector<VisitCache>& caches,
-                               DsparkHook& dspark, void* stream, const Prepare& prepare) = 0;
+                               DsparkHook& dspark, void* stream, const Prepare& prepare, int slot = -1) = 0;
     /// Reads `n` embedding rows (host fp32 [n][n_embd], taken as they are: no embedding norm) at pos..; `hist` takes `pad`
     /// for each row.
     virtual model::Result read_rows(const float* rows, int n, int64_t pos, int32_t pad, std::vector<int32_t>& hist,
                                     const std::vector<VisitCache>& caches, DsparkHook& dspark, void* stream,
-                                    const Prepare& prepare) = 0;
+                                    const Prepare& prepare, int slot = -1) = 0;   // slot: the session's number, for --prompt-timing
 };
 
 /// The prompt path every session of the model shares (one read at a time; each read syncs before it returns), set up on
