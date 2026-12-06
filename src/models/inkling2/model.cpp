@@ -115,6 +115,17 @@ struct OnCard {
     }
     OnCard(const OnCard&) = delete;
 };
+
+// Makes `dev` the current device for one scope, restoring the device that was current at entry.
+struct OnDevice {
+    int prev = -1;
+    explicit OnDevice(int dev) {
+        cudaGetDevice(&prev);
+        cudaSetDevice(dev);
+    }
+    ~OnDevice() { cudaSetDevice(prev); }
+    OnDevice(const OnDevice&) = delete;
+};
 }  // namespace
 
 namespace {
@@ -586,7 +597,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
             // each card's room as the one card's: its layers' full bytes, its slots' own buffers and its pool, with the margin
             uint64_t short_c[2] = {};
             for (int c = 0; c < 2; ++c) {
-                cudaSetDevice(card_device(c));
+                const OnCard on(*this, c);
                 size_t free_c = 0, total_c = 0;
                 basalt::core::gpu_mem_info(&free_c, &total_c);
                 uint64_t full_c = 0;
@@ -595,9 +606,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                 const uint64_t want_c = full_c + kept_on(c) + pool_on(c) + (vmm ? vmm_margin(pool_on(c)) : 0);
                 short_c[c] = want_c > free_c ? want_c - free_c : 0;
             }
-            cudaSetDevice(device_);
             if (keep >= 0 || short_c[0] > 0 || short_c[1] > 0) {
-                if (!vmm) return fail("the experts do not fit beside the context and this card has no virtual memory management");
                 if (model::Result r = read_profile(); !r.ok()) return r;
             }
             if (keep >= 0) {
@@ -647,15 +656,11 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
             }
             if (model::Result r = load_experts(reads, file, experts); !r.ok()) return r;
             for (int c = 0; c < 2; ++c) {
-                cudaSetDevice(card_device(c));
+                const OnCard on(*this, c);
                 size_t fb = 0, tb = 0;
                 basalt::core::gpu_mem_info(&fb, &tb);
-                if (model::Result r = size_pool(c, fb); !r.ok()) {
-                    cudaSetDevice(device_);
-                    return r;
-                }
+                if (model::Result r = size_pool(c, fb); !r.ok()) return r;
             }
-            cudaSetDevice(device_);
             flags_.sessions = n_sess;   // sessions(): the slots made
             elastic_keep_ = inkling2::elastic_keep(1, batch_graphs_bytes(n_sess), driver_floor());
             ctx_ = want;
@@ -837,7 +842,7 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
         std::vector<unsigned long long> table((size_t) g.n_expert);
         const std::vector<int32_t>& slot = spill_.slot.empty() ? std::vector<int32_t>() : spill_.slot[(size_t) l];
         const int dev = card_device(card_of(l));   // the layer's card (its experts and its spill stay on it)
-        cudaSetDevice(dev);
+        const OnCard on(*this, card_of(l));
         if (slot.empty()) {
             // the prompt path reads the last expert's down rows (n_ff 1152 columns) on to a multiple of 256 values: zeros there
             const uint64_t past = std::max<uint64_t>(
@@ -944,7 +949,6 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
             basalt::core::device_copy(w.blob_table, table.data(), table.size() * 8, cudaMemcpyHostToDevice) != cudaSuccess)
             return fail("out of device memory loading layer " + std::to_string(l) + "'s expert table");
     }
-    cudaSetDevice(device_);
     return {};
 }
 
@@ -1033,11 +1037,10 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
                    (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
                spare_c + shared_bytes(g, false, false, n_sess) + slot_rest * n_sess};
     for (const model::GpuCards::Card& card : c.cards) {
-        cudaSetDevice(card.device);
+        const OnDevice on(card.device);
         size_t free_b = 0, total_b = 0;
         s.room.push_back(basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? free_b : 0);
     }
-    cudaSetDevice(device_);
     return s;
 }
 
@@ -1510,7 +1513,7 @@ bool InklingModel::publish_copy(size_t pair, const void* ptr) {
 }
 
 uint64_t InklingModel::promote(uint64_t keep_free, int c) {
-    if (cc_[c].retired || wedged()) return 0;
+    if (!copies() || cc_[c].retired || wedged()) return 0;
     const std::vector<size_t> missing = copy_candidates(c);
     if (missing.empty()) return 0;
     return promote_pairs(by_score_desc(heat_, missing), keep_free + late_room(), c);
