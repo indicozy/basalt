@@ -458,9 +458,9 @@ __global__ void __launch_bounds__(kRingThreads) moe_cpu_ring_kernel(const int32_
     if (!any) return;
     uint32_t ticket = 0;
     if (threadIdx.x == 0) {
-        ticket = *seq + 1;
+        ticket = bk::doorbell_load_acquire(seq) + 1;
         if (!ticket) ticket = 1;
-        *seq = ticket;
+        bk::doorbell_store_release(seq, ticket);
         stopped = bk::doorbell_load_acquire(&bell->abort);
     }
     __syncthreads();
@@ -468,7 +468,7 @@ __global__ void __launch_bounds__(kRingThreads) moe_cpu_ring_kernel(const int32_
     for (int i = threadIdx.x; i < n; i += kRingThreads) ids_m[i] = ids[i];
     if (threadIdx.x == 0) {
         bk::doorbell_store_relaxed(&bell->ticket, ticket);
-        bk::doorbell_store_relaxed(&bell->ring_rows, seq[1]);
+        bk::doorbell_store_relaxed(&bell->ring_rows, bk::doorbell_load_acquire(&seq[1]));
     }
     __threadfence_system();   // every writer's payload before the barrier, so the release below covers it
     __syncthreads();
@@ -485,8 +485,8 @@ __global__ void __launch_bounds__(kRingThreads) moe_cpu_rows_kernel(const float*
     if (threadIdx.x == 0) stopped = bk::doorbell_load_acquire(&bell->abort);   // three warps, in parallel
     if (threadIdx.x == 32) acked = bk::doorbell_load_acquire(&bell->rows_ack);
     if (threadIdx.x == 64) {
-        prev = seq[1];
-        seq[1] = prev + 1 ? prev + 1 : 1;
+        prev = bk::doorbell_load_acquire(&seq[1]);
+        bk::doorbell_store_release(&seq[1], prev + 1 ? prev + 1 : 1);
     }
     __syncthreads();
     if (threadIdx.x == 0) {
@@ -516,7 +516,7 @@ __global__ void __launch_bounds__(kMergeThreads) moe_cpu_merge_kernel(const int3
     if (bell) {   // the pool's rows land in mapped memory while this waits
         __shared__ uint32_t taken;
         if (threadIdx.x == 0) {
-            const uint32_t ticket = *seq;
+            const uint32_t ticket = bk::doorbell_load_acquire(seq);
             taken = bk::doorbell_spin(&bell->done, ticket, &bell->abort, 8);
         }
         __syncthreads();
