@@ -130,11 +130,11 @@ public:
     /// Copies RAM experts to the card, the highest ranked first (copy_heat.hpp), while `keep_free` bytes stay free; their
     /// blob table entries point at the copies. A map the card refuses reads the card again, and copies go back, the lowest
     /// ranked first, until `keep_free` is free. Bytes copied.
-    uint64_t promote(uint64_t keep_free, int c = 0);
+    uint64_t promote(uint64_t keep_free, int c);
     /// The bytes beyond the counted room that every RAM expert needs to be on the card with `keep_free` still free (a
     /// grow's bytes in it: what the grow would send back); 0 when that fits or none may come back (a lend, a retired
     /// range, a wedge).
-    uint64_t copy_room_wanted(uint64_t keep_free, int c = 0) const;
+    uint64_t copy_room_wanted(uint64_t keep_free, int c) const;
     /// One warning when the last promote found less free memory than counted: placement then follows a fresh reading of
     /// the card, not the requests alone.
     void note_shortage(const std::string& where);
@@ -145,7 +145,7 @@ public:
     /// Sends the lowest-ranked copies back until at least `bytes` are freed (their entries go back to 0, the CPU computes
     /// them again), packs the rest to the front and returns whole granules. `freed`: the bytes given back. False when a
     /// table or copy update could not be confirmed: the placement is then wedged.
-    bool demote(uint64_t bytes, uint64_t& freed, int c = 0);
+    bool demote(uint64_t bytes, uint64_t& freed, int c);
     /// Adds a sample of lookups (each pair's, since the last) that covers `rows` kept rows to the copies' ranking.
     void learn(const std::vector<uint32_t>& lookups, int64_t rows);
     /// Swaps up to `max_swaps` copies for hotter RAM experts of the same size, between windows; joins every reader of the
@@ -185,9 +185,9 @@ public:
     /// wake, and moved by every map and release of the copies and the sessions' caches (account). What else allocates
     /// (kernels, graphs) is left to the spare and the late room. Placement reads this, never a fresh query, so it follows
     /// the requests alone unless a map lacks the memory: then it reads the card again and a warning says so.
-    uint64_t room(int c = 0) const { return cc_[c].room > 0 ? (uint64_t) cc_[c].room : 0; }
-    void account(int64_t mapped, int c = 0) { cc_[c].room -= mapped; }
-    void sync_room(int c = 0);
+    uint64_t room(int c) const { return cc_[c].room > 0 ? (uint64_t) cc_[c].room : 0; }
+    void account(int64_t mapped, int c) { cc_[c].room -= mapped; }
+    void sync_room(int c);
     /// Once a model, at the sessions' prepare after loading: what the server took on the card since (its checkpoint spare),
     /// before any request, comes into the count. The count reads the card again and copies go back until the card's spare is
     /// free, as at startup; an asked --vram-reserve-mib is checked against what is free then. Calls after a success change
@@ -360,20 +360,20 @@ private:
     };
     CardCopies cc_[2];   ///< [card]; one card uses cc_[0]
     CopyHeat heat_;
-    std::vector<size_t> copy_candidates(int c = 0) const;
+    std::vector<size_t> copy_candidates(int c) const;
     bool join_placement();
     uint64_t copy_stride(size_t pair) const;
     const uint8_t* copy_source(size_t pair) const;
     bool publish_copy(size_t pair, const void* ptr);
     // the copies back to back in one reserved range (spill.hpp CopyLayout); its granules are mapped while a copy uses them,
     // one handle each from the range's start
-    bool copy_range(int c = 0);
-    bool trim_copies(int c = 0);
+    bool copy_range(int c);
+    bool trim_copies(int c);
     /// With --vram-reserve-mib: kLateRoom, the room the copies leave for what loads after them (room() does not see it
     /// load); 0 without it.
     uint64_t late_room() const;
     /// Copies `pairs` to the card in that order while `keep_free` bytes stay free (promote's body).
-    uint64_t promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free, int c = 0);
+    uint64_t promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free, int c);
     bool grow_short_ = false;  ///< a cache grow found the card short and none has mapped cleanly since (grow_short)
     uint64_t epoch_ = 0;   ///< address invalidations
     std::vector<int> layer_copies_;   ///< [layer] RAM experts with a card copy (paid or loaned)

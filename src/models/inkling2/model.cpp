@@ -1794,7 +1794,7 @@ int InklingModel::rebalance(int max_swaps) {
     if (cards() != 1) return 0;   // a split ranks by the load profile (no live heat)
     if (!copies() || lent_ || wedged() || cc_[0].retired || cc_[0].slots.empty() || max_swaps <= 0) return 0;
     const size_t ne = geo().n_expert;
-    const auto plan = plan_swaps(heat_, cc_[0].slots, copy_candidates(),
+    const auto plan = plan_swaps(heat_, cc_[0].slots, copy_candidates(0),
                                  [&](size_t pair) { return copy_stride(pair); }, max_swaps);
     if (plan.empty() || !join_placement()) return 0;
     int done = 0;
@@ -1916,7 +1916,7 @@ bool InklingModel::submit_loan(int64_t publish_at) {
         std::array<uint64_t, 2> at{};
         loan_plan_.clear();
         loan_next_ = 0;
-        for (const size_t pair : by_score_desc(heat_, copy_candidates())) {
+        for (const size_t pair : by_score_desc(heat_, copy_candidates(0))) {
             const auto slot = next_loan_slot(copy_stride(pair), regions, at);
             if (!slot) break;
             loan_plan_.push_back({pair, (slot->region == 0 ? loan_arena_ : loan_stage_) + slot->offset});
@@ -2042,12 +2042,12 @@ Take InklingModel::take_room(uint64_t bytes) {
     std::vector<uint8_t> kept(copy_.size(), 0);
     wide_out_.reserve(held.size());
     const int64_t before = card_copies();
-    const uint64_t room0 = room();
+    const uint64_t room0 = room(0);
     uint64_t freed = 0;
-    if (!demote(bytes, freed)) return Take::Failed;
+    if (!demote(bytes, freed, 0)) return Take::Failed;
     left_out(held, cc_[0].slots, kept, wide_out_);
     quiet([&] { log_copy_change("prompt wide chunk", before, bytes); });
-    if (room() < room0 + bytes)   // short of the count: the copies come back as they were
+    if (room(0) < room0 + bytes)   // short of the count: the copies come back as they were
         return give_room(0) ? Take::Refused : Take::Failed;
     cc_[0].room -= (int64_t) bytes;
     return Take::Taken;
@@ -2060,7 +2060,7 @@ bool InklingModel::give_room(uint64_t bytes) noexcept {
     const int64_t before = card_copies();
     bool back = false;
     try {   // the copies' vectors keep the capacity the copies had, so their return allocates nothing
-        promote_pairs(wide_out_, 0);
+        promote_pairs(wide_out_, 0, 0);
         back = restored(wide_out_, [&](size_t pair) { return copy_[pair] != nullptr; }, !wedged());
     } catch (...) {
         back = false;
@@ -2083,7 +2083,7 @@ bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
     }
     // the region beside the card's spare and the reserve the card holds now (a reserve it could not meet stays unmet)
     // (the copies go by the counted room, the layers below by the card's own free memory: those come back byte for byte)
-    const uint64_t room0 = room();
+    const uint64_t room0 = room(0);
     if (lend_keep_ == 0) lend_keep_ = std::max<uint64_t>(room0, 1);
     const uint64_t clamp = image_lend_clamp(spare_ != 0, elastic_keep());
     const uint64_t want = bytes + image_lend_keep(held_free(clamp), room0, clamp);

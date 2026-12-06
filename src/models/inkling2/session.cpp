@@ -1199,7 +1199,7 @@ public:
             holding_ = true;
             graph_room_ = graph_room;
             ++m_.slots_holding();
-            m_.account((int64_t) graph_room);
+            m_.account((int64_t) graph_room, 0);
         }
         return true;
     }
@@ -1242,7 +1242,7 @@ public:
         if (backed_keep == 0 && holding_) {   // the conversation left: its window graphs with it, and their count
             cudaStreamSynchronize(stream_);
             graphs_.clear();
-            m_.account(-(int64_t) graph_room_);
+            m_.account(-(int64_t) graph_room_, 0);
             graph_room_ = 0;
             holding_ = false;
             --m_.slots_holding();
