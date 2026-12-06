@@ -124,8 +124,9 @@ public:
     const std::vector<size_t>& loaned_pairs() const { return loan_list_; }
     bool has_spill() const { return has_spill_; }
     /// The elastic spill: the experts the asked context sent to RAM come back to the card as copies while it has room beyond
-    /// its spare and the caches back only the positions in use. On with any spill the context made (not --expert-cache).
-    bool copies() const { return has_spill_ && flags_.expert_cache <= 0 && cut_ == 0; }
+    /// its spare and the caches back only the positions in use. On with any spill the context made (not --expert-cache); on a
+    /// layer split each card takes back its own layers' experts.
+    bool copies() const { return has_spill_ && flags_.expert_cache <= 0; }
     /// Copies RAM experts to the card, the highest ranked first (copy_heat.hpp), while `keep_free` bytes stay free; their
     /// blob table entries point at the copies. A map the card refuses reads the card again, and copies go back, the lowest
     /// ranked first, until `keep_free` is free. Bytes copied.
@@ -327,6 +328,7 @@ private:
         uint8_t* va = nullptr;
         uint64_t bytes = 0, own = 0;
         unsigned long long handle = 0;   ///< the own backing; 0 while lent (lend_room)
+        int card = 0;                    ///< the card its backing stands on
     };
     SpillPlan spill_;
     std::vector<Range> ranges_;

@@ -621,7 +621,7 @@ public:
     // A window never crosses a position where the placement changes (a rebalance, the loan's publication, a cache grow that
     // can send copies back), so every row runs under the placement its position fixes, whatever the windows' widths.
     int window_limit(int64_t pos) const override {
-        if (!heat_tally_ || sh_.use_count() > 1) return 0;
+        if (!m_.copies() || sh_.use_count() > 1) return 0;
         int64_t room = INT64_MAX;
         const auto bound = [&](int64_t at) {
             if (at > pos) room = std::min(room, at - pos);
@@ -846,6 +846,7 @@ public:
         ImageEncoder& enc = m_.encoder();
         if (!enc.staged()) return {model::Status::NotImplemented, "inkling2: started without --vision"};
         const std::lock_guard<std::recursive_mutex> place(m_.placement_mu());
+        const core::OnDevice on_main(m_.device());   // the encoder allocates on the thread's current device
         std::string err;
         if (!feed_heat()) return wedged();   // the encoder's room sends the lowest-ranked copies back
         if (!enc.encode(data, bytes, rows, n_rows, grid, err)) return {model::Status::Error, "inkling2: " + err};
@@ -1345,8 +1346,8 @@ public:
         if (keep < backed_ && !trim_to(keep)) return false;
         if (m_.promoted() < m_.spill().spilled && !m_.lent()) {
             const int64_t before = m_.card_copies();
-            const uint64_t grow = grow_bytes(keep, keep);
-            m_.promote(m_.held_free(m_.elastic_keep()) + grow);
+            const uint64_t grow = grow_bytes(keep, keep);   // the log's figure
+            for (int c = 0; c < m_.cards(); ++c) m_.promote(m_.held_free(m_.elastic_keep()) + grow_on(c, keep, keep), c);
             m_.note_shortage("position " + std::to_string(at));
             m_.log_copy_change(at == 0 ? "new conversation" : ("resume at " + std::to_string(at)).c_str(), before, grow);
         }

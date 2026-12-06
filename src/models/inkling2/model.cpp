@@ -35,6 +35,7 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <cassert>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -192,6 +193,7 @@ InklingModel::~InklingModel() {
     }
     if (loan_addr_) cudaFreeHost(loan_addr_);
     for (const Range& r : ranges_) {
+        const OnCard on(*this, r.card);
         if (r.handle) core::vmm::unmap(r.va, r.own, r.handle);
         core::vmm::unmap_only(r.va + r.own, r.bytes - r.own);
         core::vmm::release_range(r.va, r.bytes);
@@ -881,6 +883,7 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
             // the kept experts in their own backing, the RAM ones' slots over the shared staging; their blobs in pinned RAM
             const int keep = g.n_expert - spill_.n_spill[(size_t) l];
             Range r;
+            r.card = card_of(l);
             r.bytes = (eb + kSlotGuard + gran - 1) / gran * gran;
             r.own = ((uint64_t) keep * w.expert_stride + gran - 1) / gran * gran;
             if (!(r.va = core::vmm::reserve(r.bytes))) return fail("cannot reserve the address range of layer " + std::to_string(l) + "'s experts");
@@ -945,12 +948,14 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
 
 model::Result InklingModel::plan_cards(const model::LoadRequest& req) {
     req_ = &req;
-    // the slots: --max-running's count, fewer when no cut holds them on the cards, as one card makes fewer
+    // the slots: --max-running's count, fewer when no cut holds them on the cards, as one card makes fewer (with
+    // --expert-cache: without a spill, since nothing pays a spill back then)
     const int asked = std::max(req.sessions, 1);
     const auto fits = [&](int n) {
         split_slots_ = n;
         const model::SplitCut cut = model::split_cut(req.gpus, split_spec(req.gpus));
-        return cut.error.empty() && std::none_of(cut.spills.begin(), cut.spills.end(), [](uint8_t f) { return f != 0; });
+        const bool paid = req.expert_cache <= 0;   // the copies return what a slot's caches leave free (copies())
+        return cut.error.empty() && (paid || std::none_of(cut.spills.begin(), cut.spills.end(), [](uint8_t f) { return f != 0; }));
     };
     split_slots_ = asked;
     const bool split = req.gpus.mode == program::GpuMode::Split && req.gpus.cards.size() >= 2 && !req.gpus.diag_same;
@@ -1346,23 +1351,29 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
         }
     }
     if (copies()) {   // the sessions' buffers are in place (their caches back only what the pool gave them): the RAM experts
-                      // come back while the card has room beyond its spare
-        size_t was_b = 0, free_b = 0, total_b = 0;
-        basalt::core::gpu_mem_info(&was_b, &total_b);
-        sync_room();
-        const int64_t before = card_copies();
-        const uint64_t moved = promote(held_free(kCardSpare));
-        note_shortage("start");
-        if (wedged()) {
-            log_copy_change("startup failed", before);
-            return {model::Status::Error, "inkling2: expert copy placement failed"};
+                      // come back while the card has room beyond its spare; on a layer split each card takes back its own
+        for (int c = 0; c < cards(); ++c) {
+            const OnCard on(*this, c);
+            size_t was_b = 0, free_b = 0, total_b = 0;
+            basalt::core::gpu_mem_info(&was_b, &total_b);
+            sync_room(c);
+            const int64_t before = card_copies();
+            const uint64_t moved = promote(held_free(kCardSpare), c);
+            note_shortage("start");
+            if (wedged()) {
+                log_copy_change("startup failed", before);
+                return {model::Status::Error, "inkling2: expert copy placement failed"};
+            }
+            basalt::core::gpu_mem_info(&free_b, &total_b);
+            int64_t ram = 0;
+            for (const auto& [l, e] : spill_.ram) ram += card_of(l) == c;
+            const std::string where = cards() > 1 ? " on CUDA" + std::to_string(card_device(c)) : "";
+            basalt::log::info("basalt inkling2", "elastic spill: %lld of %lld RAM experts copied back to the card%s (%.2f GiB), "
+                              "%.0f -> %.0f MiB free; they go back to RAM, the least routed first, as a conversation's caches grow",
+                              (long long) promoted(c), (long long) (cards() > 1 ? ram : spill_.spilled), where.c_str(),
+                              (double) moved / (double) kGiB, (double) was_b / (double) kMiB, (double) free_b / (double) kMiB);
+            log_copy_change("startup", before);
         }
-        basalt::core::gpu_mem_info(&free_b, &total_b);
-        basalt::log::info("basalt inkling2", "elastic spill: %lld of %lld RAM experts copied back to the card (%.2f GiB), %.0f -> %.0f MiB "
-                          "free; they go back to RAM, the least routed first, as a conversation's caches grow",
-                          (long long) promoted(), (long long) spill_.spilled, (double) moved / (double) kGiB, (double) was_b / (double) kMiB,
-                          (double) free_b / (double) kMiB);
-        log_copy_change("startup", before);
     }
     loaded_ = true;
     return {};
@@ -1407,32 +1418,37 @@ uint64_t InklingModel::late_room() const { return spare_ ? kLateRoom : 0; }
 
 model::Result InklingModel::settle_start() {
     if (!loaded_ || start_settled_ || wedged()) return {};
-    const bool recount = copies() && !lent_ && !cc_[0].retired && loaned() == 0;
+    const bool recount = copies() && !lent_ && loaned() == 0;
     if (!recount && !spare_) {
         start_settled_ = true;
         return {};
     }
-    size_t free_b = 0, total_b = 0;
-    if (basalt::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {   // the count stays as it was
-        (void) cudaGetLastError();
-        return {model::Status::Error, "inkling2: the card's free memory could not be read after the server took its buffers"};
-    }
-    uint64_t free_now = free_b;
-    if (recount) {
-        const int64_t before = card_copies();
-        cc_[0].room = (int64_t) free_b;
-        if (!give_back(held_free(kCardSpare) + late_room(), [&] { return room(); }, [&] { return promoted(); },
-                       [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed); })) {
-            log_copy_change("serving start failed", before);
-            return {model::Status::Error, "inkling2: expert copies could not go back to RAM for the server's buffers"};
+    const int64_t before = card_copies();
+    uint64_t free_now[2] = {};
+    for (int c = 0; c < cards(); ++c) {
+        const OnCard on(*this, c);
+        size_t free_b = 0, total_b = 0;
+        if (basalt::core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) {   // the count stays as it was
+            (void) cudaGetLastError();
+            return {model::Status::Error, "inkling2: the card's free memory could not be read after the server took its buffers"};
         }
-        log_copy_change("serving start", before, 0, true);
-        free_now = room();
+        free_now[c] = free_b;
+        if (recount && !cc_[c].retired) {
+            cc_[c].room = (int64_t) free_b;
+            if (!give_back(held_free(kCardSpare) + late_room(), [&] { return room(c); }, [&] { return promoted(c); },
+                           [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed, c); })) {
+                log_copy_change("serving start failed", before);
+                return {model::Status::Error, "inkling2: expert copies could not go back to RAM for the server's buffers"};
+            }
+            free_now[c] = room(c);
+        }
     }
-    if (spare_ && free_now < spare_)
-        return {model::Status::Error, "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) +
-                                          " MiB cannot be met beside the server's buffers: only " + std::to_string(free_now / kMiB) +
-                                          " MiB free; lower --max-context or --spec, or use a bigger card"};
+    if (recount) log_copy_change("serving start", before, 0, true);
+    for (int c = 0; c < cards(); ++c)
+        if (spare_ && free_now[c] < spare_)
+            return {model::Status::Error, "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) +
+                                              " MiB cannot be met beside the server's buffers: only " + std::to_string(free_now[c] / kMiB) +
+                                              " MiB free; lower --max-context or --spec, or use a bigger card"};
     start_settled_ = true;   // only a start that succeeded: a failed one reads the card again when called again
     return {};
 }
@@ -1516,6 +1532,7 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
     const uint64_t gran = k.lay.gran;
     uint64_t moved = 0;
     for (const size_t pair : pairs) {
+        assert(card_of((int) (pair / ne)) == c);
         const uint64_t stride = copy_stride(pair);
         const uint64_t start = k.lay.end.empty() ? 0 : CopyLayout::aligned(k.lay.end.back());
         const uint64_t mapped = (uint64_t) k.maps.size() * gran, end = start + stride;
@@ -1593,33 +1610,42 @@ void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t t
 }
 
 bool InklingModel::resize_reserve(uint64_t free_bytes) {
-    sync_room();   // a resize is an order to look at the card again
-    const uint64_t free_b = room();
     const uint64_t want = std::max(spare_ ? spare_ : kCardSpare, free_bytes);
+    // a resize is an order to look at each card again; every card must meet the reserve, or nothing moves
+    uint64_t needed[2] = {};
+    bool fits = true;
+    for (int c = 0; c < cards(); ++c) {
+        sync_room(c);
+        needed[c] = room(c) < want ? want - room(c) : 0;
+        const uint64_t reclaimable = promoted(c) > 0 && !lent_ && !cc_[c].retired && !wedged()
+            ? (uint64_t) cc_[c].maps.size() * cc_[c].lay.gran : 0;
+        if (needed[c] > (has_spill_ ? reclaimable : 0)) fits = false;
+    }
     if (!has_spill_) {
-        if (free_b < want || wedged()) return false;
+        if (!fits || wedged()) return false;
         reserve_ = free_bytes;
         return true;
     }
     const int64_t before = card_copies();
     const std::string event = "VRAM reserve " + std::to_string(free_bytes / kMiB) + " MiB";
-    if (free_b < want) {
-        const uint64_t needed = want - free_b;
-        const uint64_t reclaimable = promoted() > 0 && !lent_ && !cc_[0].retired && !wedged()
-            ? (uint64_t) cc_[0].maps.size() * cc_[0].lay.gran : 0;
-        if (needed > reclaimable) {
-            log_copy_change((event + " refused").c_str(), before, 0, true, true);
-            return false;
-        }
-        uint64_t freed = 0;
-        if (!demote(needed, freed)) {
-            log_copy_change((event + " failed").c_str(), before);
-            return false;
-        }
-    } else if (!lent_) {
-        promote(want);
-        note_shortage(event);
+    if (!fits) {
+        log_copy_change((event + " refused").c_str(), before, 0, true, true);
+        return false;
     }
+    bool promoted_any = false;
+    for (int c = 0; c < cards(); ++c) {
+        if (needed[c]) {
+            uint64_t freed = 0;
+            if (!demote(needed[c], freed, c)) {
+                log_copy_change((event + " failed").c_str(), before);
+                return false;
+            }
+        } else if (!lent_) {
+            promote(want, c);
+            promoted_any = true;
+        }
+    }
+    if (promoted_any) note_shortage(event);
     log_copy_change(event.c_str(), before, 0, reserve_ != free_bytes);
     if (wedged()) return false;
     reserve_ = free_bytes;
@@ -1630,16 +1656,20 @@ bool InklingModel::lend(bool low) {
     const int64_t before = card_copies();
     if (low) {
         if (loaned() > 0) return false;
-        uint64_t freed = 0;
-        if (!demote(~0ull, freed)) {
-            log_copy_change("sleep failed", before);
-            return false;
+        for (int c = 0; c < cards(); ++c) {
+            uint64_t freed = 0;
+            if (!demote(~0ull, freed, c)) {
+                log_copy_change("sleep failed", before);
+                return false;
+            }
         }
         lent_ = true;
     } else {
         lent_ = false;
-        sync_room();   // the driver brought the rest back: the card as it is now
-        promote(held_free(kCardSpare));
+        for (int c = 0; c < cards(); ++c) {
+            sync_room(c);   // the driver brought the rest back: the card as it is now
+            promote(held_free(kCardSpare), c);
+        }
         note_shortage("wake");
     }
     log_copy_change(low ? "sleep" : "wake", before);
@@ -1707,8 +1737,10 @@ bool InklingModel::demote(uint64_t bytes, uint64_t& freed, int c) {
 
     if (!join_placement()) return false;
     // Clear evicted entries first. Keep the survivors in slot order so each moves only left and cannot overwrite a later source.
-    for (const size_t pair : k.slots)
+    for (const size_t pair : k.slots) {
+        assert(card_of((int) (pair / ne)) == c);
         if (evict[pair] && !publish_copy(pair, nullptr)) return false;
+    }
 
     size_t keep = 0;
     uint64_t end = 0;
@@ -2031,6 +2063,7 @@ bool InklingModel::give_room(uint64_t bytes) noexcept {
 
 // [vision] ENC runs between requests and windows: once every stream is idle, nothing reads the experts until refill.
 bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
+    const OnCard on(*this, 0);   // the encoder works on card 0: its memory is the one lent
     const auto t0 = std::chrono::steady_clock::now();
     if (!join_placement()) {
         err = "the card failed before the image encoder";
@@ -2044,12 +2077,12 @@ bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
     const uint64_t want = bytes + image_lend_keep(held_free(clamp), room0, clamp);
     size_t free_b = 0, total_b = 0;
     basalt::core::gpu_mem_info(&free_b, &total_b);
-    if (has_spill_ && room0 < want && promoted() > 0) {
-        const int64_t before = promoted();
+    if (has_spill_ && room0 < want && promoted(0) > 0) {
+        const int64_t before = promoted(0);
         const int64_t before_total = card_copies();
         uint64_t freed = 0;
-        const bool ok = demote(want - room0, freed);
-        lend_copies_ += before - promoted();
+        const bool ok = demote(want - room0, freed, 0);
+        lend_copies_ += before - promoted(0);
         log_copy_change("image encoder lend", before_total, bytes);
         if (!ok) {
             refill();
@@ -2060,7 +2093,7 @@ bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
     }
     for (size_t i = ranges_.size(); i-- > 0 && free_b < want;) {
         Range& r = ranges_[i];
-        if (!r.handle) continue;
+        if (!r.handle || r.card != 0) continue;
         std::unique_ptr<uint8_t[]> keep(new (std::nothrow) uint8_t[r.own]);
         if (!keep || basalt::core::device_copy(keep.get(), r.va, r.own, cudaMemcpyDeviceToHost) != cudaSuccess) {
             err = "no RAM for the experts the image encoder borrows from";
@@ -2084,6 +2117,7 @@ bool InklingModel::lend_room(uint64_t bytes, std::string& err) {
 }
 
 void InklingModel::refill() {
+    const OnCard on(*this, 0);
     const auto t0 = std::chrono::steady_clock::now();
     uint64_t back = 0;
     for (auto it = lent_ranges_.rbegin(); it != lent_ranges_.rend(); ++it) {
@@ -2098,7 +2132,7 @@ void InklingModel::refill() {
     }
     const size_t layers = lent_ranges_.size();
     lent_ranges_.clear();
-    const int64_t before = copies() ? promoted() : 0;
+    const int64_t before = copies() ? promoted(0) : 0;
     if (copies() && !lent_) {
         const int64_t before_total = card_copies();
         // back to the room the card had before the lend (a grow may have left less than the start spare), never below
@@ -2109,7 +2143,7 @@ void InklingModel::refill() {
             const uint64_t prior = lend_keep_ > late ? lend_keep_ - late : 0;
             keep = std::max(prior, reserve_);
         }
-        promote(keep);
+        promote(keep, 0);
         note_shortage("image encoder refill");
         log_copy_change("image encoder refill", before_total);
     }
@@ -2117,7 +2151,7 @@ void InklingModel::refill() {
     if (layers > 0 || lend_copies_ > 0)
         basalt::log::info("basalt inkling2", "image encoder: borrowed %lld expert copies and %zu layers' experts (%.2f GiB) in %.0f ms, "
                           "back in %.0f ms (%lld copies)",
-                          (long long) lend_copies_, layers, (double) back / (double) kGiB, lend_ms_, ms, (long long) (promoted() - before));
+                          (long long) lend_copies_, layers, (double) back / (double) kGiB, lend_ms_, ms, (long long) (promoted(0) - before));
     lend_ms_ = 0;
     lend_copies_ = 0;
     lend_keep_ = 0;
