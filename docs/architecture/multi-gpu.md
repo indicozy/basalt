@@ -82,7 +82,7 @@ given `gpu-share` is used for every use; otherwise the default depends on what i
 
 | Mode, part | What the share divides | Default without `gpu-share` |
 | --- | --- | --- |
-| split | each card's bytes: its layers' weights plus their KV and state at the context and slots, and what the card holds whatever its layers; the cut is the layer boundary nearest the shares. Without `gpu-share`, a part that does not fit moves layers onto a card with room. With `gpu-share`, a part that does not fit is refused. A model may give a floor for each layer: the bytes that cannot leave the card. A card over its room then fits by its floor and spills its experts to RAM. With two cards and two floor cuts beside the share point, the cut with less overflow on the second card is taken. | free VRAM at start |
+| split | each card's bytes: its layers' weights plus their KV and state at the context and slots, and what the card holds whatever its layers; the cut is the layer boundary nearest the shares. Without `gpu-share`, a part that does not fit moves layers onto a card with room. With `gpu-share`, a part that does not fit is refused. A model may give a floor for each layer: the bytes that cannot leave the card. A card over its room then fits by its floor and spills its experts to RAM. Of the cut and its two neighbours, the cut with the fewest bytes over the cards' room wins. Ties keep the overflow on the first card. | free VRAM at start |
 | peer, experts | the experts outside the main card, dealt hottest first to the peers by share; the main card always fills first | free VRAM of the peers |
 | peer, prompt stages | the layers of a long prompt's chunk: the main card reads the first part, each stage card the next part by share | memory bandwidth (a slow card must not take a large part of a chunk's layers); with two cards the cut then moves toward the main card by what long reads show (`model::StageTuner`) |
 | peer, the main card's hot share | only when `gpu-share` is given (Flash-Next): the hottest experts are interleaved between the main card and a peer by share | off: the main card keeps the hottest |
@@ -153,7 +153,7 @@ hold nothing, or whose part still does not fit, is refused. Then it calls `split
 
 `split_report(card)` prefixes `layers a-b` to the model's part. The cut is the layer boundary where the cumulative bytes come
 nearest the shares of every card's bytes, fixed included. Without `gpu-share`, when that cut does not fit, layers move onto a
-card with room. `gpu-share` and `--diag-gpu-cut` stay as given, and a part that does not fit is refused. A saved checkpoint
+card with room. `gpu-share` and `--diag-gpu-cut` stay as given. A part that does not fit is refused, unless a layer floor lets its experts spill to RAM. A saved checkpoint
 does not record the layer placement. Restoring one after the cut has moved reads each card's GDN state and the drafter rings
 at the old sizes, so those bytes are swapped.
 

@@ -49,7 +49,7 @@ the text model.
   normalized 128-point Hadamard transform; the 40 fixed-size sliding-window rings stay FP8 at 84.5 MiB total), plus the drafter's
   full layer (4 KiB fp16, 2.06 KiB int8 with `--kv int8`); the window layers' rings do not grow.
 - **What the plan charges beside the experts:** the card's spare (1 GiB, or `--vram-reserve-mib N`, less the image
-  encoder's modules), each slot's own buffers, and what the slots share: 768 MiB for the prompt path and the kernels'
+  encoder's modules; on a split each card keeps its own), each slot's own buffers, and what the slots share: 768 MiB for the prompt path and the kernels'
   books, the batch-width scratch (128 MiB at a window of 320 rows, scaled down to the rows a lone slot can hold), the
   drafter's tap and the sampler's list, plus a VMM margin of 16 MiB and 2% of the bytes the pool backs, capped at
   128 MiB. Lowering `--vram-reserve-mib` trades the spare for context one for one, and a context refused for want of
@@ -116,7 +116,7 @@ the text model.
 - **Sleep and lending:** `--idle-sleep` and `POST /v1/vram` ([running](../running.md#sleep---idle-sleep)) use the same copies.
   At a sleep the card's copies of the RAM experts go back to RAM (the CPU computes them) and the driver moves the rest
   of the GPU state to host memory; the wake takes the copies back while the card has room. `reserve_mib` resizes them the
-  same way: copies go back when the card has less than that free, return when it has more. Only the copies are lendable:
+  same way, on each card of a split: copies go back when the card has less than that free, return when it has more. Only the copies are lendable:
   the experts a pack keeps on the card have no RAM copy, so a reserve above what the copies free is refused (`400`), and an
   engine with every expert on the card gives nothing back before the driver moves it. No `--vram-elastic` (Flash-Next's
   segmented cache) is needed or accepted. At `--max-context 1048576 --kv fp8` on an RTX 5090 with images on the card holds
@@ -215,12 +215,13 @@ threshold stays 3.
 
 ## Parallel slots
 
+<<<<<<< HEAD
 A served pack runs one request at a time unless `--max-running N` asks for up to 64 slots, on one card or two, each with its own
 caches, rings and drafter context, its batch windows sized for N (16 rows a slot up to 320);
 outside `gpu-mode split`, the slots whose own buffers and the batch's shared ones do not fit beside one conversation of the whole `--max-context`
 (with every expert that must leave in RAM) are not made, and the start log says how many were (a layer split does the same over its two cards);
 the forward's scratch, the prompt path and the drafter's tap are one for all of them. A slot's rings come from the KV pool
-while it holds a conversation, so idle slots leave the card to the expert copies. On a layer split, the slot count includes every expert that must leave in RAM, counted per card. A slot alone drafts as the solo loop does
+while it holds a conversation, so idle slots leave the card to the expert copies. A slot alone drafts as the solo loop does
 (prompt lookup beside the drafter, a long match taking the window, confident drafts continued from the conversation). The busy slots decode together, one pass through the weights of up to 8 rows
 ([batched decoding](../architecture/batching.md)), the rows going to the drafts likeliest kept. Their full visits' cells come
 from the card's KV pool as each conversation grows, and a new request's prompt reads in 4,096-row chunks of the canonical
@@ -265,7 +266,7 @@ checkerboard (8 x 8 squares of 204 and 153), as the model saw in training; the m
 - Two cards: peer (the spilled experts on the second card) or split (each card sends the least routed experts of its own layers to RAM when its share does not fit, and takes them back when it has room), no third card. Experts in RAM run on the CPU,
   so a spilled card decodes slower than a full one: an RTX 5060 Ti alone at 180 W with a Ryzen 9 9950X and about 1,100 experts in RAM decodes conversation at 59 tok/s,
   struct at 118 and prose at 53, about 2.6 times as fast as reading them over the bus; prompts read as on a full card (2,430 tok/s
-  at 16K). On a split, the copies keep the order of the load profile. They do not follow the live routing.
+  at 16K) on one card only. A split stages spilled experts in line with the prompt, with no ahead staging. That figure does not apply to a split. On a split, the copies keep the order of the load profile. They do not follow the live routing.
 - The server's `decode expert cache hit rate` counts a lookup as a hit when its expert was on a GPU when it ran, the second
   card's included (a copy that moves later leaves its past lookups where they were); the engine's `experts: ... on the card, ... on GPU 1, ... on the CPU` line at the end of a session splits them.
 - No video.
