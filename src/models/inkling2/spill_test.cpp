@@ -423,6 +423,16 @@ int main() {
         expect(!plan_spill(L, E, stride, gran, rank, all.full - all.device + 1, -1, q, err, {}, {}, in) &&
                    err.find("MiB short") != std::string::npos, "in: an unmet need is refused");
         expect(!plan_spill(L, E, stride, gran, rank, 0, 0, q, err, {}, {}, {1, 0}), "in: a flag per layer");
+        // with resident bytes and visits: the card's full counts its layers' resident bytes, and the spill stays on the card
+        std::vector<uint64_t> res_in((size_t) L);
+        for (int l = 0; l < L; ++l) res_in[(size_t) l] = (uint64_t) (E + 1) * stride[(size_t) l];
+        SpillPlan c;
+        expect(plan_spill(L, E, stride, gran, {}, 0, 3, c, err, visits, res_in, in) && c.full == res_in[0] + res_in[1] &&
+                   c.spilled == 2 * E - 3 && c.n_spill[2] == 0 && c.n_spill[3] == 0 && c.n_spill[0] + c.n_spill[1] == c.spilled,
+               "in with resident and visits: the card's resident bytes, its own experts spill");
+        expect(c.n_spill[0] - c.n_spill[1] <= 1 && c.n_spill[1] - c.n_spill[0] <= 1,
+               "in with visits: the card's single-visit layers take turns");
+        for (const auto& [l, e] : c.ram) expect(l < 2, "in with resident and visits: RAM pairs on the card");
     }
     {   // merging two cards' plans: each card's layers keep their slots, counts and bytes add, the staging is the larger
         const std::vector<uint8_t> in_a = {1, 1, 0, 0}, in_b = {0, 0, 1, 1};
