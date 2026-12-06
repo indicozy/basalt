@@ -166,8 +166,8 @@ InklingModel::~InklingModel() {
     }
     if (!peer_bufs_.empty()) cudaSetDevice(device_);
     for (void* p : dev_) cudaFree(p);
-    for (size_t g = 0; g < copy_maps_.size(); ++g) core::vmm::unmap(copies_va_ + g * copy_lay_.gran, copy_lay_.gran, copy_maps_[g]);
-    if (copies_va_) core::vmm::release_range(copies_va_, copy_reserved_);
+    for (size_t g = 0; g < cc_[0].maps.size(); ++g) core::vmm::unmap(cc_[0].va + g * cc_[0].lay.gran, cc_[0].lay.gran, cc_[0].maps[g]);
+    if (cc_[0].va) core::vmm::release_range(cc_[0].va, cc_[0].reserved);
     if (loan_stage_) {
         core::vmm::unmap_only(loan_stage_, loan_stage_bytes_);
         core::vmm::release_range(loan_stage_, loan_stage_bytes_);
@@ -1351,33 +1351,33 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
 }
 
 bool InklingModel::copy_range() {
-    if (copies_va_) return true;
+    if (cc_[0].va) return true;
     const uint64_t gran = core::vmm::granularity();
     if (spill_.ram.empty() || !gran) return false;
     std::vector<uint64_t> strides;
     for (const auto& [l, e] : spill_.ram) strides.push_back(layers_[(size_t) l].expert_stride);
-    copy_lay_.gran = gran;
-    copy_reserved_ = copy_layout(strides, gran).bytes();
-    copy_slots_.reserve(strides.size());
-    copy_lay_.at.reserve(strides.size());
-    copy_lay_.end.reserve(strides.size());
-    copies_va_ = core::vmm::reserve(copy_reserved_);
-    return copies_va_ != nullptr;
+    cc_[0].lay.gran = gran;
+    cc_[0].reserved = copy_layout(strides, gran).bytes();
+    cc_[0].slots.reserve(strides.size());
+    cc_[0].lay.at.reserve(strides.size());
+    cc_[0].lay.end.reserve(strides.size());
+    cc_[0].va = core::vmm::reserve(cc_[0].reserved);
+    return cc_[0].va != nullptr;
 }
 
 // The granules past the last copy go back to the driver. One that could not be unmapped (or whose handle could not be
 // released) leaves the range in an unknown state: it stays tracked for the end, and the engine stops (wedge).
 bool InklingModel::trim_copies() {
-    const uint64_t gran = copy_lay_.gran, keep = copy_lay_.pages(promoted());
-    while (copy_maps_.size() > keep) {
-        if (!core::vmm::unmap(copies_va_ + (copy_maps_.size() - 1) * gran, gran, copy_maps_.back())) {
-            copies_retired_ = true;
+    const uint64_t gran = cc_[0].lay.gran, keep = cc_[0].lay.pages(promoted());
+    while (cc_[0].maps.size() > keep) {
+        if (!core::vmm::unmap(cc_[0].va + (cc_[0].maps.size() - 1) * gran, gran, cc_[0].maps.back())) {
+            cc_[0].retired = true;
             wedge();
             basalt::log::error("basalt inkling2", "a granule of the expert copies could not be released; restart the engine");
             return false;
         }
-        copy_maps_.pop_back();
-        room_ += (int64_t) gran;
+        cc_[0].maps.pop_back();
+        cc_[0].room += (int64_t) gran;
     }
     return true;
 }
@@ -1386,7 +1386,7 @@ uint64_t InklingModel::late_room() const { return spare_ ? kLateRoom : 0; }
 
 model::Result InklingModel::settle_start() {
     if (!loaded_ || start_settled_ || wedged()) return {};
-    const bool recount = copies() && !lent_ && !copies_retired_ && loaned() == 0;
+    const bool recount = copies() && !lent_ && !cc_[0].retired && loaned() == 0;
     if (!recount && !spare_) {
         start_settled_ = true;
         return {};
@@ -1399,7 +1399,7 @@ model::Result InklingModel::settle_start() {
     uint64_t free_now = free_b;
     if (recount) {
         const int64_t before = card_copies();
-        room_ = (int64_t) free_b;
+        cc_[0].room = (int64_t) free_b;
         if (!give_back(held_free(kCardSpare) + late_room(), [&] { return room(); }, [&] { return promoted(); },
                        [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed); })) {
             log_copy_change("serving start failed", before);
@@ -1418,7 +1418,7 @@ model::Result InklingModel::settle_start() {
 
 void InklingModel::sync_room() {
     size_t free_b = 0, total_b = 0;
-    room_ = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b : 0;
+    cc_[0].room = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b : 0;
 }
 
 std::vector<size_t> InklingModel::copy_candidates() const {
@@ -1464,42 +1464,42 @@ bool InklingModel::publish_copy(size_t pair, const void* ptr) {
 }
 
 uint64_t InklingModel::promote(uint64_t keep_free) {
-    if (copies_retired_ || wedged() || (size_t) promoted() == spill_.ram.size()) return 0;
+    if (cc_[0].retired || wedged() || (size_t) promoted() == spill_.ram.size()) return 0;
     return promote_pairs(by_score_desc(heat_, copy_candidates()), keep_free + late_room());
 }
 
 uint64_t InklingModel::copy_room_wanted(uint64_t keep_free) const {
-    if (!copies() || lent_ || copies_retired_ || wedged()) return 0;
+    if (!copies() || lent_ || cc_[0].retired || wedged()) return 0;
     uint64_t need = keep_free + late_room();
     if (const std::vector<size_t> missing = copy_candidates(); !missing.empty()) {
-        need += copy_lay_.gran;   // the last granule's rounding
+        need += cc_[0].lay.gran;   // the last granule's rounding
         for (const size_t pair : missing) need += copy_stride(pair);
     }
     return need > room() ? need - room() : 0;
 }
 
 uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free) {
-    if (copies_retired_ || wedged() || pairs.empty()) return 0;
+    if (cc_[0].retired || wedged() || pairs.empty()) return 0;
     if (!copy_range()) {   // no address range for the copies (with virtual memory management): placement leaves its rule
-        map_short_ = copy_lay_.gran != 0;
+        cc_[0].map_short = cc_[0].lay.gran != 0;
         return 0;
     }
     if (!join_placement()) return 0;
     const size_t ne = geo().n_expert;
-    const uint64_t gran = copy_lay_.gran;
+    const uint64_t gran = cc_[0].lay.gran;
     uint64_t moved = 0;
     for (const size_t pair : pairs) {
         const uint64_t stride = copy_stride(pair);
-        const uint64_t start = copy_lay_.end.empty() ? 0 : CopyLayout::aligned(copy_lay_.end.back());
-        const uint64_t mapped = (uint64_t) copy_maps_.size() * gran, end = start + stride;
+        const uint64_t start = cc_[0].lay.end.empty() ? 0 : CopyLayout::aligned(cc_[0].lay.end.back());
+        const uint64_t mapped = (uint64_t) cc_[0].maps.size() * gran, end = start + stride;
         const uint64_t grow = end > mapped ? (end - mapped + gran - 1) / gran * gran : 0;
         if (room() < keep_free + grow) break;
         bool mapped_ok = true, out_of_memory = false;
         for (uint64_t g = 0; g < grow && mapped_ok; g += gran) {
-            const unsigned long long h = core::vmm::map(copies_va_ + mapped + g, gran, &out_of_memory);
+            const unsigned long long h = core::vmm::map(cc_[0].va + mapped + g, gran, &out_of_memory);
             if (h) {
-                copy_maps_.push_back(h);
-                room_ -= (int64_t) gran;
+                cc_[0].maps.push_back(h);
+                cc_[0].room -= (int64_t) gran;
             } else {
                 mapped_ok = false;
             }
@@ -1510,24 +1510,24 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
             return moved;
         }
         if (!mapped_ok) {   // the card had less free memory than counted: the copies stop here and the count follows the card
-            map_short_ = true;
+            cc_[0].map_short = true;
             break;
         }
-        uint8_t* ptr = copies_va_ + start;
+        uint8_t* ptr = cc_[0].va + start;
         if (basalt::core::device_copy(ptr, copy_source(pair), stride, cudaMemcpyDefault) != cudaSuccess) {
             wedge();
             basalt::log::error("basalt inkling2", "an expert copy upload failed; restart the engine");
             return moved;
         }
         if (!publish_copy(pair, ptr)) return moved;
-        copy_lay_.append(stride);
-        copy_slots_.push_back(pair);
+        cc_[0].lay.append(stride);
+        cc_[0].slots.push_back(pair);
         copy_[pair] = ptr;
         ++layer_copies_[pair / ne];
         moved += stride;
     }
     if (join_placement()) trim_copies();   // a step that stopped part-way leaves no granule behind
-    if (map_short_) {   // the count follows the card, and copies go back until it keeps `keep_free` free again
+    if (cc_[0].map_short) {   // the count follows the card, and copies go back until it keeps `keep_free` free again
         sync_room();
         give_back(keep_free, [&] { return room(); }, [&] { return promoted(); },
                   [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed); });
@@ -1536,7 +1536,7 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
 }
 
 void InklingModel::note_shortage(const std::string& where) {
-    if (std::exchange(map_short_, false))
+    if (std::exchange(cc_[0].map_short, false))
         basalt::log::warn("basalt inkling2", "elastic spill: placement changed by a memory shortage at %s", where.c_str());
 }
 
@@ -1554,7 +1554,7 @@ void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t t
     log("basalt inkling2", "elastic spill: %s; expert copies %lld -> %lld%s (%lld loaned after); "
         "%s MiB free, %.2f MiB paid mapped, %.2f MiB to map; copy set %016llx",
         event, (long long) before, (long long) after, wedged() ? " (tracked; placement unconfirmed)" : "",
-        (long long) loaned(), free_mib.c_str(), (double) copy_maps_.size() * copy_lay_.gran / kMiB, (double) to_map / kMiB,
+        (long long) loaned(), free_mib.c_str(), (double) cc_[0].maps.size() * cc_[0].lay.gran / kMiB, (double) to_map / kMiB,
         (unsigned long long) set);
 }
 
@@ -1571,8 +1571,8 @@ bool InklingModel::resize_reserve(uint64_t free_bytes) {
     const std::string event = "VRAM reserve " + std::to_string(free_bytes / kMiB) + " MiB";
     if (free_b < want) {
         const uint64_t needed = want - free_b;
-        const uint64_t reclaimable = promoted() > 0 && !lent_ && !copies_retired_ && !wedged()
-            ? (uint64_t) copy_maps_.size() * copy_lay_.gran : 0;
+        const uint64_t reclaimable = promoted() > 0 && !lent_ && !cc_[0].retired && !wedged()
+            ? (uint64_t) cc_[0].maps.size() * cc_[0].lay.gran : 0;
         if (needed > reclaimable) {
             log_copy_change((event + " refused").c_str(), before, 0, true, true);
             return false;
@@ -1657,10 +1657,10 @@ bool InklingModel::stage(int l, const uint8_t* want, void* stream, bool with_pee
 bool InklingModel::demote(uint64_t bytes, uint64_t& freed) {
     freed = 0;
     if (wedged()) return false;
-    if (copy_slots_.empty() || bytes == 0) return true;
+    if (cc_[0].slots.empty() || bytes == 0) return true;
     const size_t ne = geo().n_expert;
-    const uint64_t mapped = copy_maps_.size(), gran = copy_lay_.gran;
-    const std::vector<size_t> held = by_score_desc(heat_, copy_slots_);
+    const uint64_t mapped = cc_[0].maps.size(), gran = cc_[0].lay.gran;
+    const std::vector<size_t> held = by_score_desc(heat_, cc_[0].slots);
     // The aligned sizes add up to the same granule count in rank order and in packed slot order.
     CopyLayout ranked;
     ranked.gran = gran;
@@ -1671,19 +1671,19 @@ bool InklingModel::demote(uint64_t bytes, uint64_t& freed) {
 
     if (!join_placement()) return false;
     // Clear evicted entries first. Keep the survivors in slot order so each moves only left and cannot overwrite a later source.
-    for (const size_t pair : copy_slots_)
+    for (const size_t pair : cc_[0].slots)
         if (evict[pair] && !publish_copy(pair, nullptr)) return false;
 
     size_t keep = 0;
     uint64_t end = 0;
-    for (const size_t pair : copy_slots_) {
+    for (const size_t pair : cc_[0].slots) {
         if (evict[pair]) {
             copy_[pair] = nullptr;
             --layer_copies_[pair / ne];
             continue;
         }
         const uint64_t start = CopyLayout::aligned(end), stride = copy_stride(pair);
-        uint8_t* dst = copies_va_ + start;
+        uint8_t* dst = cc_[0].va + start;
         if (dst != copy_[pair]) {
             // Device copies cannot overlap; the original RAM blob is still available.
             const bool overlaps = dst + stride > static_cast<uint8_t*>(copy_[pair]);
@@ -1696,30 +1696,30 @@ bool InklingModel::demote(uint64_t bytes, uint64_t& freed) {
             copy_[pair] = dst;
         }
         end = start + stride;
-        copy_slots_[keep] = pair;
-        copy_lay_.at[keep] = start;
-        copy_lay_.end[keep++] = end;
+        cc_[0].slots[keep] = pair;
+        cc_[0].lay.at[keep] = start;
+        cc_[0].lay.end[keep++] = end;
     }
-    if (keep != copy_slots_.size()) ++epoch_;
-    copy_slots_.resize(keep);
-    copy_lay_.at.resize(keep);
-    copy_lay_.end.resize(keep);
+    if (keep != cc_[0].slots.size()) ++epoch_;
+    cc_[0].slots.resize(keep);
+    cc_[0].lay.at.resize(keep);
+    cc_[0].lay.end.resize(keep);
     if (!join_placement()) return false;
     const bool ok = trim_copies();
-    freed = (mapped - (uint64_t) copy_maps_.size()) * gran;
+    freed = (mapped - (uint64_t) cc_[0].maps.size()) * gran;
     return ok;
 }
 
 int InklingModel::rebalance(int max_swaps) {
-    if (!copies() || lent_ || wedged() || copies_retired_ || copy_slots_.empty() || max_swaps <= 0) return 0;
+    if (!copies() || lent_ || wedged() || cc_[0].retired || cc_[0].slots.empty() || max_swaps <= 0) return 0;
     const size_t ne = geo().n_expert;
-    const auto plan = plan_swaps(heat_, copy_slots_, copy_candidates(),
+    const auto plan = plan_swaps(heat_, cc_[0].slots, copy_candidates(),
                                  [&](size_t pair) { return copy_stride(pair); }, max_swaps);
     if (plan.empty() || !join_placement()) return 0;
     int done = 0;
     for (const CopySwap& swap : plan) {
         uint8_t* ptr = static_cast<uint8_t*>(copy_[swap.out]);
-        const auto at = std::lower_bound(copy_lay_.at.begin(), copy_lay_.at.end(), (uint64_t) (ptr - copies_va_));
+        const auto at = std::lower_bound(cc_[0].lay.at.begin(), cc_[0].lay.at.end(), (uint64_t) (ptr - cc_[0].va));
         if (!publish_copy(swap.out, nullptr)) break;
         if (basalt::core::device_copy(ptr, copy_source(swap.in), copy_stride(swap.in), cudaMemcpyDefault) != cudaSuccess) {
             wedge();
@@ -1727,7 +1727,7 @@ int InklingModel::rebalance(int max_swaps) {
             break;
         }
         if (!publish_copy(swap.in, ptr)) break;
-        copy_slots_[(size_t) (at - copy_lay_.at.begin())] = swap.in;
+        cc_[0].slots[(size_t) (at - cc_[0].lay.at.begin())] = swap.in;
         copy_[swap.out] = nullptr;
         copy_[swap.in] = ptr;
         --layer_copies_[swap.out / ne];
@@ -1954,26 +1954,26 @@ bool InklingModel::recall_loan(void* stream, const std::string& event) {
 Take InklingModel::take_room(uint64_t bytes) {
     wide_out_.clear();
     if (!copies() || lent_ || wedged() || loaned() > 0) return Take::Refused;
-    const uint64_t paid = (uint64_t) copy_maps_.size() * copy_lay_.gran;
+    const uint64_t paid = (uint64_t) cc_[0].maps.size() * cc_[0].lay.gran;
     if (paid < bytes) return Take::Refused;
     // the bookkeeping first, in rank order (the order the copies come back in): nothing allocates once a copy moves
-    const std::vector<size_t> held = by_score_desc(heat_, copy_slots_);
+    const std::vector<size_t> held = by_score_desc(heat_, cc_[0].slots);
     std::vector<uint8_t> kept(copy_.size(), 0);
     wide_out_.reserve(held.size());
     const int64_t before = card_copies();
     const uint64_t room0 = room();
     uint64_t freed = 0;
     if (!demote(bytes, freed)) return Take::Failed;
-    left_out(held, copy_slots_, kept, wide_out_);
+    left_out(held, cc_[0].slots, kept, wide_out_);
     quiet([&] { log_copy_change("prompt wide chunk", before, bytes); });
     if (room() < room0 + bytes)   // short of the count: the copies come back as they were
         return give_room(0) ? Take::Refused : Take::Failed;
-    room_ -= (int64_t) bytes;
+    cc_[0].room -= (int64_t) bytes;
     return Take::Taken;
 }
 
 bool InklingModel::give_room(uint64_t bytes) noexcept {
-    room_ += (int64_t) bytes;
+    cc_[0].room += (int64_t) bytes;
     if (wedged()) return false;
     if (wide_out_.empty()) return true;
     const int64_t before = card_copies();
