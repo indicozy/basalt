@@ -1642,7 +1642,7 @@ bool InklingModel::resize_reserve(uint64_t free_bytes) {
                 log_copy_change((event + " failed").c_str(), before);
                 return false;
             }
-        } else if (!lent_) {
+        } else if (!lent_ && copies()) {
             promote(want, c);
             promoted_any = true;
         }

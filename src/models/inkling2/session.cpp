@@ -1344,7 +1344,7 @@ public:
         if (at > 0 && !resume_trims(keep, backed_)) return true;
         if (!feed_heat()) return false;
         if (keep < backed_ && !trim_to(keep)) return false;
-        if (m_.promoted() < m_.spill().spilled && !m_.lent()) {
+        if (m_.copies() && m_.promoted() < m_.spill().spilled && !m_.lent()) {
             const int64_t before = m_.card_copies();
             const uint64_t grow = grow_bytes(keep, keep);   // the log's figure
             for (int c = 0; c < m_.cards(); ++c) m_.promote(m_.held_free(m_.elastic_keep()) + grow_on(c, keep, keep), c);
