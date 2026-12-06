@@ -72,7 +72,10 @@ struct SplitCut {
 /// cut does not fit, layers move onto a card that has room, the nearest such cut, and a cut that still does not fit is
 /// refused. `gpu-share` and --diag-gpu-cut stay as given. A card whose share is less than a layer would hold nothing
 /// and is refused; so is a card whose part does not fit its room, with its numbers. With `SplitSpec::floor`, a card whose
-/// part does not fit may take it when its floor does; `spills` marks it.
+/// part does not fit may take it when its floor does; `spills` marks it. With two cards and a floor, the cut b and its
+/// neighbours b - 1 and b + 1 (those whose floors fit) are compared by the bytes over room on both cards, on full bytes:
+/// the least total wins, and on a tie the cut with less over the second card, so the overflow falls on the first card.
+/// `gpu-share` and --diag-gpu-cut keep their cut. A card whose part fails its floor is refused with the floor's bytes.
 SplitCut split_cut(const GpuCards& c, const SplitSpec& s);
 
 /// "layers 0-29" of card `i` of a cut over `n_layers`.

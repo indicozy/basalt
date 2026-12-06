@@ -293,9 +293,10 @@ int main() {
         CHECK(with.spills == std::vector<uint8_t>({0, 0}));
     }
     {
-        // (f) no cut fits in full, and both cuts fit by floor (the share's cut 3, alt 4): the cut moves to 4, the one that
-        // leaves card 1 less over its room, so card 0 spills and card 1 does not. gpu-share (given) and a diagnostic cut
-        // are not moved.
+        // (f) no cut fits in full, and both cuts fit by floor (the share's cut 3, neighbour 4). Over room on both cards,
+        // full bytes: cut 3 is 5 + 5 = 10 (card 0 has 30 against 25, card 1 has 30 against 25); cut 4 is 15 + 0 (card 0
+        // has 40 against 25, card 1 has 20). The least total wins, so the share's cut stays: 10 bytes go to RAM, not 15,
+        // and each card spills. gpu-share (given) and a diagnostic cut are not moved.
         SplitSpec s;
         s.layer.assign(6, 10);
         s.fixed = {0, 0};
@@ -304,9 +305,9 @@ int main() {
         GpuCards c = two(GpuMode::Split, GiB, GiB);
         const SplitCut cut = split_cut(c, s);
         CHECK(cut.error.empty());
-        CHECK(cut.first == std::vector<int>({0, 4}));
-        CHECK(cut.need == std::vector<uint64_t>({40, 20}));
-        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+        CHECK(cut.first == std::vector<int>({0, 3}));
+        CHECK(cut.need == std::vector<uint64_t>({30, 30}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 1}));
         c.given = {0.5, 0.5};
         const SplitCut given = split_cut(c, s);
         CHECK(given.first == std::vector<int>({0, 3}));
@@ -330,6 +331,92 @@ int main() {
         CHECK(cut.first == std::vector<int>({0, 3}));
         CHECK(cut.need == std::vector<uint64_t>({30, 30}));
         CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+    }
+    {
+        // (h) floor_fixed (the staging) counts in the floor test on its card: card 1's floor at cut 3 is 18 + 3 = 21 > 20,
+        // so the cut moves to 4, the nearest that fits (18 + 2 = 20), and card 0 spills
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {30, 20};
+        s.floor.assign(6, 1);
+        s.floor_fixed = {0, 18};
+        const SplitCut cut = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 4}));
+        CHECK(cut.need == std::vector<uint64_t>({40, 20}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+    }
+    {
+        // (h2) a floor_fixed that leaves card 1 no cut: the refusal prints the floor at the cut (21 + 3 GiB), not the full
+        // need (30 GiB)
+        SplitSpec s;
+        s.layer.assign(6, 10 * GiB);
+        s.fixed = {0, 0};
+        s.room = {30 * GiB, 20 * GiB};
+        s.floor.assign(6, GiB);
+        s.floor_fixed = {0, 21 * GiB};
+        const SplitCut cut = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        CHECK(cut.error.find("GPU 1 (") != std::string::npos && cut.error.find("takes layers 3-5") != std::string::npos);
+        CHECK(cut.error.find("needs at least 24.0 GiB, 20.0 GiB free") != std::string::npos);
+    }
+    {
+        // (h3) a floor_fixed shorter than the cards counts 0 for the rest: {5} is {5, 0}, and the cut is 4 (see the tie
+        // rule above: totals 10 for cut 3 and 10 for cut 4, the cut with less over card 1 wins)
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {30, 20};
+        s.floor.assign(6, 1);
+        s.floor_fixed = {5};
+        const SplitCut one = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        s.floor_fixed = {5, 0};
+        const SplitCut both = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        CHECK(one.error.empty() && one.first == both.first && one.first == std::vector<int>({0, 4}));
+        CHECK(one.need == both.need && one.spills == both.spills);
+    }
+    {
+        // (i) a tie of totals: cut 3 and cut 4 are both 5 over (cut 3: 5 on card 1; cut 4: 5 on card 0). The cut with less
+        // over card 1 wins, so the overflow falls on card 0: the cut moves to 4
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {35, 25};
+        s.floor.assign(6, 1);
+        const SplitCut cut = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 4}));
+        CHECK(cut.need == std::vector<uint64_t>({40, 20}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+    }
+    {
+        // (j) the neighbour lowers the total: cut 3 is 5 (card 1 over by 5), cut 4 is 4 (card 0 over by 4), so the cut
+        // moves to 4
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {36, 25};
+        s.floor.assign(6, 1);
+        const SplitCut cut = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 4}));
+        CHECK(cut.need == std::vector<uint64_t>({40, 20}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+    }
+    {
+        // (k) nearest_fit on the floors moves the cut two layers: at cut 3 card 0's floor is 20 + 11 = 31 > 25, at cut 2
+        // it is 26, so only cut 1 fits (20 + 1). The full-byte cut does not fit anywhere, so it is not moved.
+        SplitSpec s;
+        s.layer.assign(6, 10);
+        s.fixed = {0, 0};
+        s.room = {25, 25};
+        s.floor = {1, 5, 5, 1, 1, 1};
+        s.floor_fixed = {20, 0};
+        const SplitCut cut = split_cut(two(GpuMode::Split, GiB, GiB), s);
+        CHECK(cut.error.empty());
+        CHECK(cut.first == std::vector<int>({0, 1}));
+        CHECK(cut.need == std::vector<uint64_t>({10, 50}));
+        CHECK(cut.spills == std::vector<uint8_t>({0, 1}));
     }
 
     // ---- peer: the expert deal by share

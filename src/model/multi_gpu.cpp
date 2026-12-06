@@ -134,7 +134,6 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
     for (int l = 0; l < L; ++l) below[(size_t) l + 1] = below[(size_t) l] + s.layer[(size_t) l];
     const Shares sh = shares_for(c, ShareUse::Split);
     cut.first.assign(n, 0);
-    double want0 = 0;   // the first card's share point (the floor block below)
     if (c.diag_cut > 0) {
         if (n != 2 || c.diag_cut >= L) {
             cut.error = "--diag-gpu-cut " + std::to_string(c.diag_cut) + ": expected a layer from 1 to " + std::to_string(L - 1) +
@@ -155,7 +154,6 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
         for (size_t i = 0; i + 1 < n; ++i) {
             // card i ends where cards 0..i come nearest their shares of every card's bytes, fixed included
             want += sh.of[i] * (double) total;
-            if (i == 0) want0 = want;
             fixed_upto += fixed(i);
             int best = cut.first[i];
             double best_off = -1;
@@ -212,16 +210,27 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
                 if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
             return true;
         };
-        // Two cuts sit beside the first card's share point. When both fit by floor, take the one that leaves less of
-        // the second card over its room, so the experts that go to RAM are the first card's (the user lists it first).
+        // The cut b is compared with its neighbours b - 1 and b + 1, when they fit by floor. Each cut counts the bytes
+        // over room on both cards, on their full bytes; the least total wins. On a tie, the cut with less over the
+        // second card wins, so the overflow falls on the first card (the user lists it first).
         if (n == 2 && c.diag_cut == 0 && sh.from != "gpu-share" && floor_fits(cut.first)) {
             const int b = cut.first[1];
-            const int alt = (double) (fixed(0) + below[(size_t) b]) > want0 ? b - 1 : b + 1;
-            auto over1 = [&](int x) {
-                const uint64_t need = fixed(1) + below[(size_t) L] - below[(size_t) x];
-                return need > room(1) ? need - room(1) : (uint64_t) 0;
+            auto over_of = [&](int x, size_t i) {
+                const uint64_t need = i == 0 ? fixed(0) + below[(size_t) x] : fixed(1) + below[(size_t) L] - below[(size_t) x];
+                return need > room(i) ? need - room(i) : (uint64_t) 0;
             };
-            if (alt >= 1 && alt < L && floor_fits({0, alt}) && over1(alt) < over1(b)) cut.first[1] = alt;
+            int best = b;
+            uint64_t best_total = over_of(b, 0) + over_of(b, 1), best_over1 = over_of(b, 1);
+            for (int x : {b - 1, b + 1}) {
+                if (x < 1 || x >= L || !floor_fits({0, x})) continue;
+                const uint64_t total = over_of(x, 0) + over_of(x, 1), over1 = over_of(x, 1);
+                if (total < best_total || (total == best_total && over1 < best_over1)) {
+                    best = x;
+                    best_total = total;
+                    best_over1 = over1;
+                }
+            }
+            cut.first[1] = best;
         }
         if (!floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
             std::vector<uint64_t> rm(n);
@@ -238,9 +247,11 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
                 cut.spills[i] = 1;
                 continue;
             }
+            // with floors, the part is refused when its floor does not fit: the refusal prints that floor
+            const uint64_t need = fbelow.empty() ? cut.need[i] : part(cut.first, i, fbelow, ffix[i]);
             cut.error = "gpu-mode split: " + c.cards[i].label + " takes " + cut_layers(cut, i, L) +
                         (c.diag_cut > 0 ? " at --diag-gpu-cut " + std::to_string(c.diag_cut) : " at share " + share_text(sh.of[i])) +
-                        " and needs " + gib(cut.need[i]) + ", " + gib(room(i)) +
+                        " and needs " + (fbelow.empty() ? "" : "at least ") + gib(need) + ", " + gib(room(i)) +
                         " free; lower its gpu-share, max-context or parallel";
             return cut;
         }
