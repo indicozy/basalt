@@ -198,8 +198,10 @@ InklingModel::~InklingModel() {
         core::vmm::unmap_only(r.va + r.own, r.bytes - r.own);
         core::vmm::release_range(r.va, r.bytes);
     }
-    for (auto& card : staging_)
-        for (unsigned long long h : card) core::vmm::release(h);
+    for (int c = 0; c < 2; ++c) {   // a card past cards() has no staging on a one-card load; its handles go back under card cards()-1
+        const OnCard on(*this, std::min(c, cards() - 1));
+        for (unsigned long long h : staging_[c]) core::vmm::release(h);
+    }
     if (spill_host_) cudaFreeHost(spill_host_);
     if (embd_host_) cudaFreeHost(embd_host_);
     if (fd_ >= 0) platform::close_fd(fd_);
@@ -819,8 +821,8 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
         if (cudaHostAlloc((void**) &spill_host_, host, cudaHostAllocPortable) != cudaSuccess)
             return fail("cannot pin " + std::to_string(host >> 20) + " MiB of RAM for the experts that leave the card");
         std::memset(spill_host_, 0, host);
-        for (int c = 0; c < 2; ++c) {   // each card's staging on that card
-            cudaSetDevice(card_device(c));
+        for (int c = 0; c < cards(); ++c) {   // each card's staging on that card
+            const OnCard on(*this, c);
             for (uint64_t at = 0; at < card_staging_[c]; at += gran) {
                 const unsigned long long h = core::vmm::create(gran);
                 if (!h) return fail("out of device memory for the experts' prompt staging");
