@@ -434,10 +434,22 @@ private:
     // the batch slots' sessions (the shared rounds run them), their driver state, the last window's picks and rows, its
     // commit while it runs beside the drafts, and the slots whose next cells wait for a prompt read beside them
     basalt::model::BatchShared slot_shared{};
-    int32_t win_out[basalt::kernels::kVerifyMaxT] = {};
-    int win_rows{};
-    int win_segs{};
-    bool commit_open{};
+    /// One window chain: its verifier pair (v0 runs the window, v1 its stage-1 partner), the last window's picks and rows,
+    /// and its commit while it runs beside the other chain's drafts.
+    struct Chain {
+        basalt::core::Verifier* v0{nullptr};
+        basalt::core::Verifier* v1{nullptr};
+        int32_t out[basalt::kernels::kVerifyMaxT] = {};
+        int rows{};
+        int segs{};
+        bool commit_open{};
+    };
+    Chain chains_[2]{};
+    Chain& chain(int c) { return chains_[c & 1]; }
+    Chain& cur() { return chain(cur_chain_); }
+    basalt::core::Verifier& cver() { return *cur().v0; }
+    int cur_chain_{};
+    int64_t stage_calls_{};
     std::vector<uint8_t> kv_wait{};
     /// One batch window's arguments, handed from slot_windows_s0 to slot_windows_s1.
     struct WinArgs {
@@ -445,13 +457,15 @@ private:
         int64_t pos[basalt::kernels::kVerifyMaxT] = {};
         int32_t tok[basalt::kernels::kVerifyMaxT] = {};
         int R = 0, n = 0;
+        int chain = 0;
         Clock::time_point w0{};
     };
     bool slot_windows(QfnSession* const* ss, const basalt::model::DecodeRequest* reqs, int n, std::string& e);
-    bool slot_windows_s0(QfnSession* const* ss, const basalt::model::DecodeRequest* reqs, int n, WinArgs& w, std::string& e);
+    bool slot_windows_s0(QfnSession* const* ss, const basalt::model::DecodeRequest* reqs, int n, int c, WinArgs& w, std::string& e);
     bool slot_windows_s1(WinArgs& w, std::string& e);
     WinArgs split_w_{};   ///< the batch check's staged window (batch_forward_stage0 -> batch_forward_stage1); serve never stages
     bool commit_settle(std::string& e);
+    bool commit_settle(int c, std::string& e);
     /// After a batch window: the rate the staged copies reached beside the pool (the GPU's own stamps and the host planner's copy counts),
     /// a running mean that sets the bus share of both planners.
     void measure_link();
