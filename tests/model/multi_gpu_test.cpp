@@ -314,6 +314,31 @@ int main() {
         CHECK(cut.spills == std::vector<uint8_t>({0, 0}));
     }
     {
+        // --split-pipeline's one-session sizes: the table above with card 0's room at 12 GiB and its fixed at 1 GiB for the
+        // load's sessions. Cut 12 holds 13 GiB on card 0 with them, so the time rule takes 11 (card 0 12 GiB, 22:34). With the
+        // one-session fixed (0) cut 12 holds 12 GiB and fits, so the time rule takes 12 (28:28).
+        SplitSpec s;
+        s.layer.assign(24, GiB);
+        s.fixed = {GiB, 0};
+        s.room = {12 * GiB, 30 * GiB};
+        s.floor.assign(24, GiB / 2);
+        s.visits.assign(24, 1);
+        s.full_visits.assign(24, 0);
+        for (int l = 6; l < 18; ++l) s.visits[(size_t) l] = 3;
+        for (int l : {5, 11, 17, 23}) s.full_visits[(size_t) l] = s.visits[(size_t) l];
+        s.full_cost = 1.0;
+        GpuCards c = two(GpuMode::Split, 46 * GiB, 54 * GiB);
+        const SplitCut with_sessions = split_cut(c, s);
+        CHECK(with_sessions.error.empty() && with_sessions.first == std::vector<int>({0, 11}));
+        s.bytes_one = s.layer;
+        s.fixed_one = {0, 0};
+        const SplitCut one = split_cut(c, s);
+        CHECK(one.error.empty() && one.first == std::vector<int>({0, 12}));
+        CHECK(one.spills == std::vector<uint8_t>({0, 0}));
+        s.bytes_one.pop_back();
+        CHECK(!split_cut(c, s).error.empty());
+    }
+    {
         // the same table with card 0's room at 5.75 GiB: tier 1 (fits on full bytes) is cuts 1 to 5 only, card 0 holding x GiB.
         // Among them the least work is cut 5 (card 0 5, card 1 51 of the 56 visits), so the time rule takes 5 and nothing
         // spills. Cut 11 (22:34), which spilled before, is no longer taken: a cut that fits beats a faster one that spills.

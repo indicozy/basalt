@@ -1011,13 +1011,16 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     // every slot's caches of its visits at the context; per card what it holds whatever its layers (the head is on the main
     // card already, so its room is what is free now)
     const int64_t want = req.max_context > 0 ? req.max_context : kDefaultContext;
-    const uint64_t n_sess = (uint64_t) std::max(split_slots_, 1);
     const bool fp8 = req.kv == "fp8", int8 = req.kv == "int8", nvfp4 = req.kv == "nvfp4";
     const uint64_t gran = core::vmm::supported() ? core::vmm::granularity() : 1;
     std::vector<int> visits((size_t) g.n_layers, 0);
     for (const Visit& v : g.visits) ++visits[(size_t) v.layer];
-    model::SplitSpec s;
+    // every layer's bytes and floor and every card's fixed bytes with `n_sess` sessions; returns the staging: the largest
+    // layer's experts with their guard, what a spilling card stages (the same with any session count)
+    auto sized = [&](uint64_t n_sess, std::vector<uint64_t>& layer, std::vector<uint64_t>& floors, std::vector<uint64_t>& fixed) {
     uint64_t staging = 0;   // the largest layer's experts with their guard: what a spilling card stages
+    layer.clear();
+    floors.clear();
     for (int l = 0; l < g.n_layers; ++l) {
         const ExpertLayer& el = pack_.experts[(size_t) l];
         const uint64_t dense = (uint64_t) kProj * kQ8Row + (uint64_t) g.n_embd * (3072 / 32 * 34) +
@@ -1037,26 +1040,34 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
                                     (uint64_t) kBatchRows * (uint64_t) g.n_used * 4 * n_sess;
         const uint64_t experts = (uint64_t) g.n_expert * expert_stride(el.gu_type, el.d_type, el.blob_bytes);
         const uint64_t visit_bytes = (uint64_t) visits[(size_t) l] * (kv + visit_rest);
-        s.layer.push_back(experts + dense + visit_bytes);
-        s.floor.push_back(dense + visit_bytes);   // the experts may spill to RAM; the rest cannot leave the card
-        s.visits.push_back(visits[(size_t) l]);
-        s.full_visits.push_back(g.swa[(size_t) l] ? 0 : visits[(size_t) l]);
+        layer.push_back(experts + dense + visit_bytes);
+        floors.push_back(dense + visit_bytes);   // the experts may spill to RAM; the rest cannot leave the card
         staging = std::max(staging, experts + kSlotGuard);
     }
-    s.floor_fixed = {staging, staging};   // a spilling card stages one layer's experts beside its floor
-    // --split-pipeline: the cards' prompt work, a full-attention visit weighing two plain ones (L = 1.0; any L > 0 gives the same
-    // cut for Inkling 2 Mini). Off, the cut is the byte rule's.
-    s.full_cost = basalt::core::diagnostics().split_pipeline ? 1.0 : 0.0;
     const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1);   // a slot's own beyond its caches (no layer on card 1)
     // the drafter (DSpark, as the load sizes it on card 0): its per-slot rings, its full layers' cells in the pool (once with the pool)
     const bool drafter = req.spec >= 2;
     const uint64_t spare_c = spare_ ? spare_ : kCardSpare;   // the asked reserve on both cards (card 0 and card 1 alike)
     const int split_sets = basalt::core::diagnostics().split_pipeline ? 2 : 1;   // --split-pipeline: a second chunk set per card
     // the cut is not chosen yet: the bound over all cuts of the roles each card copies
-    s.fixed = {spare_c + shared_bytes(g, drafter, true, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 0) : 0) + batch_graphs_bytes(n_sess) +
-                   (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
-                   (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
-               spare_c + shared_bytes(g, false, false, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 1) : 0) + slot_rest * n_sess};
+    fixed = {spare_c + shared_bytes(g, drafter, true, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 0) : 0) + batch_graphs_bytes(n_sess) +
+                 (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
+                 (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
+             spare_c + shared_bytes(g, false, false, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 1) : 0) + slot_rest * n_sess};
+    return staging;
+    };
+    model::SplitSpec s;
+    for (int l = 0; l < g.n_layers; ++l) {
+        s.visits.push_back(visits[(size_t) l]);
+        s.full_visits.push_back(g.swa[(size_t) l] ? 0 : visits[(size_t) l]);
+    }
+    const uint64_t staging = sized((uint64_t) std::max(split_slots_, 1), s.layer, s.floor, s.fixed);
+    s.floor_fixed = {staging, staging};   // a spilling card stages one layer's experts beside its floor
+    // --split-pipeline: the cards' prompt work, a full-attention visit weighing two plain ones (L = 1.0; any L > 0 gives the same
+    // cut for Inkling 2 Mini). Off, the cut is the byte rule's. The time rule tests fit with one session's bytes, the minimum
+    // the load runs (`--max-running` only sets the count the byte rule's shares see).
+    s.full_cost = basalt::core::diagnostics().split_pipeline ? 1.0 : 0.0;
+    if (s.full_cost > 0) sized(1, s.bytes_one, s.floor_one, s.fixed_one);
     for (const model::GpuCards::Card& card : c.cards) {
         const OnDevice on(card.device);
         size_t free_b = 0, total_b = 0;

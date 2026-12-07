@@ -60,6 +60,8 @@ struct SplitSpec {
     std::vector<uint64_t> floor_fixed;  ///< per card: added to `fixed` in the floor test only (the staging)
     std::vector<int> visits, full_visits;  ///< per layer: its visits, and its full-attention visits (empty: byte rule only)
     double full_cost = 0;               ///< --split-pipeline: a full-attention visit's weight over a plain visit (0: byte rule only)
+    std::vector<uint64_t> fixed_one;    ///< --split-pipeline: per card `fixed` with one session, the minimum the load runs (empty: not given)
+    std::vector<uint64_t> bytes_one, floor_one;  ///< --split-pipeline: per layer `layer` and `floor` with one session (empty: not given)
 };
 
 struct SplitCut {

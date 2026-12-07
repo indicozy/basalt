@@ -198,6 +198,8 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
     // A card over its room on its full bytes may still fit on its floor, when its experts may spill to RAM. The floor
     // test takes the cut chosen above; when it does not fit, the nearest cut whose floors fit, as above.
     std::vector<uint64_t> fbelow, ffix;
+    // the time rule's sizes (--split-pipeline), set in the floor block; the parts below use them (equal to the load's when unset)
+    std::vector<uint64_t> tbelow, tfbelow, tfixed, tffix;
     bool over = false;
     for (size_t i = 0; i < n; ++i) over = over || part(cut.first, i, below, fixed(i)) > room(i);
     // --split-pipeline (full_cost > 0): the time rule chooses the cut, also when the byte cut fits on full bytes
@@ -217,18 +219,42 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
                 if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
             return true;
         };
+        // the time rule's bytes: with --split-pipeline's one-session sizes when the spec gives them (the minimum the load runs),
+        // else the load's. The byte rule and the refusals above keep the load's.
+        const bool one = timed && !s.bytes_one.empty();
+        tbelow = below;
+        tfbelow = fbelow;
+        tfixed.assign(n, 0);
+        for (size_t i = 0; i < n; ++i) tfixed[i] = fixed(i);
+        tffix = ffix;
+        if (one) {
+            if (s.bytes_one.size() != (size_t) L || (!s.floor_one.empty() && s.floor_one.size() != (size_t) L) ||
+                (!s.fixed_one.empty() && s.fixed_one.size() != n)) {
+                cut.error = "gpu-mode split: one-session sizes do not match " + std::to_string(L) + " layers and " + std::to_string(n) + " cards";
+                return cut;
+            }
+            tbelow.assign((size_t) L + 1, 0);
+            for (int l = 0; l < L; ++l) tbelow[(size_t) l + 1] = tbelow[(size_t) l] + s.bytes_one[(size_t) l];
+            if (!s.floor_one.empty()) {
+                tfbelow.assign((size_t) L + 1, 0);
+                for (int l = 0; l < L; ++l) tfbelow[(size_t) l + 1] = tfbelow[(size_t) l] + s.floor_one[(size_t) l];
+            }
+            if (!s.fixed_one.empty())
+                for (size_t i = 0; i < n; ++i) tfixed[i] = s.fixed_one[i];
+            for (size_t i = 0; i < n; ++i) tffix[i] = tfixed[i] + (i < s.floor_fixed.size() ? s.floor_fixed[i] : 0);
+        }
         // every card fits on its full bytes: no expert spills to RAM
         auto full_fits = [&](const std::vector<int>& first) {
             for (size_t i = 0; i < n; ++i)
-                if (part(first, i, below, fixed(i)) > room(i)) return false;
+                if (part(first, i, tbelow, tfixed[i]) > room(i)) return false;
             return true;
         };
         // the time rule's floor test: a card staged for its floor only when it is over room on full bytes (a card that fits
         // on full bytes spills nothing, so its staging is not needed)
         auto staged_floor_fits = [&](const std::vector<int>& first) {
             for (size_t i = 0; i < n; ++i) {
-                if (part(first, i, below, fixed(i)) <= room(i)) continue;
-                if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
+                if (part(first, i, tbelow, tfixed[i]) <= room(i)) continue;
+                if (part(first, i, tfbelow, tffix[i]) > room(i)) return false;
             }
             return true;
         };
@@ -278,11 +304,11 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
             }
             for (size_t i = 0; i < n; ++i) {
                 std::snprintf(buf, sizeof buf, " card%zu room %.0f MiB fixed %.0f MiB;", i, (double) room(i) / 1048576.0,
-                              (double) fixed(i) / 1048576.0);
+                              (double) tfixed[i] / 1048576.0);
                 cards += buf;
             }
-            basalt::log::info("basalt", "split: pipeline cut choice: byte cut %d, tier %d, pipeline cut %d, candidates%s;%s", b0,
-                              best > 0 ? tier : 0, best > 0 ? best : b0, cands.c_str(), cards.c_str());
+            basalt::log::info("basalt", "split: pipeline cut choice%s: byte cut %d, tier %d, pipeline cut %d, candidates%s;%s",
+                              one ? " (one session)" : "", b0, best > 0 ? tier : 0, best > 0 ? best : b0, cands.c_str(), cards.c_str());
             if (best > 0) {
                 if (best != b0)
                     basalt::log::info("basalt", "split: pipeline cut %d (work %.1f:%.1f, tier %d) instead of %d", best, work(0, best),
@@ -319,16 +345,24 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
             if (nearest_fit(L, n, fbelow, ffix, rm, cut.first, moved)) cut.first = std::move(moved);
         }
     }
-    for (size_t i = 0; i < n; ++i) cut.need.push_back(part(cut.first, i, below, fixed(i)));
+    // the parts as the time rule sized them (one session's bytes when given; the load's otherwise, as the byte rule)
+    if (tbelow.empty()) {
+        tbelow = below;
+        tfbelow = fbelow;
+        tfixed.resize(n);
+        for (size_t i = 0; i < n; ++i) tfixed[i] = fixed(i);
+        tffix = ffix;
+    }
+    for (size_t i = 0; i < n; ++i) cut.need.push_back(part(cut.first, i, tbelow, tfixed[i]));
     cut.spills.assign(n, 0);
     for (size_t i = 0; i < n; ++i)
         if (cut.need[i] > room(i)) {
-            if (!fbelow.empty() && part(cut.first, i, fbelow, ffix[i]) <= room(i)) {
+            if (!tfbelow.empty() && part(cut.first, i, tfbelow, tffix[i]) <= room(i)) {
                 cut.spills[i] = 1;
                 continue;
             }
             // with floors, the part is refused when its floor does not fit: the refusal prints that floor
-            const uint64_t need = fbelow.empty() ? cut.need[i] : part(cut.first, i, fbelow, ffix[i]);
+            const uint64_t need = tfbelow.empty() ? cut.need[i] : part(cut.first, i, tfbelow, tffix[i]);
             cut.error = "gpu-mode split: " + c.cards[i].label + " takes " + cut_layers(cut, i, L) +
                         (c.diag_cut > 0 ? " at --diag-gpu-cut " + std::to_string(c.diag_cut) : " at share " + share_text(sh.of[i])) +
                         " and needs " + (fbelow.empty() ? "" : "at least ") + gib(need) + ", " + gib(room(i)) +
