@@ -1870,8 +1870,8 @@ __global__ void __launch_bounds__(kKvNvfp4RowBytes) attn_stripe_scatter_kernel(c
                                                                                uint8_t* __restrict__ mv) {
     const int r = blockIdx.x, h = blockIdx.y, t = threadIdx.x;
     const int64_t key = pos[r];
-    if (!kv_stripe::stripe_peer(key)) return;   // only the even pages live on the peer card
-    const size_t dst = (size_t) kv_stripe::stripe_compact(key) * kKvHeads * kKvNvfp4RowBytes +
+    if (!kv_stripe::stripe_peer(key, 2048)) return;   // only the even pages live on the peer card
+    const size_t dst = (size_t) kv_stripe::stripe_compact(key, 2048) * kKvHeads * kKvNvfp4RowBytes +
                        (size_t) h * kKvNvfp4RowBytes + t;
     const size_t src = (size_t) (r * kKvHeads + h) * kKvNvfp4RowBytes + t;
     mk[dst] = stage[src];

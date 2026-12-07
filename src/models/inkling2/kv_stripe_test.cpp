@@ -100,19 +100,19 @@ bool page_layout() {
     bool ok = true;
     int64_t cnt = 0;
     for (int64_t key = 0; key < (1 << 20); ++key) {
-        if (stripe_peer(key) != (((key / 64) & 63) < 32)) ok = false;
-        if (stripe_peer_keys(key) != cnt) ok = false;
-        if (stripe_peer(key)) {
-            if (stripe_compact(key) != cnt) ok = false;
+        if (stripe_peer(key, 2048) != (((key / 64) & 63) < 32)) ok = false;
+        if (stripe_peer_keys(key, 2048) != cnt) ok = false;
+        if (stripe_peer(key, 2048)) {
+            if (stripe_compact(key, 2048) != cnt) ok = false;
             ++cnt;
         }
     }
-    const int64_t ctxs[] = {1, 2047, 2048, 2049, 4095, 4096, 4097, 65536, 175000, 500000, 1048576};
+    const int64_t ctxs[] = {1, 2047, 2048, 2049, 4095, 4096, 4097, 12388, 65536, 175000, 500000, 1048576};
     for (int64_t c : ctxs) {
-        if (stripe_cells(c) < stripe_peer_keys(c)) ok = false;
-        if (stripe_cells(c) % 2048 != 0) ok = false;
+        if (stripe_cells(c, 2048) < stripe_peer_keys(c, 2048)) ok = false;
+        if (stripe_cells(c, 2048) % 2048 != 0) ok = false;
     }
-    if (stripe_cells(1048576) != 524288) ok = false;
+    if (stripe_cells(1048576, 2048) != 524288) ok = false;
     return ok;
 }
 
@@ -127,18 +127,18 @@ bool helpers_ok(std::mt19937& rng) {
     auto runs_case = [&](int64_t lo, int64_t hi) {
         std::vector<int> cover((size_t) kMax, 0);
         bool good = true;
-        stripe_runs(lo, hi, [&](int64_t first, int64_t count) {
+        stripe_runs(lo, hi, 2048, [&](int64_t first, int64_t count) {
             if (count <= 0 || first < lo || first + count > hi) good = false;
             for (int64_t i = 0; i < count; ++i) {
                 const int64_t k = first + i;
                 if (k < 0 || k >= kMax) { good = false; continue; }
                 ++cover[(size_t) k];
-                if (stripe_compact(k) != stripe_compact(first) + i) good = false;
-                if (stripe_compact(k) >= stripe_cells(hi)) good = false;
+                if (stripe_compact(k, 2048) != stripe_compact(first, 2048) + i) good = false;
+                if (stripe_compact(k, 2048) >= stripe_cells(hi, 2048)) good = false;
             }
         });
         for (int64_t k = std::max<int64_t>(lo, 0); k < hi; ++k)
-            if (cover[(size_t) k] != (stripe_peer(k) ? 1 : 0)) good = false;
+            if (cover[(size_t) k] != (stripe_peer(k, 2048) ? 1 : 0)) good = false;
         return good;
     };
     const int64_t edges[][2] = {{0, 1}, {2047, 2049}, {2048, 4096}, {4095, 4097}, {0, kMax}};
@@ -159,20 +159,76 @@ bool helpers_ok(std::mt19937& rng) {
     return ok;
 }
 
-static_assert(stripe_compact(2047) == 2047, "compact");
-static_assert(stripe_compact(4096) == 2048, "compact");
-static_assert(!stripe_peer(2048), "peer");
-static_assert(stripe_peer(4096), "peer");
+static_assert(stripe_compact(2047, 2048) == 2047, "compact");
+static_assert(stripe_compact(4096, 2048) == 2048, "compact");
+static_assert(!stripe_peer(2048, 2048), "peer");
+static_assert(stripe_peer(4096, 2048), "peer");
+static_assert(stripe_peer(4096 + 63, 64 * 8) && !stripe_peer(4096 + 512, 64 * 8), "peer, 8 slices");
+static_assert(stripe_compact(4096 + 10, 512) == 512 + 10, "compact, 8 slices");
 // The scatter kernel's index math (attn.cu attn_stripe_scatter_kernel) is the same expression as these helpers:
 // the peer keys are the even pages (bit 11 clear), and a peer key's mirror cell drops bit 12 and keeps bits 0-10.
 bool scatter_index_ok() {
     for (int64_t key = 0; key < (int64_t) 1 << 20; ++key) {
         const bool peer = ((key >> 11) & 1) == 0;
         const int64_t cell = ((key >> 12) << 11) | (key & 2047);
-        if (stripe_peer(key) != peer) return false;
-        if (peer && stripe_compact(key) != cell) return false;
+        if (stripe_peer(key, 2048) != peer) return false;
+        if (peer && stripe_compact(key, 2048) != cell) return false;
     }
     return true;
+}
+
+// Every peer share in kStripeShares' range (w = 64 * n keys of each 4096-key page), up to a context of 3 * 4096 + 100 keys.
+bool width_shares_ok() {
+    bool ok = true;
+    constexpr int64_t kCtx = 3 * 4096 + 100;
+    for (int n : {8, 12, 16, 24, 32}) {
+        const int64_t w = 64 * n;
+        bool listed = false;
+        for (int s : kStripeShares) listed = listed || s == n;
+        if (!listed) ok = false;
+        // The peer keys map one-to-one, in key order, onto [0, peer_keys).
+        int64_t next = 0;
+        for (int64_t key = 0; key < kCtx; ++key) {
+            if (!stripe_peer(key, w)) continue;
+            if (stripe_compact(key, w) != next) ok = false;
+            ++next;
+        }
+        if (next != stripe_peer_keys(kCtx, w)) ok = false;
+        // Compact is monotonic over the peer keys (implied by the above, checked on its own too).
+        int64_t last = -1;
+        for (int64_t key = 0; key < kCtx; ++key) {
+            if (!stripe_peer(key, w)) continue;
+            if (stripe_compact(key, w) <= last) ok = false;
+            last = stripe_compact(key, w);
+        }
+        // Cells cover the peer keys at every context, in whole pages of w.
+        for (int64_t ctx = 0; ctx <= kCtx; ++ctx) {
+            if (stripe_cells(ctx, w) < stripe_peer_keys(ctx, w)) ok = false;
+            if (stripe_cells(ctx, w) % w != 0) ok = false;
+        }
+        // A run is contiguous in the mirror and covers exactly the peer keys.
+        int64_t covered = 0;
+        stripe_runs(0, kCtx, w, [&](int64_t first, int64_t count) {
+            covered += count;
+            for (int64_t i = 0; i < count; ++i) {
+                if (!stripe_peer(first + i, w)) ok = false;
+                if (stripe_compact(first + i, w) != stripe_compact(first, w) + i) ok = false;
+            }
+        });
+        if (covered != stripe_peer_keys(kCtx, w)) ok = false;
+    }
+    // w = 2048 gives the old expressions: the peer bit and the cell of every peer key, the cells and the peer keys of every context.
+    constexpr int64_t kW = 2048;
+    for (int64_t key = 0; key < kCtx; ++key) {
+        const bool old_peer = ((key >> 11) & 1) == 0;
+        if (stripe_peer(key, kW) != old_peer) ok = false;
+        if (old_peer && stripe_compact(key, kW) != (((key >> 12) << 11) | (key & 2047))) ok = false;
+    }
+    for (int64_t c = 0; c <= kCtx; ++c) {
+        if (stripe_cells(c, kW) != (((c + 4095) >> 12) << 11)) ok = false;
+        if (stripe_peer_keys(c, kW) != (((c >> 12) << 11) + ((c & 4095) < 2048 ? (c & 4095) : 2048))) ok = false;
+    }
+    return ok;
 }
 }  // namespace
 
@@ -207,6 +263,12 @@ int main() {
         std::printf("scatter index math: ok\n");
     } else {
         std::printf("scatter index math: FAIL\n");
+        ++failures;
+    }
+    if (width_shares_ok()) {
+        std::printf("peer widths 8-32 slices: ok\n");
+    } else {
+        std::printf("peer widths 8-32 slices: FAIL\n");
         ++failures;
     }
     return failures == 0 ? 0 : 1;

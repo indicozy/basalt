@@ -1236,11 +1236,11 @@ void test_stripe_partials() {
     const size_t cb = (size_t) kKvHeads * kv_bytes(kNvfp4);   // one NVFP4 cell: kKvHeads rows
     for (const int N : Ns) {
         const std::vector<uint8_t> kc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 0.6f), vc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 1.0f);
-        const size_t cells = (size_t) kv_stripe::stripe_cells(N);
+        const size_t cells = (size_t) kv_stripe::stripe_cells(N, 2048);
         std::vector<uint8_t> mk(cells * cb, 0xa5), mv(cells * cb, 0xa5);
         for (int key = 0; key < N; ++key) {
-            if (!kv_stripe::stripe_peer(key)) continue;
-            const size_t dst = (size_t) kv_stripe::stripe_compact(key);
+            if (!kv_stripe::stripe_peer(key, 2048)) continue;
+            const size_t dst = (size_t) kv_stripe::stripe_compact(key, 2048);
             std::memcpy(&mk[dst * cb], &kc[(size_t) key * cb], cb);
             std::memcpy(&mv[dst * cb], &vc[(size_t) key * cb], cb);
         }
@@ -1353,11 +1353,11 @@ bool run_stripe_attention(int N, int R, float sink_add, int peer, int nd, const 
     constexpr int kSlices = 64, kPeerSlices = 32;
     const size_t cb = (size_t) kKvHeads * kv_bytes(kNvfp4);
     const std::vector<uint8_t> kc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 0.6f), vc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 1.0f);
-    const size_t cells = (size_t) kv_stripe::stripe_cells(N);
+    const size_t cells = (size_t) kv_stripe::stripe_cells(N, 2048);
     std::vector<uint8_t> mk(cells * cb, 0xa5), mv(cells * cb, 0xa5);
     for (int key = 0; key < N; ++key) {
-        if (!kv_stripe::stripe_peer(key)) continue;
-        const size_t dst = (size_t) kv_stripe::stripe_compact(key);
+        if (!kv_stripe::stripe_peer(key, 2048)) continue;
+        const size_t dst = (size_t) kv_stripe::stripe_compact(key, 2048);
         std::memcpy(&mk[dst * cb], &kc[(size_t) key * cb], cb);
         std::memcpy(&mv[dst * cb], &vc[(size_t) key * cb], cb);
     }
