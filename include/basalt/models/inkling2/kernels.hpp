@@ -161,7 +161,7 @@ struct AttnArgs {
     int64_t min_full_keys = 0;          ///< proven lower bound for all rows, or zero; skips the shallow split launch
     int slice_lo = 0;                  ///< stripe: first slice this launch scans
     int slice_n = 0;                   ///< stripe: slices this launch scans; 0 = all (today's launch)
-    bool compact = false;              ///< stripe: k_cache/v_cache hold only the even 2048-key pages, packed
+    int stripe_w = 0;                  ///< stripe: 0 = not compact; else k_cache/v_cache hold only the first stripe_w keys of each 4096-key page, packed (stripe_w = 64 * slices of the peer)
     const float* stripe_max = nullptr; ///< stripe, peer: the owner's max of m over its slices, [rows][kHeads]
     float* stripe_hand = nullptr;      ///< stripe: [rows][kHeads][kStripeHandFloats]; the peer's prefix writes it, the owner's finish reads it
 };

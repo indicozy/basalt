@@ -1226,8 +1226,9 @@ template <class T> T* dev_on(int d, const std::vector<T>& h) {
     cudaMemcpy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
     return p;
 }
-void test_stripe_partials() {
-    constexpr int kSlices = 64, kPeerSlices = 32;
+void test_stripe_partials(int kPeerSlices) {
+    constexpr int kSlices = 64;
+    const int64_t w = 64 * (int64_t) kPeerSlices;   // the peer's share of each 4096-key page
     int nd = 0;
     cudaGetDeviceCount(&nd);
     const int peer = nd >= 2 ? 1 : 0;
@@ -1236,11 +1237,11 @@ void test_stripe_partials() {
     const size_t cb = (size_t) kKvHeads * kv_bytes(kNvfp4);   // one NVFP4 cell: kKvHeads rows
     for (const int N : Ns) {
         const std::vector<uint8_t> kc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 0.6f), vc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 1.0f);
-        const size_t cells = (size_t) kv_stripe::stripe_cells(N, 2048);
+        const size_t cells = (size_t) kv_stripe::stripe_cells(N, w);
         std::vector<uint8_t> mk(cells * cb, 0xa5), mv(cells * cb, 0xa5);
         for (int key = 0; key < N; ++key) {
-            if (!kv_stripe::stripe_peer(key, 2048)) continue;
-            const size_t dst = (size_t) kv_stripe::stripe_compact(key, 2048);
+            if (!kv_stripe::stripe_peer(key, w)) continue;
+            const size_t dst = (size_t) kv_stripe::stripe_compact(key, w);
             std::memcpy(&mk[dst * cb], &kc[(size_t) key * cb], cb);
             std::memcpy(&mv[dst * cb], &vc[(size_t) key * cb], cb);
         }
@@ -1264,7 +1265,7 @@ void test_stripe_partials() {
             float* outA = zeros<float>((size_t) R * kHeads * kHeadDim);
             attention_decode(a, R, N, scrA, outA, nullptr);
             AttnArgs ao = a;
-            ao.slice_lo = kPeerSlices; ao.slice_n = kSlices - kPeerSlices; ao.compact = false;
+            ao.slice_lo = kPeerSlices; ao.slice_n = kSlices - kPeerSlices; ao.stripe_w = 0;
             void* scrO = zeros<uint8_t>(scr_bytes);
             attention_stripe_scan(ao, R, N, scrO, nullptr);
 
@@ -1279,7 +1280,7 @@ void test_stripe_partials() {
             cudaMemset(scrP, 0, scr_bytes);
             AttnArgs ap = a;
             ap.q = pq; ap.r = pr; ap.sink = ps; ap.rel_table = pt; ap.pos = pp;
-            ap.k_cache = pmk; ap.v_cache = pmv; ap.cap = (int64_t) cells; ap.compact = true;
+            ap.k_cache = pmk; ap.v_cache = pmv; ap.cap = (int64_t) cells; ap.stripe_w = (int) w;
             ap.slice_lo = 0; ap.slice_n = kPeerSlices;
             attention_stripe_scan(ap, R, N, scrP, nullptr);
             cudaDeviceSynchronize();
@@ -1303,7 +1304,7 @@ void test_stripe_partials() {
                         same = same && std::memcmp(&src[acc0 + slot * 128], &fA[acc0 + slot * 128], 128 * sizeof(float)) == 0;
                     }
             char tag[96];
-            std::snprintf(tag, sizeof tag, "stripe_partials (%d rows, %d keys, %d card(s))", R, N, nd >= 2 ? 2 : 1);
+            std::snprintf(tag, sizeof tag, "stripe_partials n=%d (%d rows, %d keys, %d card(s))", kPeerSlices, R, N, nd >= 2 ? 2 : 1);
             std::printf("%-46s %s\n", tag, same ? "bitwise = one card" : "FAIL");
             failures += !same;
 
@@ -1349,15 +1350,16 @@ void test_stripe_partials() {
 
 // Two-card attention (kvd2): the owner scans slices 32..63, the peer 0..31 from the compact mirror; the owner's max goes
 // to the peer, the peer's prefix comes back as a hand, the owner's finish writes out and q8. Must equal attention_decode.
-bool run_stripe_attention(int N, int R, float sink_add, int peer, int nd, const char* what) {
-    constexpr int kSlices = 64, kPeerSlices = 32;
+bool run_stripe_attention(int kPeerSlices, int N, int R, float sink_add, int peer, int nd, const char* what) {
+    constexpr int kSlices = 64;
+    const int64_t w = 64 * (int64_t) kPeerSlices;   // the peer's share of each 4096-key page
     const size_t cb = (size_t) kKvHeads * kv_bytes(kNvfp4);
     const std::vector<uint8_t> kc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 0.6f), vc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 1.0f);
-    const size_t cells = (size_t) kv_stripe::stripe_cells(N, 2048);
+    const size_t cells = (size_t) kv_stripe::stripe_cells(N, w);
     std::vector<uint8_t> mk(cells * cb, 0xa5), mv(cells * cb, 0xa5);
     for (int key = 0; key < N; ++key) {
-        if (!kv_stripe::stripe_peer(key, 2048)) continue;
-        const size_t dst = (size_t) kv_stripe::stripe_compact(key, 2048);
+        if (!kv_stripe::stripe_peer(key, w)) continue;
+        const size_t dst = (size_t) kv_stripe::stripe_compact(key, w);
         std::memcpy(&mk[dst * cb], &kc[(size_t) key * cb], cb);
         std::memcpy(&mv[dst * cb], &vc[(size_t) key * cb], cb);
     }
@@ -1388,7 +1390,7 @@ bool run_stripe_attention(int N, int R, float sink_add, int peer, int nd, const 
     // Owner half (card 0): scan, then its max.
     AttnArgs ao = a;
     ao.gate = nullptr; ao.q8 = nullptr;
-    ao.slice_lo = kPeerSlices; ao.slice_n = kSlices - kPeerSlices; ao.compact = false;
+    ao.slice_lo = kPeerSlices; ao.slice_n = kSlices - kPeerSlices; ao.stripe_w = 0;
     void* scrO = zeros<uint8_t>(scr_bytes);
     attention_stripe_scan(ao, R, N, scrO, nullptr);
     float* dmax = zeros<float>(max_n);
@@ -1407,7 +1409,7 @@ bool run_stripe_attention(int N, int R, float sink_add, int peer, int nd, const 
     float* phand = zeros<float>(hand_n);
     AttnArgs ap = a;
     ap.q = pq; ap.r = pr; ap.sink = ps; ap.rel_table = pt; ap.pos = pp;
-    ap.k_cache = pmk; ap.v_cache = pmv; ap.cap = (int64_t) cells; ap.compact = true;
+    ap.k_cache = pmk; ap.v_cache = pmv; ap.cap = (int64_t) cells; ap.stripe_w = (int) w;
     ap.gate = nullptr; ap.q8 = nullptr;
     ap.slice_lo = 0; ap.slice_n = kPeerSlices;
     ap.stripe_max = pmax; ap.stripe_hand = phand;
@@ -1441,7 +1443,7 @@ bool run_stripe_attention(int N, int R, float sink_add, int peer, int nd, const 
     return same;
 }
 
-void test_stripe_attention() {
+void test_stripe_attention(int kPeerSlices) {
     int nd = 0;
     cudaGetDeviceCount(&nd);
     const int peer = nd >= 2 ? 1 : 0;
@@ -1450,10 +1452,10 @@ void test_stripe_attention() {
     for (const int N : Ns)
         for (const int R : Rs) {
             char what[64];
-            std::snprintf(what, sizeof what, "%d rows, %d keys", R, N);
-            failures += !run_stripe_attention(N, R, 0.f, peer, nd, what);
+            std::snprintf(what, sizeof what, "n=%d, %d rows, %d keys", kPeerSlices, R, N);
+            failures += !run_stripe_attention(kPeerSlices, N, R, 0.f, peer, nd, what);
         }
-    failures += !run_stripe_attention(70000, 3, 40.f, peer, nd, "sink max, 3 rows, 70000 keys");
+    failures += !run_stripe_attention(kPeerSlices, 70000, 3, 40.f, peer, nd, "sink max, 3 rows, 70000 keys");
 }
 
 void test_post_attn() {
@@ -2787,8 +2789,10 @@ int main(int argc, char** argv) {
     test_controllers();
     test_decode_prepare();
     test_attention_window();
-    test_stripe_partials();
-    test_stripe_attention();
+    for (const int n : {8, 12, 16, 24, 32}) {   // the peer's slices: w = 64 * n keys of each 4096-key page
+        test_stripe_partials(n);
+        test_stripe_attention(n);
+    }
     test_post_attn();
     test_expert_prefetch();
     test_l2_fill();

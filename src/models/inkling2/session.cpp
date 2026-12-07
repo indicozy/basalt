@@ -2306,7 +2306,7 @@ private:
             ap2.q = slot.q_p, ap2.r = slot.r_p, ap2.sink = slot.sink_p, ap2.rel_table = slot.rel;
             ap2.pos = p.x->pos_d_, ap2.k_cache = slot.k, ap2.v_cache = slot.v;
             ap2.cap = kv_stripe::stripe_cells(m_.context(), 2048);
-            ap2.compact = true, ap2.slice_lo = 0, ap2.slice_n = 32;
+            ap2.stripe_w = 2048, ap2.slice_lo = 0, ap2.slice_n = 32;   // w = 64 * 32
             ap2.stripe_max = slot.max_p, ap2.stripe_hand = slot.hand_p;
             ap2.gate = nullptr, ap2.q8 = nullptr;
             const int64_t keys = full_keys;

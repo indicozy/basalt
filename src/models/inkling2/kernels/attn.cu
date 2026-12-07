@@ -562,7 +562,7 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
                 if (key >= lo_min && key <= p_max) {
                     uint32_t rkey = base_cell + (uint32_t) cell;
                     if (a.window > 0 && rkey >= cap32) rkey -= cap32;
-                    if (a.compact) rkey = ((rkey >> 12) << 11) | (rkey & 2047u);  // = stripe_compact(), kv_stripe.hpp
+                    if (a.stripe_w) rkey = (rkey >> 12) * (uint32_t) a.stripe_w + (rkey & 4095u);  // = stripe_compact(), kv_stripe.hpp
                     const size_t row_off = (size_t) rkey * kKvHeads * kRowBytes;
                     if constexpr (NVFP4) {
                         const int q = idx & 3;
@@ -1867,11 +1867,11 @@ __global__ void __launch_bounds__(kKvNvfp4RowBytes) attn_stripe_gather_kernel(co
 __global__ void __launch_bounds__(kKvNvfp4RowBytes) attn_stripe_scatter_kernel(const int* __restrict__ pos,
                                                                                const uint8_t* __restrict__ stage,
                                                                                uint8_t* __restrict__ mk,
-                                                                               uint8_t* __restrict__ mv) {
+                                                                               uint8_t* __restrict__ mv, int64_t w) {
     const int r = blockIdx.x, h = blockIdx.y, t = threadIdx.x;
     const int64_t key = pos[r];
-    if (!kv_stripe::stripe_peer(key, 2048)) return;   // only the even pages live on the peer card
-    const size_t dst = (size_t) kv_stripe::stripe_compact(key, 2048) * kKvHeads * kKvNvfp4RowBytes +
+    if (!kv_stripe::stripe_peer(key, w)) return;   // only the peer's share of each page lives on the peer card
+    const size_t dst = (size_t) kv_stripe::stripe_compact(key, w) * kKvHeads * kKvNvfp4RowBytes +
                        (size_t) h * kKvNvfp4RowBytes + t;
     const size_t src = (size_t) (r * kKvHeads + h) * kKvNvfp4RowBytes + t;
     mk[dst] = stage[src];
@@ -2236,7 +2236,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
                                     int shard_count = 0) {
     if (rows <= 0) return true;
-    if (a.slice_n != 0 || a.slice_lo != 0 || a.compact || a.stripe_max != nullptr || a.stripe_hand != nullptr)
+    if (a.slice_n != 0 || a.slice_lo != 0 || a.stripe_w != 0 || a.stripe_max != nullptr || a.stripe_hand != nullptr)
         throw std::invalid_argument("inkling2: stripe arguments need attention_stripe_scan");
     cudaStream_t s = (cudaStream_t) stream;
     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
@@ -2370,6 +2370,9 @@ static void stripe_check(const AttnArgs& a, int rows, int64_t max_keys, const ch
         rows > kDecodeRows || max_keys < 4096 || a.min_full_keys < 4096 || a.slice_lo < 0 || a.slice_n < 1 ||
         a.slice_lo + a.slice_n > kMaxSplits)
         throw std::invalid_argument(std::string("inkling2: ") + who + " needs a full NVFP4 decode window, 4096+ keys a row");
+    // A compact mirror (stripe_w != 0) is the peer's: it scans [0, n) and holds w = 64 * n keys of each page.
+    if (a.stripe_w != 0 && (a.slice_lo != 0 || a.stripe_w != 64 * a.slice_n))
+        throw std::invalid_argument(std::string("inkling2: ") + who + " needs stripe_w == 64 * slice_n with slice_lo == 0");
 }
 
 void attention_stripe_scan(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, void* stream) {
@@ -2437,8 +2440,10 @@ void stripe_gather(const AttnArgs& a, int rows, uint8_t* stage, void* stream) {
 
 void stripe_scatter(const AttnArgs& a, int rows, const uint8_t* stage, void* stream) {
     stripe_rows_check(a, rows, stage, "stripe_scatter");
+    if (a.stripe_w <= 0) throw std::invalid_argument("inkling2: stripe_scatter needs a compact mirror (stripe_w > 0)");
     attn_stripe_scatter_kernel<<<dim3((unsigned) rows, kKvHeads), kKvNvfp4RowBytes, 0, (cudaStream_t) stream>>>(
-        a.pos, stage, static_cast<uint8_t*>(const_cast<void*>(a.k_cache)), static_cast<uint8_t*>(const_cast<void*>(a.v_cache)));
+        a.pos, stage, static_cast<uint8_t*>(const_cast<void*>(a.k_cache)), static_cast<uint8_t*>(const_cast<void*>(a.v_cache)),
+        a.stripe_w);
     check("stripe_scatter");
 }
 
