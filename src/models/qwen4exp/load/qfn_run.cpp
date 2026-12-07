@@ -219,6 +219,10 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
     const bool pipe_want = multi_gpu && o.gpus.cards.size() == 2 && !o.mtp.empty() && o.serve && o.batch <= 0;
     constexpr int kPairMib0 = 280, kPairMibLater = 160;
     if (pipe_want) o.vram_reserve_mib += kPairMib0;
+    // chain B for batch windows (batch > 1 takes no pair): the same first-card reserve as the solo pipeline
+    const bool pipe_batch_want = multi_gpu && o.gpus.cards.size() == 2 && !o.mtp.empty() && o.serve && o.batch > 1 &&
+                                 basalt::core::exp_flag("qwen4_pipe_batch", 0) != 0;
+    if (pipe_batch_want) o.vram_reserve_mib += kPairMib0;
     if (const auto code = cli::resolve_model_options(o, multi_gpu)) return *code;
     if (o.serve) basalt::platform::watch_resident_ram(o.resident_cpu_experts, 0);
     if (multi_gpu) {
@@ -400,6 +404,7 @@ int run_engine(Options& o, std::vector<program::GpuCard>& chosen_cards) {
     context.dense_i8 = &dense_i8;
     context.multi_gpu = &multi_gpu;
     context.pipe_want = &pipe_want;
+    context.pipe_batch_want = &pipe_batch_want;
     context.kPairMibLater = &kPairMibLater;
     context.no_spec = &no_spec;
     context.rope_cfg = &rope_cfg;
