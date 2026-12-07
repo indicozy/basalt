@@ -62,6 +62,7 @@ Result check_batch(ModelSession* const* ss, int n, const std::vector<int32_t>& p
     // then the same windows as one batch at the same positions; then each session keeps its first pick, as a verify that
     // rejects the drafts does
     int staged_n = 0;
+    int sb_compared = 0, sb_differ = 0;   // staged against batch, counted apart from the existing rule
     for (int round = 0; round < steps; ++round) {
         for (const std::vector<int>& order : orders) {
             std::vector<int> rows;   // 1, 2 or 3 a session by round and place, at most the cap in all
@@ -132,6 +133,11 @@ Result check_batch(ModelSession* const* ss, int n, const std::vector<int32_t>& p
                         ++out.differ;
                         line += "(STAGED DIFFERS)";
                     }
+                    ++sb_compared;
+                    if (!same(batch[k], stg[k])) {
+                        ++sb_differ;
+                        line += "(STAGED!=BATCH)";
+                    }
                 }
                 seq[(size_t) order[k]].push_back(solo[k].picks[0]);
             }
@@ -139,6 +145,7 @@ Result check_batch(ModelSession* const* ss, int n, const std::vector<int32_t>& p
         }
     }
     out.report += "staged " + std::to_string(staged_n) + " compositions\n";
+    out.report += "staged vs batch: " + std::to_string(sb_compared) + " windows compared, " + std::to_string(sb_differ) + " differ\n";
     return {};
 }
 
