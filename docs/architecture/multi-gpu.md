@@ -54,7 +54,7 @@ gpu 1,0: GPU 1 (RTX 4060 Ti) is sm_89; the main card must be sm_120
 - The `--vision` sidecar may be an older card too, in a build whose encoder is compiled for it: like the peer, it runs no model
   layers, so the main card and every split and tensor card stay sm_120.
 - A part that still does not fit its card is refused with its numbers (what it needs, what is free) and the settings to lower
-  (`gpu-share`, `max-context` or `max-running`). A split cut that already fits is the share of every byte. Without `gpu-share`, one
+  (`gpu-share`, `max-context` or `max-running`; Inkling 2 first lowers its slot count to the most that fit). A split cut that already fits is the share of every byte. Without `gpu-share`, one
   that does not fit moves layers onto a card with room before that. A peer that would hold nothing is refused, with `use gpu 0`.
 - A visible card `gpu` does not name is no error: when `gpu` is unset every model warns once at start, in the CLI, the server and
   the bench: `GPU 1 (RTX 5060 Ti) unused; to use more cards set gpu (0,1 or all) and gpu-mode`.

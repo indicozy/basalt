@@ -485,7 +485,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         const uint64_t spare_base = spare_ ? spare_ : kCardSpare;
         const uint64_t spare = spare_base > vision_modules ? spare_base - vision_modules : 0;   // [vision]
         // the slots: --max-running's count, fewer when the card cannot hold them beside one conversation of the whole context
-        int n_sess = std::max(req.sessions, 1);
+        int n_sess = std::max(cut_ > 0 ? split_slots_ : req.sessions, 1);
         if (!core::vmm::supported()) return fail("the KV pool needs virtual memory management, which this card does not offer");
         const uint64_t gran = core::vmm::granularity();
         // DSPARK HOOK: a session's drafter beside its own buffers, its full layers' cells in the main card's pool
@@ -542,6 +542,8 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                 }
             }
             cudaSetDevice(device_);
+            flags_.sessions = n_sess;   // sessions(): the slots made
+            elastic_keep_ = inkling2::elastic_keep(1, batch_graphs_bytes(n_sess), driver_floor());
             ctx_ = want;
         } else {
         // the experts: all on the card when they fit beside the slots' own buffers and the least pool; else the least routed
@@ -854,6 +856,27 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
 
 model::Result InklingModel::plan_cards(const model::LoadRequest& req) {
     req_ = &req;
+    // the slots: --max-running's count, fewer when no cut holds them on the cards, as one card makes fewer
+    const int asked = std::max(req.sessions, 1);
+    const auto fits = [&](int n) {
+        split_slots_ = n;
+        return model::split_cut(req.gpus, split_spec(req.gpus)).error.empty();
+    };
+    split_slots_ = asked;
+    const bool split = req.gpus.mode == program::GpuMode::Split && req.gpus.cards.size() >= 2 && !req.gpus.diag_same;
+    if (split && asked > 1 && !fits(asked)) {
+        int lo = 1, hi = asked - 1;   // the most that fit; 1 when none does (that start's own error)
+        while (lo < hi) {
+            const int mid = lo + (hi - lo + 1) / 2;
+            if (fits(mid)) lo = mid;
+            else hi = mid - 1;
+        }
+        if (fits(lo))
+            basalt::log::warn("basalt inkling2", "slots: %d of the %d --max-running allows fit beside one conversation of "
+                              "--max-context %lld on the layer split's cards; the rest are not made",
+                              lo, asked, (long long) (req.max_context > 0 ? req.max_context : kDefaultContext));
+        split_slots_ = lo;
+    }
     std::string err;
     const bool ok = split_open(req.gpus, err);
     req_ = nullptr;
@@ -873,7 +896,7 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     // every slot's caches of its visits at the context; per card what it holds whatever its layers (the head is on the main
     // card already, so its room is what is free now)
     const int64_t want = req.max_context > 0 ? req.max_context : kDefaultContext;
-    const uint64_t n_sess = (uint64_t) std::max(req.sessions, 1);
+    const uint64_t n_sess = (uint64_t) std::max(split_slots_, 1);
     const bool fp8 = req.kv == "fp8", int8 = req.kv == "int8", nvfp4 = req.kv == "nvfp4";
     const uint64_t gran = core::vmm::supported() ? core::vmm::granularity() : 1;
     std::vector<int> visits((size_t) g.n_layers, 0);
@@ -890,13 +913,20 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
         // whole context or every slot at one granule (with --kv-pool off, every slot at the whole context)
         const uint64_t cells = (uint64_t) kKvHeads * kv_cache_row_bytes(fp8, int8, nvfp4) * (uint64_t) want;
         const uint64_t full = (cells + gran - 1) / gran * gran;
-        const uint64_t kv = g.swa[(size_t) l] ? visit_cache_bytes(g, l, want, fp8, int8, nvfp4) * n_sess
+        // the rings are held once with the pool (ring_on in the load), per slot without it
+        const uint64_t kv = g.swa[(size_t) l] ? visit_cache_bytes(g, l, want, fp8, int8, nvfp4) * (req.kv_pool ? 1 : n_sess)
                                               : 2 * (req.kv_pool ? std::max(full, n_sess * gran) : n_sess * full);
-        s.layer.push_back((uint64_t) g.n_expert * expert_stride(el.gu_type, el.d_type, el.blob_bytes) + dense + (uint64_t) visits[(size_t) l] * kv);
+        // a visit's convolution rings and routed ids, as session_bytes counts them (the rings once with the pool)
+        const uint64_t visit_rest = (uint64_t) kConvRing * (2ull * kKvHeads * kHeadDim + 2ull * (uint64_t) g.n_embd) * 4 * (req.kv_pool ? 1 : n_sess) +
+                                    (uint64_t) kBatchRows * (uint64_t) g.n_used * 4 * n_sess;
+        s.layer.push_back((uint64_t) g.n_expert * expert_stride(el.gu_type, el.d_type, el.blob_bytes) + dense + (uint64_t) visits[(size_t) l] * (kv + visit_rest));
     }
     const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1);   // a slot's own beyond its caches (no layer on card 1)
-    s.fixed = {kCardSpare + shared_bytes(g, req.spec >= 2, true, n_sess) + batch_graphs_bytes(n_sess) + slot_rest * n_sess +
-                   (req.spec >= 2 ? 1000ull << 20 : 0),
+    // the drafter (DSpark, as the load sizes it on card 0): its per-slot rings, its full layers' cells in the pool (once with the pool)
+    const bool drafter = req.spec >= 2;
+    s.fixed = {kCardSpare + shared_bytes(g, drafter, true, n_sess) + batch_graphs_bytes(n_sess) +
+                   (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
+                   (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
                kCardSpare + shared_bytes(g, false, false, n_sess) + slot_rest * n_sess};
     for (const model::GpuCards::Card& card : c.cards) {
         cudaSetDevice(card.device);
