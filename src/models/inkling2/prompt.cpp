@@ -801,6 +801,8 @@ private:
         // short tail runs chunk by chunk on set 0. `u` counts queued units (a pair or a chunk), `k` chunks.
         const bool pipe = sets_ == 2 && segs_.size() > 1 && emb == nullptr && tokens != nullptr && !ds_->dumping();
         int u = 0;
+        for (auto& row : tap_pend_) for (bool& p : row) p = false;
+        pend[0].c = pend[1].c = -1;
         for (int t0 = 0; go && t0 < n; ++u) {
             if (u > 0 && r.stop && r.stop()) break;
             if (t0 > 0 && r.yield && r.yield->requested && r.yield->requested(t0, per)) {
@@ -810,19 +812,25 @@ private:
             const int rows = std::min(per, n - t0);
             const int rows1 = std::min(per, n - t0 - rows);   // the chunk after (0: none)
             const bool pair = pipe && rows > kRoutedRows && rows1 > kRoutedRows;
+            const bool roll_now = pair && roll_;   // rolling: the pair is a round (queue_round), its notes come a round later
             const int unit = rows + (pair ? rows1 : 0);
             const auto t_chunk = std::chrono::steady_clock::now();
             const int64_t copies0 = timing ? m_.card_copies() : 0;
-            if (pair) {
-                const int32_t* tk[2] = {tokens + t0, tokens + t0 + rows};
-                const int rr[2] = {rows, rows1};
-                const int64_t pp[2] = {pos + t0, pos + t0 + rows};
+            const int32_t* tk[2] = {tokens ? tokens + t0 : nullptr, tokens ? tokens + t0 + rows : nullptr};
+            const int rr[2] = {rows, rows1};
+            const int64_t pp[2] = {pos + t0, pos + t0 + rows};
+            if (roll_now) {
+                if (!queue_round(tk, rr, pp, k, err)) return {model::Status::Error, "inkling2: " + err};
+                for (int j = 0; j < 2; ++j) hist.insert(hist.end(), tk[j], tk[j] + rr[j]);
+            } else if (pair) {
+                if (!drain_heads(err)) return {model::Status::Error, "inkling2: " + err};
                 if (!queue_pair(tk, rr, pp, k, err)) return {model::Status::Error, "inkling2: " + err};
                 for (int j = 0; j < 2; ++j) {   // in chunk order, once both chunks' heads are queued
                     ds_->note(pp[j], rr[j]);
                     hist.insert(hist.end(), tk[j], tk[j] + rr[j]);
                 }
             } else {
+                if (!drain_heads(err)) return {model::Status::Error, "inkling2: " + err};
                 if (sets_ == 2) use_set0();
                 next_long_ = t0 + per < n && std::min(per, n - t0 - per) > kRoutedRows;
                 if (!chunk(tokens ? tokens + t0 : nullptr, emb ? emb + (size_t) t0 * g_.n_embd : nullptr, rows, pos + t0, err))
@@ -831,11 +839,12 @@ private:
                 if (tokens) hist.insert(hist.end(), tokens + t0, tokens + t0 + rows);
                 else hist.insert(hist.end(), (size_t) rows, pad);
             }
-            if (!ok(cudaEventRecord(done_[u % 2], strm())) || (u > 0 && !ok(cudaEventSynchronize(done_[(u - 1) % 2]))))
+            // a rolling round records no done_ of its own: the next round (or drain_heads) records done_[u % 2] (F3)
+            if ((!roll_now && !ok(cudaEventRecord(done_[u % 2], strm()))) || (u > 0 && !ok(cudaEventSynchronize(done_[(u - 1) % 2]))))
                 return {model::Status::Error, std::string("inkling2: a prompt chunk's completion could not be waited for: ") +
                                                   cudaGetErrorString(fail_)};
-            if (timing) {   // this unit's own event: its time, and the staging it queued
-                if (!ok(cudaEventSynchronize(done_[u % 2])))
+            if (timing) {   // this unit's own event: its time, and the staging it queued (a rolling round has none: its time is queue time)
+                if (!roll_now && !ok(cudaEventSynchronize(done_[u % 2])))
                     return {model::Status::Error, std::string("inkling2: a prompt chunk's timing wait failed: ") + cudaGetErrorString(fail_)};
                 const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_chunk).count();
                 std::string in_line;
@@ -858,7 +867,7 @@ private:
                 basalt::log::info("basalt inkling2",
                                   "prompt %s slot %d #%d [%lld,%lld) rows %s: %.1f ms, %.0f tok/s, card copies %lld -> %lld, "
                                   "staged in line from RAM:%s, ahead %lld experts",
-                                  pair ? "pair" : "chunk", slot, k, (long long) (pos + t0), (long long) (pos + t0 + unit), rows_s, ms,
+                                  roll_now ? "round (rolling)" : pair ? "pair" : "chunk", slot, k, (long long) (pos + t0), (long long) (pos + t0 + unit), rows_s, ms,
                                   ms > 0 ? unit * 1000.0 / ms : 0.0, (long long) copies0, (long long) m_.card_copies(), in_line.c_str(),
                                   (long long) chunk_ahead);
                 for (auto& t : line_tally_) t = {};
@@ -869,6 +878,7 @@ private:
             t0 += unit;
             k += pair ? 2 : 1;
         }
+        if (!drain_heads(err)) return {model::Status::Error, "inkling2: " + err};   // stop, yield or the end: the pending round's heads
         if (sets_ == 2) {   // both cards' streams (a pair's last work may sit on either)
             bool synced = true;
             for (int i = lanes() - 1; i >= 0; --i) {
@@ -1096,6 +1106,74 @@ private:
                 if (!stage(gi, j, rows[j], pos[j], true, j, false, err)) return false;
             }
         return finish_chunk(err);
+    }
+
+    // Rolling: chunk c's stage of segment gi on its own set and ring (c % 2, c % 3); the head segment is never staged here.
+    bool stage_roll(size_t gi, int c, int rows, int64_t pos0, std::string& err) {
+        select_roll(c);
+        return stage(gi, c, rows, pos0, true, c % 3, true, err);
+    }
+
+    // Queues the pending round's heads Hd(c) (one round behind), records its done_ on card 0 (F3) and reports its notes.
+    // Idempotent: the pending chunks are cleared before their heads are queued.
+    bool drain_heads(std::string& err) {
+        if (pend[0].c < 0) return true;
+        const PendHead h[2] = {pend[0], pend[1]};
+        pend[0].c = pend[1].c = -1;
+        for (int j = 0; j < 2; ++j)
+            if (!Hd(h[j].c, h[j].rows, h[j].pos0, err)) return false;
+        cudaSetDevice(lane_[0].device);
+        const cudaError_t e = cudaEventRecord(done_[(h[0].c / 2) % 2], lane_[0].stream);
+        if (e != cudaSuccess) {
+            err = std::string("CUDA: ") + cudaGetErrorString(e);
+            return false;
+        }
+        for (int j = 0; j < 2; ++j) ds_->note(h[j].pos0, h[j].rows);
+        return true;
+    }
+
+    // Rolling round p (chunks a = 2p and b = 2p + 1) in the section 1 host order: begin(a), S(0,a), Hd(a-2); begin(b), S(0,b),
+    // Hd(b-2) and done_[(p-1) % 2] on card 0; then S(gi,a), S(gi,b) for gi = 1 .. L-1. The round's heads wait in pend. A failure
+    // outside Hd runs the pending heads out first (best effort).
+    bool queue_round(const int32_t* tok[2], const int rows[2], const int64_t pos[2], int a, std::string& err) {
+        const int p = a / 2;
+        const int c[2] = {a, a + 1};
+        auto fail = [&]() {
+            std::string e2;
+            (void) drain_heads(e2);
+            return false;
+        };
+        int32_t* dst[2];
+        for (int j = 0; j < 2; ++j) {
+            dst[j] = tok_host_ + (size_t) (c[j] % 4) * chunk_;
+            std::memcpy(dst[j], tok[j], (size_t) rows[j] * 4);
+        }
+        select_roll(c[0]);
+        if (!begin_chunk(dst[0], nullptr, rows[0], pos[0], err)) return fail();
+        if (!stage_roll(0, c[0], rows[0], pos[0], err)) return fail();
+        if (p > 0 && !Hd(pend[0].c, pend[0].rows, pend[0].pos0, err)) return false;
+        select_roll(c[1]);
+        if (!begin_chunk(dst[1], nullptr, rows[1], pos[1], err)) return fail();
+        if (!stage_roll(0, c[1], rows[1], pos[1], err)) return fail();
+        if (p > 0) {
+            if (!Hd(pend[1].c, pend[1].rows, pend[1].pos0, err)) return false;
+            cudaSetDevice(lane_[0].device);
+            const cudaError_t e = cudaEventRecord(done_[(p - 1) % 2], lane_[0].stream);
+            if (e != cudaSuccess) {
+                err = std::string("CUDA: ") + cudaGetErrorString(e);
+                return false;
+            }
+            for (int j = 0; j < 2; ++j) {
+                ds_->note(pend[j].pos0, pend[j].rows);
+                pend[j].c = -1;
+            }
+        }
+        for (size_t gi = 1; gi + 1 < segs_.size(); ++gi)
+            for (int j = 0; j < 2; ++j)
+                if (!stage_roll(gi, c[j], rows[j], pos[j], err)) return fail();
+        if (!finish_chunk(err)) return fail();
+        for (int j = 0; j < 2; ++j) pend[j] = {c[j], rows[j], pos[j]};
+        return true;
     }
 
     // One chunk of `rows` rows at pos0..: the embedding, the visits, the caches.
@@ -1596,6 +1674,12 @@ private:
     bool roll_ = false;           // --split-pipeline=rolling took effect: card 0's tap rings, the head set (set 2), roll_plan_
     RollPlan roll_plan_;
     Segment head_seg_;            // rolling: the head as a crossing's receiver (card 0, pull = roll_plan_.head when the drafter is on)
+    struct PendHead {             // rolling: a round's chunk whose head is not queued yet (c < 0: none)
+        int c = -1;
+        int rows = 0;
+        int64_t pos0 = 0;
+    };
+    PendHead pend[2];             // rolling: the last queued round's two chunks (a, b), heads queued by the next round or drain_heads
     int tap_slot0_ = 0;           // the first drafter tap's slot
     cudaEvent_t done_[2] = {};
     cudaEvent_t tap_ev_[3][kDsTargets] = {};   // card 1: set j's tap t crossed (two sets only)
