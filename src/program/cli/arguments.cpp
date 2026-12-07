@@ -164,15 +164,16 @@ std::optional<int> parse_options(int argc, char** argv, CommonOptions& o, const 
         }
         else if (a == "--split-pipeline" || a.rfind("--split-pipeline=", 0) == 0) {
             const bool eq = a != "--split-pipeline";   // --split-pipeline=VALUE
-            std::string v = eq ? a.substr(17) : std::string("paired");   // bare flag: paired
+            std::string v = eq ? a.substr(17) : std::string("rolling");   // bare flag: rolling
             if (!eq && i + 1 < argc) {   // the server splits --flag=VALUE into two words: consume the next only when it names a mode
                 const std::string nx = argv[i + 1];
-                if (nx == "paired" || nx == "rolling") { v = nx; ++i; }
+                if (nx == "paired" || nx == "rolling" || nx == "off") { v = nx; ++i; }
             }
-            if (v == "paired") basalt::core::diagnostics().split_pipeline = 1;
+            if (v == "off") basalt::core::diagnostics().split_pipeline = 0;
+            else if (v == "paired") basalt::core::diagnostics().split_pipeline = 1;
             else if (v == "rolling") basalt::core::diagnostics().split_pipeline = 2;
             else {
-                basalt::log::error("basalt", "--split-pipeline: =paired or =rolling");
+                basalt::log::error("basalt", "--split-pipeline: =rolling, =paired or =off");
                 return 2;
             }
         }

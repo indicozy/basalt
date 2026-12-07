@@ -12,7 +12,7 @@ struct Diag {
     bool decode_timing = false;   ///< --decode-timing: the per-request decode timing line
     bool prompt_timing = false;   ///< --prompt-timing: one engine-log line per prompt chunk and a tally per prompt read (flag-only syncs)
     bool stage_timing = false;    ///< --diag-stage-timing: per-stage GPU timeline of each split prompt read (idle gaps per card and stage)
-    int split_pipeline = 0;       ///< --split-pipeline[=paired|rolling]: 0 off, 1 paired (two prompt chunks in flight, a second chunk set), 2 rolling (experimental, two cards)
+    int split_pipeline = 0;       ///< --split-pipeline[=rolling|paired|off]: 0 off, 1 paired (two prompt chunks in flight, a second chunk set), 2 rolling (default; keeps both cards busy)
     bool gap_warnings = false;      ///< --gap-warnings[=N|all]: a warning line per decode gap over N ms (50), rate-limited; all: no per-slot limit
     double gap_warnings_bar_ms = 50;
     bool gap_warnings_all = false;
