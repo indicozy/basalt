@@ -403,19 +403,21 @@ class Service:
         the bare close."""
         return max_new - self.answer_reserve(max_new) - self.wrap_up_cost() >= 1
 
+    def budget_opted_out(self, req) -> bool:
+        """Whether the request sets a thinking budget field to a non-positive value: it turns the thinking cap off."""
+        req = req if isinstance(req, dict) else {}
+        thinking = req.get("thinking")
+        explicit = any(req.get(k) is not None for k in ("reasoning_budget_tokens", "thinking_budget_tokens", "reasoning_budget")) \
+            or isinstance(thinking, dict) and thinking.get("budget_tokens") is not None
+        return explicit and self.reasoning_budget(req, use_default=False) is None
+
     def answer_budget(self, req, max_new: int, budget: int | None) -> int | None:
         """Limit thinking to leave answer space; an explicit non-positive request budget opts out. The wrap-up written
         at the limit is the thinking's: it comes out of the thinking's share, so the answer keeps its whole reserve."""
         reserve = self.answer_reserve(max_new)
         if not reserve:
             return budget
-        request_budget = self.reasoning_budget(req, use_default=False)
-        # None also means an absent field: distinguish it from an explicit opt-out.
-        req = req if isinstance(req, dict) else {}
-        thinking = req.get("thinking")
-        explicit = any(req.get(k) is not None for k in ("reasoning_budget_tokens", "thinking_budget_tokens", "reasoning_budget")) \
-            or isinstance(thinking, dict) and thinking.get("budget_tokens") is not None
-        if explicit and request_budget is None:
+        if self.budget_opted_out(req):
             return budget
         room = max_new - reserve
         if self.wrap_up_fits(max_new):
@@ -1761,7 +1763,9 @@ class Service:
         wait_key = object()                             # this request's entry in self.waiting
         held_base = ids                                 # the request's prompt: its engine-held copy goes at request end
         if isinstance(ids, PromptText):
-            ids.holdable = bool(budget_asked)           # hold only where a wrap-up can come (a thinking budget)
+            # hold wherever a wrap-up can come: a budget the client asked for, or one the answer room sets (auto or fixed)
+            ids.holdable = bool(budget_asked) or bool(
+                thinking and self.answer_reserve(max_new) and not self.budget_opted_out(budget_req))
         arrived = getattr(self.request_ctx, "arrived", None) or time.time()
         with self.status_lock:
             self.status["queued"] += 1

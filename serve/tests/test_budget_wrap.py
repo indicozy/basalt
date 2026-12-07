@@ -180,6 +180,14 @@ class BudgetWrap(unittest.TestCase):
         self.assertTrue(any(k == "done" for k, _ in events))
         self.assert_extends()
 
+    def test_an_auto_budget_holds_the_prompt(self):
+        # no budget field from the client: the answer room sets the thinking budget, so the prompt is held
+        self.start(WindowEngine)
+        p = PromptText(self.svc.tok, self.svc.render_text(
+            [{"role": "user", "content": "two plus two?"}], None, {})[0], clip=True)
+        list(self.svc.run(p, True, None, CTX - CTX_SLACK, {}, threading.Event()))
+        self.assertTrue(p.holdable)
+
     def test_without_stop_soon_the_clipped_cap_still_answers(self):
         self.start(HardEngine)
         self.engine.THOUGHT = WindowEngine.THOUGHT * 5
