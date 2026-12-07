@@ -696,7 +696,7 @@ private:
         cudaSetDevice(a.device);
         for (size_t i = 0; i < next.pull.size(); ++i)
             cudaMemcpyAsync(hand + i * slot, a.b.role[(int) next.pull[i]], n * 4, cudaMemcpyDeviceToHost, a.stream);
-        cudaEventRecord(j ? a.hand[1] : a.hand[0], a.stream);
+        cudaEventRecord(a.hand[j], a.stream);
     }
     // recv() is the other half: segment `sg`'s card waits for the chunk sent from card `from` and takes the row buffers it reads.
     void recv(int from, const Segment& sg, int rows, int j = 0) {
@@ -705,7 +705,7 @@ private:
         const size_t n = (size_t) rows * g_.n_embd, slot = (size_t) chunk_ * g_.n_embd;
         float* hand = hand_ + (size_t) j * hand_stride_;
         cudaSetDevice(k.device);
-        cudaStreamWaitEvent(k.stream, j ? a.hand[1] : a.hand[0], 0);
+        cudaStreamWaitEvent(k.stream, a.hand[j], 0);
         for (size_t i = 0; i < sg.pull.size(); ++i)
             cudaMemcpyAsync(k.b.role[(int) sg.pull[i]], hand + i * slot, n * 4, cudaMemcpyHostToDevice, k.stream);
         cur_ = sg.card;
@@ -961,14 +961,16 @@ private:
 
     // one segment on one card; the layer split's crossings between
     // pipe: a pair's chunk j (set j) in queue order; its taps cross when the head is queued, not before the head's visits.
-    bool stage(size_t gi, int j, int rows, int64_t pos0, bool pipe, std::string& err) {
+    // h: the crossing / tap ring index (set j's own under the pair); roll: the last card-1 segment sends to the head set
+    // (head_seg_, ring h) and the head runs later in Hd(c).
+    bool stage(size_t gi, [[maybe_unused]] int c, int rows, int64_t pos0, bool pipe, int h, bool roll, std::string& err) {
         const int E = g_.n_embd;
         const Segment& sg = segs_[gi];
         const bool last = gi + 1 == segs_.size();
-        if (gi > 0) recv(segs_[gi - 1].card, sg, rows, j);
+        if (gi > 0) recv(segs_[gi - 1].card, sg, rows, h);
         if (pipe && last)
             for (int t = 0; t < kDsTargets; ++t)
-                if (tap_pend_[j][t]) tap_recv(t, rows, j);
+                if (tap_pend_[h][t]) tap_recv(t, rows, h);
         for (size_t si = sg.s0; si < sg.s1; ++si) {
             const Step& s = walk_.steps[si];
             if (beside_ && si % kBesideSteps == 0)   // a slice's share of the step budget (model/beside.hpp)
@@ -977,8 +979,8 @@ private:
             if (const int k = ds_->slot_of_visit(s.visit); k >= 0) {   // the drafter's features: the visit's input rows
                 if (cur_ == 0) cudaMemcpyAsync(ds_->tap(k), buf(s.hid), (size_t) rows * E * 4, cudaMemcpyDeviceToDevice, strm());
                 else {
-                    tap_send(k, buf(s.hid), rows, j);
-                    if (!pipe || last) tap_recv(k, rows, j);
+                    tap_send(k, buf(s.hid), rows, h);
+                    if (!pipe || last) tap_recv(k, rows, h);
                 }
             }
             step_ = (int) si;
@@ -987,24 +989,55 @@ private:
                 return false;
             }
         }
-        if (!last) send(sg.card, segs_[gi + 1], rows, j);
-        if (last && ds_->on()) {   // and every row's final normed state, then the rows' context keys and values
-            MixStates st;
-            for (int i = 0; i < walk_.n_blocks; ++i) st.s[st.n++] = buf(walk_.blocks[i]);
-            st.s[st.n++] = buf(walk_.final_hid);
-            attnres_mix(st, m_.output_query(), 1, rows, 1e-6f, b().mix, (int64_t) rows * E, strm());
-            bk::rms_norm_rows(b().mix, m_.output_norm(), rows, E, g_.rms_eps, ds_->tap(kDsTargets - 1), strm());
-            DsparkHook::PromptScratch ps;
-            ps.mix = b().mix;
-            ps.kb = b().yk;
-            ps.vb = b().yv;
-            ps.xq = b().xqd;
-            ps.pos3 = reinterpret_cast<int32_t*>(b().rlog);
-            ps.bounds = b().dbounds;
-            ps.ident = b().ident;
-            ds_->commit_prompt(b().pos, rows, lane().mmq, ps, strm());
+        if (roll && gi + 2 == segs_.size()) {   // the last card-1 segment: its rows cross to the head set (ring h)
+            head_seg_.card = 0;
+            head_seg_.pull = ds_->on() ? roll_plan_.head : std::vector<Buf>{};
+            send(sg.card, head_seg_, rows, h);
+        } else if (!last) {
+            send(sg.card, segs_[gi + 1], rows, h);
         }
+        if (last && ds_->on()) head_rows(rows);
         return true;
+    }
+
+    // The head block (today's last stage, card 0): every row's final normed state, then the rows' context keys and values.
+    void head_rows(int rows) {
+        const int E = g_.n_embd;
+        MixStates st;
+        for (int i = 0; i < walk_.n_blocks; ++i) st.s[st.n++] = buf(walk_.blocks[i]);
+        st.s[st.n++] = buf(walk_.final_hid);
+        attnres_mix(st, m_.output_query(), 1, rows, 1e-6f, b().mix, (int64_t) rows * E, strm());
+        bk::rms_norm_rows(b().mix, m_.output_norm(), rows, E, g_.rms_eps, ds_->tap(kDsTargets - 1), strm());
+        DsparkHook::PromptScratch ps;
+        ps.mix = b().mix;
+        ps.kb = b().yk;
+        ps.vb = b().yv;
+        ps.xq = b().xqd;
+        ps.pos3 = reinterpret_cast<int32_t*>(b().rlog);
+        ps.bounds = b().dbounds;
+        ps.ident = b().ident;
+        ds_->commit_prompt(b().pos, rows, lane().mmq, ps, strm());
+    }
+
+    // Hd(c): chunk c's head stage on the head set (rolling). Drafter off: card 0 waits for chunk c's rows from card 1 and
+    // nothing else. Drafter on: the head set, chunk c's tap table and positions, card 1's rows from ring c % 3, the pending
+    // taps of ring c % 3, then the head block.
+    bool Hd(int c, int rows, int64_t pos0, std::string& err) {
+        if (!ds_->on()) {
+            const cudaError_t e = cudaStreamWaitEvent(lane_[0].stream, lane_[1].hand[c % 3], 0);
+            if (e != cudaSuccess) err = std::string("CUDA: ") + cudaGetErrorString(e);
+            return e == cudaSuccess;
+        }
+        cudaSetDevice(lane_[0].device);
+        use_set(lane_[0].b, 2);
+        cur_ = 0;
+        use_ring_taps(c);
+        prompt_rows(b().pos, pos0, rows, b().dbounds, strm());
+        recv(segs_[segs_.size() - 2].card, head_seg_, rows, c % 3);
+        for (int t = 0; t < kDsTargets; ++t)
+            if (tap_pend_[c % 3][t]) tap_recv(t, rows, c % 3);
+        head_rows(rows);
+        return finish_chunk(err);
     }
 
     bool finish_chunk(std::string& err) {
@@ -1031,11 +1064,13 @@ private:
         const int j = c % 2;
         use_set(lane_[0].b, j);
         use_set(lane_[1].b, j);
-        if (ds_->on()) {
-            float* s[kDsTargets];
-            for (int t = 0; t < kDsTargets; ++t) s[t] = lane_[0].b.tap_slot[c % lane_[0].b.tap_ring[t]][t];
-            ds_->use_tap_slots(s, chunk_);
-        }
+        if (ds_->on()) use_ring_taps(c);
+    }
+    // The drafter's taps of chunk c: each bound to its ring slot c % tap_ring[t] on card 0.
+    void use_ring_taps(int c) {
+        float* s[kDsTargets];
+        for (int t = 0; t < kDsTargets; ++t) s[t] = lane_[0].b.tap_slot[c % lane_[0].b.tap_ring[t]][t];
+        ds_->use_tap_slots(s, chunk_);
     }
     // The sequential chunk's set 0 with its block tap (commit() reads the block form only).
     void use_set0() {
@@ -1058,7 +1093,7 @@ private:
         for (size_t gi = 0; gi < segs_.size(); ++gi)
             for (int j = 0; j < 2; ++j) {
                 select(j);
-                if (!stage(gi, j, rows[j], pos[j], true, err)) return false;
+                if (!stage(gi, j, rows[j], pos[j], true, j, false, err)) return false;
             }
         return finish_chunk(err);
     }
@@ -1067,7 +1102,7 @@ private:
     bool chunk(const int32_t* tokens, const float* emb, int rows, int64_t pos0, std::string& err) {
         if (!begin_chunk(tokens, emb, rows, pos0, err)) return false;
         for (size_t gi = 0; gi < segs_.size(); ++gi)
-            if (!stage(gi, 0, rows, pos0, false, err)) return false;
+            if (!stage(gi, 0, rows, pos0, false, 0, false, err)) return false;
         return finish_chunk(err);
     }
 
@@ -1560,6 +1595,7 @@ private:
     int sets_ = 1;                // chunk buffer sets per card: 2 under --split-pipeline on two cards
     bool roll_ = false;           // --split-pipeline=rolling took effect: card 0's tap rings, the head set (set 2), roll_plan_
     RollPlan roll_plan_;
+    Segment head_seg_;            // rolling: the head as a crossing's receiver (card 0, pull = roll_plan_.head when the drafter is on)
     int tap_slot0_ = 0;           // the first drafter tap's slot
     cudaEvent_t done_[2] = {};
     cudaEvent_t tap_ev_[3][kDsTargets] = {};   // card 1: set j's tap t crossed (two sets only)
