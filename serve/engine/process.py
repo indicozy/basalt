@@ -61,7 +61,7 @@ from serve.engine.console import LINES as CONSOLE_LINES, ConsoleLines
 from serve.engine.flags import flag_value
 from serve.engine.errors import EngineDied, EngineError, EngineSilent, EngineStartError, EngineStuck, WakeBlocked, split_err
 from serve.engine.slots import AdmissionQueue
-from serve.prompt import REPLY_KEY, PromptText, room_error
+from serve.prompt import REPLY_KEY, Continued, PromptText, room_error
 from serve.util import vram
 from serve.util.console import tagged
 from serve.util.loglevel import STAMP_FORMAT, unstamp
@@ -2014,6 +2014,34 @@ class ProcessEngine:
             return [{"owner": self.slot_thread[b] if self.slot_busy[b] else None, "held": self.slot_held[b]}
                     for b in range(self.batch)]
 
+    def _held_solo(self, ids, embeddings):
+        """The solo run's prompt as a held handle: (handle, extra ids), or None when the engine cannot take it, and the
+        caller then sends the text or the ids as before. The prompt is held once per engine process; a restart holds
+        it again from its text. The caller frees it with free_held at request end, never at the end of one run."""
+        if embeddings or getattr(self, "batch", 0) or not self.info.get("text_prompt"):
+            return None
+        base, extra = (ids.base, ids.extra) if isinstance(ids, Continued) else (ids, [])
+        if not isinstance(base, PromptText) or not base.holdable:
+            return None                              # no thinking budget: no wrap-up to continue, the text goes as before
+        if base.hold is None or base.hold[0] is not self or base.hold[2] != self.gen:
+            try:
+                handle, n = self._hold_prompt(base, None)
+            except EngineDied:
+                raise
+            except Exception:
+                return None                              # the engine refused the hold: the old path sends the text
+            base.n = n
+            base.hold = (self, handle, self.gen)
+        return base.hold[1], extra
+
+    def free_held(self, handle, gen):
+        """Drop a held prompt from the engine (the request is over). A prompt the engine lost to a restart is gone already."""
+        if gen == self.gen and self.alive():
+            try:
+                self._send(f"PFREE {handle}")
+            except EngineDied:
+                pass
+
     def generate(self, ids, max_new, sampling, cancel, embeddings=None, session=None, stop_soon=None,
                  pin_session=False):
         """Yield token ids, and None as a 10 s heartbeat while the engine is quiet. An early-leaving consumer or
@@ -2026,6 +2054,8 @@ class ProcessEngine:
         if text is not None and (embeddings or not self.info.get("text_prompt")):
             ids, max_new = text.resolve(int(max_new), self.max_context)    # this engine takes ids
             text = None
+        if isinstance(ids, Continued) and (embeddings or getattr(self, "batch", 0) or not self.info.get("text_prompt")):
+            ids, max_new = ids.resolve(int(max_new), self.max_context)     # plain ids for this engine
         if getattr(self, "batch", 0):
             yield from self.generate_batched(ids, max_new, sampling, cancel, embeddings, session, stop_soon,
                                              pin_session=pin_session)
@@ -2033,6 +2063,18 @@ class ProcessEngine:
         self.progress = None
         self._reset_read()
         self.prefill_tok_s_mean = None
+        held = self._held_solo(ids, embeddings)
+        if held is None and isinstance(ids, Continued):
+            ids = ids.ids()                              # the hold failed: the old path sends the ids
+        held_line = None
+        if held is not None:
+            handle, extra = held
+            base = ids.base if isinstance(ids, Continued) else ids
+            max_new = base.settle(len(ids), int(max_new), self.max_context)     # counted: an over-long prompt is refused here
+            held_line = f"GEN {int(max_new)}{self.sampling_keys(sampling or {})} #{handle}"
+            if extra:
+                held_line += "+" + ",".join(str(int(t)) for t in extra)
+            text = None
         head = f"GENI {int(max_new)}{self.sampling_keys(sampling or {})} {embeddings}" if embeddings else \
             f"GEN {int(max_new)}{self.sampling_keys(sampling or {})}"
         try:
@@ -2041,6 +2083,8 @@ class ProcessEngine:
                 clip = " clip=1" if text.clip else ""
                 self.proc.stdin.write(f"GENT {int(max_new)}{self.sampling_keys(sampling or {})}{clip} "
                                       f"{len(body.encode('utf-8'))}{text.header_words()}\n{body}")
+            elif held_line is not None:
+                self.proc.stdin.write(held_line + "\n")
             else:
                 self.proc.stdin.write(f"{head} {','.join(str(int(t)) for t in ids)}\n")
             self.proc.stdin.flush()

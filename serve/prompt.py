@@ -41,6 +41,8 @@ class PromptText:
         self.n: int | None = None   # prompt tokens, from the engine's PT line
         self.max_new: int | None = None   # the answer cap the engine settled on
         self._ids: list[int] | None = None
+        self.hold = None            # (engine, handle, gen) while the engine holds this text under a handle
+        self.holdable = False       # the request can reach a pass boundary (a thinking budget): only then may the engine hold it
 
     def ids(self) -> list[int]:
         if self._ids is None:
@@ -58,7 +60,17 @@ class PromptText:
         return max(1, len(self.text) // 4)     # not yet counted: a display estimate
 
     def __add__(self, other):
+        if self.hold is not None:
+            return Continued(self, list(other))     # the engine keeps the text; only the extra ids travel
         return self.ids() + list(other)
+
+    def release(self) -> None:
+        """Drop the engine's held copy of this text (at request end). Safe to call more than once."""
+        hold, self.hold = self.hold, None
+        if hold is not None:
+            engine, handle, gen = hold
+            engine.free_held(handle, gen)
+
 
     def _byte_offsets(self, points) -> dict[int, int]:
         """Character offsets of the body (normalized like slice bounds) -> their byte offsets in the UTF-8 text."""
@@ -126,6 +138,33 @@ class PromptText:
             self.n = f["prompt"]
             return str(room_error(f["prompt"], f["context"]))
         return message
+
+
+class Continued:
+    """A held PromptText plus ids appended after it (the wrap-up segment). Its length is the held prompt's
+    count plus the extra ids; ids() gives the full list, used only when the engine cannot take the handle."""
+
+    def __init__(self, base: PromptText, extra: list[int]):
+        self.base = base
+        self.extra = list(extra)
+
+    def ids(self) -> list[int]:
+        return self.base.ids() + self.extra
+
+    def resolve(self, max_new: int, ctx: int) -> tuple[list[int], int]:
+        """(ids, max_new) for an engine that takes ids, as PromptText.resolve gives them."""
+        ids = self.ids()
+        return ids, self.base.settle(len(ids), max_new, ctx)
+
+    def __len__(self) -> int:
+        return self.base.n + len(self.extra)
+
+    def __add__(self, other):
+        return Continued(self.base, self.extra + list(other))
+
+    def release(self) -> None:
+        self.base.release()
+
 
 
 def tokens_known(prompt) -> bool:
