@@ -132,10 +132,25 @@ void test_mix() {
     float* d_out = zeros<float>((size_t) 3 * R * E);
     float* d_fr = zeros<float>((size_t) cap * E);
     int32_t* d_pos3 = zeros<int32_t>((size_t) R * 3);
-    dspark_mix(d_tap, (int64_t) R * E, R, a, d_out, (int64_t) R * E, d_pos, d_fr, cap, d_pos3, nullptr);
+    dspark_mix(ds_tap_block(d_tap, (int64_t) R * E), R, a, d_out, (int64_t) R * E, d_pos, d_fr, cap, d_pos3, nullptr);
     const auto out = host(d_out, (size_t) 3 * R * E);
     const auto fr = host(d_fr, (size_t) cap * E);
     const auto pos3 = host(d_pos3, (size_t) R * 3);
+    // DsTap form (spec 8 R1): the four slots in separate buffers, allocated in shuffled order, must give the same bits
+    float* slot[kDsTargets] = {};
+    for (int k : {2, 0, 3, 1}) slot[k] = dev(std::vector<float>(tap.begin() + (size_t) k * R * E, tap.begin() + (size_t) (k + 1) * R * E));
+    DsTap st;
+    for (int k = 0; k < kDsTargets; ++k) st.s[k] = slot[k];
+    float* d_out2 = zeros<float>((size_t) 3 * R * E);
+    float* d_fr2 = zeros<float>((size_t) cap * E);
+    int32_t* d_pos3b = zeros<int32_t>((size_t) R * 3);
+    dspark_mix(st, R, a, d_out2, (int64_t) R * E, d_pos, d_fr2, cap, d_pos3b, nullptr);
+    const auto out2 = host(d_out2, (size_t) 3 * R * E);
+    const auto fr2 = host(d_fr2, (size_t) cap * E);
+    const auto pos3b = host(d_pos3b, (size_t) R * 3);
+    check("DsTap slots: out, fr, pos3 same bits as block form",
+          std::memcmp(out2.data(), out.data(), out.size() * 4) == 0 && std::memcmp(fr2.data(), fr.data(), fr.size() * 4) == 0 &&
+              std::memcmp(pos3b.data(), pos3.data(), pos3.size() * 4) == 0);
     std::vector<float> got_m, got_f;
     std::vector<double> ref_m, ref_f;
     for (int j = 0; j < kDsMixes; ++j)
@@ -166,12 +181,12 @@ void test_mix() {
     check("mix positions", pos_ok);
     // row 3 alone gives the same bits
     float* d_out1 = zeros<float>((size_t) 3 * R * E);
-    dspark_mix(d_tap + 3 * E, (int64_t) R * E, 1, a, d_out1, (int64_t) R * E, d_pos + 3, d_fr, cap, d_pos3, nullptr);
+    dspark_mix(ds_tap_block(d_tap + 3 * E, (int64_t) R * E), 1, a, d_out1, (int64_t) R * E, d_pos + 3, d_fr, cap, d_pos3, nullptr);
     const auto out1 = host(d_out1, (size_t) 3 * R * E);
     bool same = true;
     for (int j = 0; j < 3; ++j) same = same && std::memcmp(&out1[(size_t) j * R * E], &out[((size_t) j * R + 3) * E], E * 4) == 0;
     check("mix row 3 alone: same bits", same);
-    const double us = time_us([&] { dspark_mix(d_tap, (int64_t) R * E, R, a, d_out, (int64_t) R * E, d_pos, d_fr, cap, d_pos3, nullptr); });
+    const double us = time_us([&] { dspark_mix(ds_tap_block(d_tap, (int64_t) R * E), R, a, d_out, (int64_t) R * E, d_pos, d_fr, cap, d_pos3, nullptr); });
     timing("mix, 8 rows", us, (double) kDsTargets * R * E * 4 + (double) kDsMixes * R * E * 4);
 }
 

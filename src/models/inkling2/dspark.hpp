@@ -162,13 +162,16 @@ public:
     bool dumping() const { return dump_ != nullptr; }
     /// The tap slot visit `visit` fills with its input rows, or -1.
     int slot_of_visit(int visit) const;
-    /// Slot k's rows (fp32, kWidth each, contiguous): slots 0..2 the visits' inputs, slot 3 the final normed state.
-    float* tap(int slot) const { return tap_ + (size_t) slot * tap_rows_ * kWidth; }
+    /// Slot k's rows (fp32, kWidth each): slots 0..2 the visits' inputs, slot 3 the final normed state. Each slot has its own
+    /// pointer (tap_slot_), so the four need not be contiguous.
+    float* tap(int slot) const { return tap_slot_[slot]; }
     /// The tap's base and rows. A prompt read with a wider chunk points the drafter at a tap of its own while it runs, then
-    /// back.
+    /// back. The base is null while a per-slot tap (use_tap_slots) is bound.
     float* tap_base() const { return tap_; }
     int tap_rows() const { return tap_rows_; }
     void use_tap(float* tap, int rows);
+    /// Binds the four slots to s[0..3] (rows each, kWidth per row).
+    void use_tap_slots(float* const s[kDsTargets], int rows);
     /// Caller-owned chunk buffers reused by commit_prompt() (no extra device allocation).
     struct PromptScratch {
         float* mix = nullptr;         ///< [3][rows][kWidth]
@@ -252,6 +255,13 @@ private:
     int tap_rows_ = 0;
     int64_t context_ = 0;
     float* tap_ = nullptr;
+    float* tap_slot_[kDsTargets] = {};      ///< slot k's rows, whatever the form
+    /// The decode commit's mix input: the four slot pointers, offset to row `row`.
+    DsTap mix_tap(int row) const {
+        DsTap t;
+        for (int k = 0; k < kDsTargets; ++k) t.s[k] = tap_slot_[k] + (size_t) row * kWidth;
+        return t;
+    }
     // commit
     float* mix_ = nullptr;                  ///< [3][8][width]
     float* fr_ = nullptr;                   ///< the Markov head's context by position: [kFrRing][width]

@@ -63,7 +63,7 @@ __device__ __forceinline__ float block_sum(float v, float* red) {
 // ---- the mixes of the target's features -------------------------------------------------------------------------------
 
 // Row r's mix j.
-__device__ __forceinline__ void mix_stage(int r, int j, const float* __restrict__ tap, int64_t tap_stride, const DsMixArgs& a,
+__device__ __forceinline__ void mix_stage(int r, int j, const DsTap& tap, const DsMixArgs& a,
                                           float* __restrict__ out, int64_t out_stride, const int32_t* __restrict__ pos,
                                           float* __restrict__ fr, int fr_cap, int32_t* __restrict__ pos3, float* red) {
     float al[kDsTargets];
@@ -76,7 +76,7 @@ __device__ __forceinline__ void mix_stage(int r, int j, const float* __restrict_
         const int c = threadIdx.x + i * kThreads;
         float m = 0.f;
 #pragma unroll
-        for (int k = 0; k < kDsTargets; ++k) m += al[k] * tap[(int64_t) k * tap_stride + (int64_t) r * kWidth + c];
+        for (int k = 0; k < kDsTargets; ++k) m += al[k] * tap.s[k][(int64_t) r * kWidth + c];
         v[i] = m;
         ss += m * m;
     }
@@ -92,13 +92,13 @@ __device__ __forceinline__ void mix_stage(int r, int j, const float* __restrict_
     if (pos3 && j == 0 && threadIdx.x < 3) pos3[r * 3 + threadIdx.x] = p;
 }
 
-__global__ void __launch_bounds__(kThreads) mix_kernel(const float* __restrict__ tap, int64_t tap_stride, DsMixArgs a,
+__global__ void __launch_bounds__(kThreads) mix_kernel(DsTap tap, DsMixArgs a,
                                                        float* __restrict__ out, int64_t out_stride,
                                                        const int32_t* __restrict__ pos, float* __restrict__ fr, int fr_cap,
                                                        int32_t* __restrict__ pos3) {
     if ((int) blockIdx.y == kDsMixes - 1 && (int) blockIdx.x + fr_cap < (int) gridDim.x) return;
     __shared__ float red[kThreads / 32];
-    mix_stage((int) blockIdx.x, (int) blockIdx.y, tap, tap_stride, a, out, out_stride, pos, fr, fr_cap, pos3, red);
+    mix_stage((int) blockIdx.x, (int) blockIdx.y, tap, a, out, out_stride, pos, fr, fr_cap, pos3, red);
 }
 
 // ---- the block's inputs -------------------------------------------------------------------------------------------------
@@ -853,10 +853,10 @@ __global__ void __launch_bounds__(256) split_rnn_kernel(const uint16_t* __restri
 
 }  // namespace
 
-void dspark_mix(const float* tap, int64_t tap_stride, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
+void dspark_mix(const DsTap& tap, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
                 const int32_t* pos, float* fr, int fr_cap, int32_t* pos3, void* stream) {
     if (rows <= 0) return;
-    mix_kernel<<<dim3((unsigned) rows, kDsMixes), kThreads, 0, (cudaStream_t) stream>>>(tap, tap_stride, a, out, out_stride, pos, fr,
+    mix_kernel<<<dim3((unsigned) rows, kDsMixes), kThreads, 0, (cudaStream_t) stream>>>(tap, a, out, out_stride, pos, fr,
                                                                                          fr_cap, pos3);
     check("mix");
 }
@@ -1027,14 +1027,14 @@ __device__ __forceinline__ void store_kv_row(int64_t row, int d, float k, float 
     }
 }
 
-__global__ void __launch_bounds__(kThreads) mix_batch_kernel(const float* tap, int64_t tap_stride, DsMixArgs a,
+__global__ void __launch_bounds__(kThreads) mix_batch_kernel(DsTap tap, DsMixArgs a,
                                                              float* __restrict__ out, int64_t out_stride,
                                                              const int32_t* pos, DsCommitSegs segs, int fr_cap) {
     pdl_wait();
     __shared__ float red[kThreads / 32];
     const int r = (int) blockIdx.x, j = (int) blockIdx.y;
     const int sk = segs.at_d ? basalt::kernels::seg_of(*segs.at_d, r) : 0;
-    mix_stage(r, j, tap, tap_stride, a, out, out_stride, pos, segs.fr[sk], fr_cap, nullptr, red);
+    mix_stage(r, j, tap, a, out, out_stride, pos, segs.fr[sk], fr_cap, nullptr, red);
 }
 
 __global__ void __launch_bounds__(kHeadDim) kv_commit_batch_kernel(const float* kb, const float* vb,
@@ -1513,10 +1513,10 @@ __global__ void __launch_bounds__(512) head_final_batch_kernel(DsHead h, const Q
 
 }  // namespace
 
-void dspark_mix_batch(const float* tap, int64_t tap_stride, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
+void dspark_mix_batch(const DsTap& tap, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
                       const int32_t* pos, const DsCommitSegs& segs, int fr_cap, void* stream) {
     if (rows <= 0) return;
-    launch_pdl(mix_batch_kernel, dim3((unsigned) rows, kDsMixes), dim3(kThreads), 0, (cudaStream_t) stream, tap, tap_stride, a,
+    launch_pdl(mix_batch_kernel, dim3((unsigned) rows, kDsMixes), dim3(kThreads), 0, (cudaStream_t) stream, tap, a,
                out, out_stride, pos, segs, fr_cap);
     check("mix batch");
 }

@@ -21,6 +21,7 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <cassert>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -37,6 +38,7 @@ constexpr int kTypeF32 = 0;
 constexpr int kTypeQ8_0 = 8;
 constexpr int kTypeBF16 = 30;
 constexpr int kE = kWidth;
+static_assert(kDf2Targets == kDsTargets, "the DFlash2 and DSpark taps hold the same four slots");
 constexpr int kSlice = 8;
 constexpr int kSoloCommitMax = 16;
 constexpr int kRingExtra = 64;
@@ -497,9 +499,8 @@ bool Dflash2Hook::init(const Dflash2Weights* w, const Geometry& g, int64_t conte
     const Dflash2Geometry& d = w->geo;
     if (!w->ensure_shared_scratch(err)) return false;
     bool ok = true;
-    tap_rows_ = std::max(tap_rows, kSlice);
+    use_tap(tap, std::max(tap_rows, kSlice));
     context_ = context;
-    tap_ = tap;
     slot_.assign(g.visits.size(), -1);
     for (int k = 0; k + 1 < kDf2Targets; ++k) slot_[(size_t) d.targets[(size_t) k]] = k;
 
@@ -544,6 +545,7 @@ int Dflash2Hook::slot_of_visit(int visit) const {
 
 void Dflash2Hook::commit(const int32_t* pos_d, int rows, void* stream, int row0) {
     if (!w_ || rows <= 0) return;
+    assert(tap_ != nullptr);  // the strided pack reads the block form; a per-slot tap never reaches here
     namespace wg = bk::wgemm;
     bk::PdlScope pdl(true);
     const Dflash2Geometry& d = w_->geo;

@@ -7,6 +7,8 @@
 // (the chunk's keys are staged, then its last positions moved in) and the convolution rings' last kConvRing positions.
 #include "models/inkling2/prompt.hpp"
 
+#include <cassert>
+
 #include "basalt/core/diag.hpp"
 #include "basalt/core/progress.hpp"
 #include "basalt/core/vmm.hpp"
@@ -736,6 +738,7 @@ private:
         }
         if (go && ds_->on() && lane_[0].b.tap) {
             tap_bind.orig = ds_->tap_base();
+            assert(tap_bind.orig);   // the decode tap is bound in block form (spec 6.4)
             tap_bind.orig_rows = ds_->tap_rows();
             ds_->use_tap(lane_[0].b.tap, chunk_);
         }

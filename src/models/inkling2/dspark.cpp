@@ -500,11 +500,11 @@ bool DsparkHook::init(const DsparkWeights* w, const Geometry& g, int64_t context
                       bool int8, std::string& err) {
     if (!w) return true;
     if (w->df2) {
-        tap_rows_ = std::max(tap_rows, kSlice);
         context_ = context;
-        tap_ = tap;
         df2_ = std::make_unique<Dflash2Hook>();
-        return df2_->init(w->df2.get(), g, context, tap_rows, tap, err);
+        if (!df2_->init(w->df2.get(), g, context, tap_rows, tap, err)) return false;
+        use_tap(tap, std::max(tap_rows, kSlice));
+        return true;
     }
     const DsparkGeometry& d = w->geo;
     const size_t E = kE;
@@ -532,11 +532,10 @@ bool DsparkHook::init(const DsparkWeights* w, const Geometry& g, int64_t context
         }
     }
     auto f = [&](size_t n) { return (float*) dev(n * 4, ok); };
-    tap_rows_ = std::max(tap_rows, kSlice);
     context_ = context;
     slot_.assign(g.visits.size(), -1);
     for (int k = 0; k + 1 < kDsTargets; ++k) slot_[(size_t) d.targets[(size_t) k]] = k;
-    tap_ = tap;
+    use_tap(tap, std::max(tap_rows, kSlice));
     mix_ = scr->mix;
     fr_ = f(kFrRing * E);
     pos3_ = scr->pos3;
@@ -638,7 +637,15 @@ void DsparkHook::put_cache(const Cache& c, int i, uint16_t** k, uint16_t** v, ui
 void DsparkHook::use_tap(float* tap, int rows) {
     tap_ = tap;
     tap_rows_ = rows;
+    for (int k = 0; k < kDsTargets; ++k) tap_slot_[k] = tap + (size_t) k * rows * kE;
     if (df2_) df2_->use_tap(tap, rows);
+}
+
+void DsparkHook::use_tap_slots(float* const s[kDsTargets], int rows) {
+    tap_ = nullptr;
+    tap_rows_ = rows;
+    for (int k = 0; k < kDsTargets; ++k) tap_slot_[k] = s[k];
+    if (df2_) df2_->use_tap_slots(s, rows);
 }
 
 int DsparkHook::slot_of_visit(int visit) const {
@@ -660,7 +667,7 @@ void DsparkHook::commit(const int32_t* pos_d, int rows, void* stream, int row0) 
     ma.eps = d.rms_eps;
     for (int r0 = 0; r0 < rows; r0 += kSlice) {
         const int n = std::min(kSlice, rows - r0);
-        dspark_mix(tap_ + (size_t) (row0 + r0) * kE, (int64_t) tap_rows_ * kE, n, ma, mix_, (int64_t) kSlice * kE, pos_d + r0, fr_, kFrRing,
+        dspark_mix(mix_tap(row0 + r0), n, ma, mix_, (int64_t) kSlice * kE, pos_d + r0, fr_, kFrRing,
                    pos3_, stream);
         for (int l = 0; l < d.n_layers; ++l) {
             const DsparkLayer& L = w_->layer[(size_t) l];
@@ -695,7 +702,7 @@ void DsparkHook::commit_prompt(const int32_t* pos_d, int rows, basalt::prefill::
     ma.norm[kDsMixes - 1] = w_->markov_norm;
     ma.eps = d.rms_eps;
     const bk::RopeSpec rope = rope_of(d);
-    dspark_mix(tap_, (int64_t) tap_rows_ * kE, rows, ma, s.mix, (int64_t) rows * kE, pos_d, fr_, kFrRing, s.pos3, stream);
+    dspark_mix(mix_tap(0), rows, ma, s.mix, (int64_t) rows * kE, pos_d, fr_, kFrRing, s.pos3, stream);
     for (int l = 0; l < d.n_layers; ++l) {
         const DsparkLayer& L = w_->layer[(size_t) l];
         const Cache& c = cache_[(size_t) l];
@@ -1332,7 +1339,7 @@ void DsparkBatch::commit(DsparkHook* const* hooks, int n_seg, const bk::WindowSe
     DsCommitSegs segs;
     segs.at_d = at_d;
     for (int i = 0; i < n_seg; ++i) segs.fr[i] = hooks[i]->fr_;
-    dspark_mix_batch(tap_, (int64_t) tap_rows_ * kE, rows, ma, c_mix_, (int64_t) rows * kE, pos_d, segs, kFrRing, stream);
+    dspark_mix_batch(ds_tap_block(tap_, (int64_t) tap_rows_ * kE), rows, ma, c_mix_, (int64_t) rows * kE, pos_d, segs, kFrRing, stream);
     for (int l = 0; l < d.n_layers; ++l) {
         const DsparkLayer& L = w_->layer[(size_t) l];
         const int64_t cap = hooks[0]->cache_[(size_t) l].cap;

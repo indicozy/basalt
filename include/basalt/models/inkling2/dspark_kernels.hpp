@@ -41,11 +41,22 @@ struct DsMixArgs {
     float eps = 1e-6f;
 };
 
+/// The four target slots' rows: slot k's row r is s[k] + r * kWidth.
+struct DsTap {
+    const float* s[kDsTargets] = {};
+};
+/// The block form: slot k at base + k * stride.
+inline DsTap ds_tap_block(const float* base, int64_t stride) {
+    DsTap t;
+    for (int k = 0; k < kDsTargets; ++k) t.s[k] = base + (int64_t) k * stride;
+    return t;
+}
+
 /// For each of `rows` rows: mix j = rms(sum_k alpha[j][k] f_k) * norm[j], the targets summed in order in fp32, f_k = the
-/// row of target slot k at tap + k * tap_stride + r * kWidth. Mixes 0..2 go to out + j * out_stride + r * kWidth; mix 3
+/// row of target slot k at tap.s[k] + r * kWidth. Mixes 0..2 go to out + j * out_stride + r * kWidth; mix 3
 /// (the Markov head's context) to the ring row of the row's position, fr + (pos[r] % fr_cap) * kWidth. pos3[r] gets
 /// {pos[r], pos[r], pos[r]}, the rotary positions attn_qk_prepare reads.
-void dspark_mix(const float* tap, int64_t tap_stride, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
+void dspark_mix(const DsTap& tap, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
                 const int32_t* pos, float* fr, int fr_cap, int32_t* pos3, void* stream);
 
 /// A block's input rows, its anchor and position read from the device (meta = {anchor, pos0}, so a captured block takes any):
@@ -144,7 +155,7 @@ struct DsBatchKv {   ///< as DsCommitSegs' caches
     uint16_t* vs[basalt::kernels::kWindowSegsMax] = {};
 };
 
-void dspark_mix_batch(const float* tap, int64_t tap_stride, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
+void dspark_mix_batch(const DsTap& tap, int rows, const DsMixArgs& a, float* out, int64_t out_stride,
                       const int32_t* pos, const DsCommitSegs& segs, int fr_cap, void* stream);
 
 void dspark_kv_commit_batch(const float* kb, const float* vb, const float* k_norm, float eps, float rope_base,

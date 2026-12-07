@@ -115,12 +115,19 @@ public:
     bool init(const Dflash2Weights* w, const Geometry& g, int64_t context, int tap_rows, float* tap, std::string& err);
     bool on() const { return w_ != nullptr; }
     int slot_of_visit(int visit) const;
-    float* tap(int slot) const { return tap_ + (size_t) slot * tap_rows_ * kWidth; }
+    float* tap(int slot) const { return tap_slot_[slot]; }
+    /// The base is null while a per-slot tap (use_tap_slots) is bound; commit() reads the block form only.
     float* tap_base() const { return tap_; }
     int tap_rows() const { return tap_rows_; }
     void use_tap(float* tap, int rows) {
         tap_ = tap;
         tap_rows_ = rows;
+        for (int k = 0; k < kDf2Targets; ++k) tap_slot_[k] = tap + (size_t) k * rows * kWidth;
+    }
+    void use_tap_slots(float* const s[kDf2Targets], int rows) {
+        tap_ = nullptr;
+        tap_rows_ = rows;
+        for (int k = 0; k < kDf2Targets; ++k) tap_slot_[k] = s[k];
     }
     void commit(const int32_t* pos_d, int rows, void* stream, int row0 = 0);
     void commit_prompt(const int32_t* pos_d, int rows, basalt::prefill::mmq::Context& mmq,
@@ -167,6 +174,7 @@ private:
     int tap_rows_ = 0;
     int64_t context_ = 0;
     float* tap_ = nullptr;
+    float* tap_slot_[kDf2Targets] = {};     ///< slot k's rows, whatever the form
 
     int32_t *meta_h_ = nullptr, *meta_d_ = nullptr;
     int32_t *ids_h_ = nullptr, *ids_d_ = nullptr;
