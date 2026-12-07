@@ -63,5 +63,14 @@ inline uint64_t stripe_share_bits(unsigned live_mask, unsigned idx0, unsigned id
     return b0 | b1;
 }
 
+// need[i]: the mirror bytes still to back for share kStripeShares[i] up to the horizon.
+// Returns the largest share n with need[i] + main_grow + keep <= room, or 0 when none fits.
+inline int stripe_choose(uint64_t room, uint64_t keep, uint64_t main_grow, const uint64_t need[5]) {
+    int best = 0;
+    for (int i = 0; i < (int) (sizeof kStripeShares / sizeof kStripeShares[0]); ++i)
+        if (need[i] + main_grow + keep <= room && kStripeShares[i] > best) best = kStripeShares[i];
+    return best;
+}
+
 }  // namespace kv_stripe
 }  // namespace basalt::models::inkling2

@@ -193,6 +193,30 @@ bool share_bits_ok() {
     return ok;
 }
 
+// The share choice: the largest share whose need + main grow + keep fits the room, 0 when none does.
+bool stripe_choose_ok() {
+    bool ok = true;
+    // need grows with the share: 32 slices need the most, 8 the least.
+    const uint64_t need[5] = {1000, 800, 600, 500, 400};   // shares 32, 24, 16, 12, 8
+    if (stripe_choose(2000, 0, 0, need) != 32) ok = false;       // all fit -> 32
+    if (stripe_choose(1000, 0, 0, need) != 32) ok = false;       // exactly fits -> 32
+    if (stripe_choose(999, 0, 0, need) != 24) ok = false;        // 32 does not fit, 24 does
+    if (stripe_choose(700, 0, 0, need) != 16) ok = false;
+    if (stripe_choose(450, 0, 0, need) != 8) ok = false;
+    if (stripe_choose(399, 0, 0, need) != 0) ok = false;         // none fits -> 0
+    if (stripe_choose(0, 0, 0, need) != 0) ok = false;
+    // keep and main_grow count against the room like the mirror's need does.
+    if (stripe_choose(2000, 500, 0, need) != 32) ok = false;     // 1000 + 500 fits
+    if (stripe_choose(2000, 1001, 0, need) != 24) ok = false;    // 1000 + 1001 > 2000, 800 + 1001 <= 2000
+    if (stripe_choose(2000, 0, 1100, need) != 24) ok = false;    // 1000 + 1100 > 2000, 800 + 1100 <= 2000
+    if (stripe_choose(2000, 0, 1300, need) != 16) ok = false;    // 800 + 1300 > 2000, 600 + 1300 <= 2000
+    if (stripe_choose(2000, 0, 1601, need) != 0) ok = false;     // 400 + 1601 > 2000: main grow alone leaves no share
+    // Non-monotone need: 32 does not fit but 24 does, and 24 is the answer.
+    const uint64_t odd[5] = {900, 100, 100, 100, 100};
+    if (stripe_choose(500, 0, 0, odd) != 24) ok = false;
+    return ok;
+}
+
 bool width_shares_ok() {
     bool ok = true;
     constexpr int64_t kCtx = 3 * 4096 + 100;
@@ -290,6 +314,12 @@ int main() {
         std::printf("graph key share bits: ok\n");
     } else {
         std::printf("graph key share bits: FAIL\n");
+        ++failures;
+    }
+    if (stripe_choose_ok()) {
+        std::printf("share choice: ok\n");
+    } else {
+        std::printf("share choice: FAIL\n");
         ++failures;
     }
     return failures == 0 ? 0 : 1;

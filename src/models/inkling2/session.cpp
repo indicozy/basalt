@@ -937,7 +937,9 @@ public:
             return {model::Status::Error, "inkling2: a read beside the windows is one prompt-path piece of the grid"};
         if (heat_tally_) settle_window(r.pos);
         stripe_rearm_due_ = stripe_on_;   // 4.5: the next kv_back re-arms a dropped mirror once
+        stripe_horizon_ = std::min<int64_t>(m_.context(), r.pos + std::max(r.n_tokens, r.total_tokens) + 8192);   // 5: the share's horizon
         if (!restart_positions(r.pos + std::max(r.n_tokens, r.total_tokens), r.pos)) return wedged();
+        if (stripe_on_) stripe_rechoose(backed_);   // 5: a backed mirror whose share does not fit the horizon goes back (the lock is held)
         if (std::string e; !ensure_positions(r.pos + r.n_tokens, e)) return grow_failed(e);
         // a request's start: the copies follow the lookups so far (a staged read takes the loan's memory back first)
         if (heat_tally_ && !staged) rebalance_copies(r.pos + r.n_tokens, true);
@@ -1303,9 +1305,59 @@ public:
     // The width (keys per 4096-key page) of the mirror on card c: 64 slices of its share.
     int64_t stripe_w(int c) const { return 64 * stripe_share_[c]; }
     // Back the mirrors up to stripe_cells(positions) from the room that is left. It never calls make_room.
+    // 5: the horizon a share is chosen for: the positions or the request's horizon, whichever is larger, within the context.
+    int64_t stripe_h(int64_t positions) const { return std::min<int64_t>(m_.context(), std::max(positions, stripe_horizon_)); }
+    // 5: the bytes the card's main caches still need to reach H (rounded up to a grow step, as ensure_positions does).
+    uint64_t stripe_main_grow(int c, int64_t H, int64_t positions) const {
+        const int64_t target = std::min<int64_t>(m_.context(), (H + kv_step() - 1) / kv_step() * kv_step());
+        return grow_on(c, target, positions);
+    }
+    // 5: the mirror on card c is not backed: choose its share from the room. False when none fits (the mirror is dropped).
+    bool stripe_choose_share(int c, int64_t positions) {
+        const int64_t H = stripe_h(positions);
+        uint64_t need[5];
+        for (int i = 0; i < 5; ++i) need[i] = mirror_[c].growth(kv_stripe::stripe_cells(H, 64 * kv_stripe::kStripeShares[i]));
+        const uint64_t main_grow = stripe_main_grow(c, H, positions);
+        const uint64_t keep = m_.held_free(m_.elastic_keep());
+        const int n = kv_stripe::stripe_choose(m_.room(c), keep, main_grow, need);
+        if (n == 0) {
+            stripe_drop(c, positions, m_.room(c), need[4] + main_grow + keep, "no share fits");
+            return false;
+        }
+        if (n != stripe_share_[c]) {
+            stripe_share_[c] = n;
+            for (StripeSlot& ms : stripe_) if (ms.card == c) ms.hi = 0;   // nothing is backed: nothing to trim
+        }
+        basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d share %d/64 for %lld keys (room %llu MiB, keep %llu MiB, main grow %llu MiB, mirror %llu MiB)",
+                          c, n, (long long) H, (unsigned long long) (m_.room(c) >> 20), (unsigned long long) (keep >> 20),
+                          (unsigned long long) (main_grow >> 20), (unsigned long long) (need[kv_stripe::stripe_share_index(n)] >> 20));
+        return true;
+    }
+    // 5: at a request's start a backed mirror whose share does not fit the horizon goes back (trim 0); stripe_grow chooses again.
+    // The placement lock is held (prefill_chunk).
+    void stripe_rechoose(int64_t positions) {
+        for (int c = 0; c < 2; ++c) {
+            if (mirror_[c].backing() == 0) continue;
+            const int64_t H = stripe_h(positions);
+            const uint64_t need = mirror_[c].growth(kv_stripe::stripe_cells(H, stripe_w(c)));
+            const uint64_t main_grow = stripe_main_grow(c, H, positions);
+            const uint64_t keep = m_.held_free(m_.elastic_keep());
+            if (need + main_grow + keep <= m_.room(c)) continue;
+            const uint64_t b = mirror_[c].backing();
+            {
+                const core::OnDevice on(m_.card_device(c));
+                mirror_[c].trim(0, mirror_pool_[c]);   // trim() synchronises the device first
+            }
+            m_.account_stripe((int64_t) mirror_[c].backing() - (int64_t) b, c);
+            stripe_live_ &= (uint8_t) ~(1u << c);
+            for (StripeSlot& ms : stripe_) if (ms.card == c) ms.hi = 0;
+            basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d re-chosen (share %d/64 does not fit %lld keys)", c,
+                              stripe_share_[c], (long long) H);
+        }
+    }
+    // Back the mirrors up to stripe_cells(positions) from the room that is left. It never calls make_room.
     void stripe_grow(int64_t positions) {
         for (int c = 0; c < 2; ++c) {
-            const int64_t cells = kv_stripe::stripe_cells(positions, stripe_w(c));
             if (mirror_[c].empty() || ((stripe_dropped_ >> c) & 1)) {
                 if (!mirror_[c].empty() && positions != stripe_grow_seen_[c])
                     basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d grow to %lld keys skipped (dropped this request)", c,
@@ -1313,6 +1365,8 @@ public:
                 stripe_grow_seen_[c] = positions;
                 continue;
             }
+            if (mirror_[c].backing() == 0 && !stripe_choose_share(c, positions)) continue;
+            const int64_t cells = kv_stripe::stripe_cells(positions, stripe_w(c));
             const uint64_t need = mirror_[c].growth(cells);
             const uint64_t keep = m_.held_free(m_.elastic_keep());
             if (need > 0 || positions != stripe_grow_seen_[c])
@@ -3071,6 +3125,7 @@ private:
     uint8_t stripe_live_ = 0;             // bit c: mirror_[c] is backed for every position below backed_
     uint8_t stripe_dropped_ = 0;          // bit c: dropped in this request; it stays dropped until the next request
     int stripe_share_[2] = {32, 32};      // the peer's share of the mirror on card c, in slices (kv_stripe::kStripeShares); 32 = today
+    int64_t stripe_horizon_ = 0;          // 5: the request's prompt end + 8192 (capped at the context): the share is chosen for it
     uint8_t stripe_mask_ = 0;             // the effective mask: the live bits when this window may stripe, else 0
                                           // (set by stripe_window; commit 5 reads it in run_layer)
     int64_t stripe_p0_ = -1;              // first position of the staged window, -1 when it is not a plain decode window
