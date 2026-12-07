@@ -266,11 +266,33 @@ struct Lane {
     int fl_blocks = 0;
 };
 
+// Decode-window stage timing (--diag-stage-timing): CUDA events around each stage of a window, read per group of windows.
+enum DstKind { kDstAttn, kDstMoe, kDstMoeCpu, kDstHop, kDstHead, kDstDraft, kDstVerify, kDstKinds };
+struct DecodeMark {
+    int card;
+    int kind;
+    cudaEvent_t b, e;
+};
+struct DecodeStages {
+    bool on = false;                        // this window is timed (diagnostics().stage_timing)
+    std::vector<DecodeMark> marks;          // this window's events; dst_clear destroys them
+    cudaEvent_t win_b[2] = {nullptr, nullptr}, win_e[2] = {nullptr, nullptr};
+    int64_t windows = 0, keys = 0;          // windows and keys (pos + rows) since the last flush
+    double sum[2][kDstKinds] = {};          // ms since the last flush, per card and kind
+    double wall[2] = {}, idle[2] = {};      // ms since the last flush, per card
+};
+// Turns the timing off when a decode window ends, on any return path.
+struct DstScope {
+    DecodeStages& d;
+    ~DstScope() { d.on = false; }
+};
+
 class Session final : public model::BatchSession, private Scratch {
 public:
     explicit Session(InklingModel& m) : m_(m), g_(m.geo()) {}
     int slot_ = -1;   ///< the session's number since the engine started (--prompt-timing's log)
     ~Session() override {
+        dst_flush();
         if (sh_) std::erase(sh_->heat_sessions, this);
         if (stream_) cudaStreamSynchronize(stream_);
         if (lane_[1].stream) cudaStreamSynchronize(lane_[1].stream);
@@ -707,6 +729,112 @@ public:
         return m_.wedged() ? wedged() : model::Result{};
     }
 
+    // --- decode-window stage timing (--diag-stage-timing); every helper is a no-op while dst_.on is false ---
+    bool dst_card(int c) const { return c == 0 || lane_[c].stream != nullptr; }
+    // a timing event on card c's device, recorded on st
+    cudaEvent_t dst_event(int c, cudaStream_t st) {
+        int prev = 0;
+        cudaGetDevice(&prev);
+        cudaSetDevice(lane_[c].device);
+        cudaEvent_t ev = nullptr;
+        cudaEventCreateWithFlags(&ev, cudaEventDefault);
+        cudaEventRecord(ev, st);
+        cudaSetDevice(prev);
+        return ev;
+    }
+    // a stage starts on card's stream: returns its mark index (-1 when not timed)
+    int dst_begin(int card, int kind, cudaStream_t st) {
+        if (!dst_.on) return -1;
+        dst_.marks.push_back(DecodeMark{card, kind, dst_event(card, st), nullptr});
+        return (int) dst_.marks.size() - 1;
+    }
+    void dst_end(int i, cudaStream_t st) {
+        if (i < 0) return;
+        DecodeMark& m = dst_.marks[(size_t) i];
+        m.e = dst_event(m.card, st);
+    }
+    // the window's begin (or end) event on each card's stream
+    void dst_window(bool begin) {
+        if (!dst_.on) return;
+        for (int c = 0; c < 2; ++c) {
+            if (!dst_card(c)) continue;
+            cudaEvent_t& ev = begin ? dst_.win_b[c] : dst_.win_e[c];
+            ev = dst_event(c, c == 0 ? stream_ : lane_[c].stream);
+        }
+    }
+    // after the window's end_call: reads the events (synced here) and adds the window to the group
+    void dst_account(int64_t keys) {
+        if (!dst_.on) return;
+        for (int c = 0; c < 2; ++c) {
+            if (!dst_card(c) || !dst_.win_b[c] || !dst_.win_e[c]) continue;
+            cudaEventSynchronize(dst_.win_e[c]);
+            float wall = 0.0f;
+            cudaEventElapsedTime(&wall, dst_.win_b[c], dst_.win_e[c]);
+            dst_.wall[c] += wall;
+            std::vector<std::pair<float, float>> iv;   // the stages' intervals on this card, for the idle time
+            for (const DecodeMark& m : dst_.marks) {
+                if (m.card != c || !m.e) continue;
+                cudaEventSynchronize(m.e);
+                float t0 = 0.0f, t1 = 0.0f;
+                cudaEventElapsedTime(&t0, dst_.win_b[c], m.b);
+                cudaEventElapsedTime(&t1, dst_.win_b[c], m.e);
+                dst_.sum[c][m.kind] += t1 - t0;
+                iv.push_back({t0, t1});
+            }
+            std::sort(iv.begin(), iv.end());
+            double busy = 0.0, reach = 0.0;   // the union of the intervals: overlapping stages count once
+            for (const auto& [a, b] : iv) {
+                const double lo = std::max<double>(a, reach);
+                if (b > lo) busy += b - lo;
+                reach = std::max<double>(reach, b);
+            }
+            dst_.idle[c] += std::max(0.0, (double) wall - busy);
+        }
+        dst_.windows++;
+        dst_.keys += keys;
+        if (dst_.windows >= 64) dst_flush();
+    }
+    // destroys this window's events (on each card's device)
+    void dst_clear() {
+        int prev = 0;
+        cudaGetDevice(&prev);
+        for (DecodeMark& m : dst_.marks) {
+            cudaSetDevice(lane_[m.card].device);
+            if (m.b) cudaEventDestroy(m.b);
+            if (m.e) cudaEventDestroy(m.e);
+        }
+        for (int c = 0; c < 2; ++c)
+            for (cudaEvent_t* ev : {&dst_.win_b[c], &dst_.win_e[c]})
+                if (*ev) {
+                    cudaSetDevice(lane_[c].device);
+                    cudaEventDestroy(*ev);
+                    *ev = nullptr;
+                }
+        cudaSetDevice(prev);
+        dst_.marks.clear();
+    }
+    // logs the group's mean per window for each card, then starts a new group
+    void dst_flush() {
+        if (dst_.windows > 0) {
+            const double n = (double) dst_.windows;
+            for (int c = 0; c < 2; ++c) {
+                if (!dst_card(c)) continue;
+                const double* s = dst_.sum[c];
+                basalt::log::info("basalt inkling2",
+                                  "decode stages cuda%d: attn %.2f moe %.2f moe_cpu %.2f hop %.2f head %.2f draft %.2f verify %.2f idle %.2f "
+                                  "(window %.2f ms, %lld windows, keys %lldk)",
+                                  lane_[c].device, s[kDstAttn] / n, (s[kDstMoe] - s[kDstMoeCpu]) / n, s[kDstMoeCpu] / n, s[kDstHop] / n,
+                                  s[kDstHead] / n, s[kDstDraft] / n, s[kDstVerify] / n, dst_.idle[c] / n, dst_.wall[c] / n,
+                                  (long long) dst_.windows, (long long) (dst_.keys / dst_.windows / 1000));
+            }
+        }
+        dst_clear();
+        dst_.windows = 0;
+        dst_.keys = 0;
+        std::memset(dst_.sum, 0, sizeof dst_.sum);
+        dst_.wall[0] = dst_.wall[1] = dst_.idle[0] = dst_.idle[1] = 0.0;
+    }
+
     model::Result decode_window(const model::DecodeRequest& r) override {
         if (r.n_tokens < 1) return {model::Status::Error, "inkling2: an empty window"};
         if (stale_ && r.pos > 0) return stale();
@@ -715,6 +843,10 @@ public:
         const std::lock_guard<std::recursive_mutex> place(m_.placement_mu());
         std::string err;
         const int64_t loaned_before = m_.loaned();
+        dst_clear();   // the last window's events (already read by its dst_account)
+        dst_.on = basalt::core::diagnostics().stage_timing;
+        const DstScope dst_scope{dst_};
+        if (dst_.on && r.pos == 0) dst_flush();   // a new request: the group so far is one request's
         if (heat_tally_) settle_window(r.pos);
         if (r.pos == 0 && !restart_positions(r.n_tokens, 0)) return wedged();
         if (!ensure_positions(r.pos + r.n_tokens, err)) return grow_failed(err);
@@ -731,6 +863,7 @@ public:
         hist_.resize((size_t) r.pos);
         if (r.pos == 0) stale_ = true;
         capture_ms_ = 0.0;
+        dst_window(true);
         for (int t0 = 0; t0 < r.n_tokens; t0 += kWindowRows) {
             const int n = std::min(kWindowRows, r.n_tokens - t0);
             const bool last = t0 + n == r.n_tokens;
@@ -755,14 +888,19 @@ public:
             logits_ = head > 0 ? blog_ : nullptr;
             if (head > 0) logits_gen_ = ++sh_->logits_gen;
             if (!want) continue;
-            if (!pick(r, r.row_tokens ? t0 : 0, head, err)) return {model::Status::Error, "inkling2: " + err};
+            const int vk = dst_begin(0, kDstVerify, stream_);
+            const bool picked = pick(r, r.row_tokens ? t0 : 0, head, err);
+            dst_end(vk, stream_);
+            if (!picked) return {model::Status::Error, "inkling2: " + err};
             if (r.row_tokens)
                 for (int i = 0; i < n; ++i) r.row_tokens[t0 + i] = picks_[(size_t) i];
             if (last && r.next_token) *r.next_token = picks_[(size_t) head - 1];
             if (last && r.logits)
                 cudaMemcpyAsync(r.logits, logits_ + (size_t) (head - 1) * g_.n_vocab, (size_t) g_.n_vocab * 4, cudaMemcpyDeviceToHost, stream_);
         }
+        dst_window(false);
         if (const model::Result done = end_call("the window failed"); !done.ok()) return done;
+        dst_account((int64_t) r.pos + r.n_tokens);
         stale_ = false;
         if (heat_tally_ && !m_.submit_loan(r.pos + kLoanLagRows)) return wedged();
         return {};
@@ -2186,6 +2324,7 @@ private:
         const int l = v.layer;
         const int card = m_.card_of(l);   // the layer split: the layer's card, its scratch and streams
         Lane& k = lane_[card];
+        const int dst_attn = dst_begin(card, kDstAttn, k.stream);
         const Scratch& x = *k.x;
         const LayerWeights& w = m_.layer(l);
         const bool full = !g_.swa[(size_t) l];
@@ -2416,6 +2555,8 @@ private:
             expert_read_ahead(k.rec_blobs + (size_t) vi * kAheadExperts, k.rec_n + vi, (uint64_t) Lx.down_off & ~(uint64_t) 15, k.ra_st);
             k.ra_on = true;
         }
+        dst_end(dst_attn, k.stream);
+        const int dst_moe = dst_begin(card, kDstMoe, k.stream);
         // the attention's convolution and the residual (a block's first layer starts a new sum), then the MLP's input
         PostAttn pa;
         pa.o = x.o_;
@@ -2531,7 +2672,9 @@ private:
             if (on_cpu) {   // the card's rows, the RAM experts' rows beside them, then the finish
                 experts_down_rows(ec, mf, rows, k.stream);
                 fill_next();
+                const int dst_cpu = dst_begin(card, kDstMoeCpu, k.stream);
                 sh_->cpu->finish(l, rows, ids, x.ex_rows_, k.ex_tally + (size_t) l * g_.n_expert, k.stream);
+                dst_end(dst_cpu, k.stream);
                 fork_open_ = false;
                 experts_finish(ec, mf, rows, k.stream);
             } else {
@@ -2543,11 +2686,14 @@ private:
                                       std::min(ec.pairs, g_.n_expert), ec.pairs, x.xq_[0], x.ex_h_, x.ex_rows_, k.stream);
             if (on_cpu) {
                 fill_next();
+                const int dst_cpu = dst_begin(card, kDstMoeCpu, k.stream);
                 sh_->cpu->finish(l, rows, ids, x.ex_rows_, k.ex_tally + (size_t) l * g_.n_expert, k.stream);
+                dst_end(dst_cpu, k.stream);
                 fork_open_ = false;
             }
             experts_finish(ec, mf, rows, k.stream);
         }
+        dst_end(dst_moe, k.stream);
     }
 
     float* buf(Buf b) const { return role_[(int) b]; }
@@ -2657,7 +2803,7 @@ private:
             }
             if (((stripe_windows_ + owner_windows_) & 1023) == 0) stripe_log_windows();
         }
-        if (!graphed) {
+        if (!graphed || dst_.on) {   // the stage events are not captured in the graph
             window_cold_ = true;
             body(rows, head, full_keys);
             return true;
@@ -2792,9 +2938,11 @@ private:
             cudaMemcpyAsync(sh_->hand + i * slot, a.x->role_[(int) sg.pull[i]], n * 4, cudaMemcpyDeviceToHost, a.stream);
         cudaEventRecord(a.hand, a.stream);
         cudaSetDevice(b.device);
+        const int dst_hop = dst_begin(sg.card, kDstHop, b.stream);   // the receiving card's side: its wait and copies
         cudaStreamWaitEvent(b.stream, a.hand, 0);
         for (size_t i = 0; i < sg.pull.size(); ++i)
             cudaMemcpyAsync(b.x->role_[(int) sg.pull[i]], sh_->hand + i * slot, n * 4, cudaMemcpyHostToDevice, b.stream);
+        dst_end(dst_hop, b.stream);
     }
 
     // DSPARK HOOK: a second-card visit's input rows to the drafter's tap on the first card (through a page-locked slot of
@@ -2879,6 +3027,7 @@ private:
                 k0.ra_on = true;
                 cst = k0.ra_st;
             }
+            const int dst_draft = dst_begin(0, kDstDraft, cst);
             if (!view_) {
                 dspark_.commit(pos_d_, rows, cst);
             } else if (view_->n > 1 && sh_->ds_batch && sh_->ds_batch->on()) {
@@ -2891,12 +3040,15 @@ private:
                     static_cast<Session*>(view_->ss[i])->dspark_.commit(pos_d_ + sg.row0, sg.rows, cst, sg.row0);
                 }
             }
+            dst_end(dst_draft, cst);
         }
         if (head <= 0) return;
         const size_t q8_row = (size_t) E / 32 * 36;   // the head's rows' q8_1 blocks follow the rows before them
         float* lg = blog_;                            // solo and batch both write into shared blog_
+        const int dst_head = dst_begin(0, kDstHead, stream_);
         bk::native_q8_planes_mmvq(m_.head(), (const uint8_t*) xq_[0] + (size_t) (rows - head - first) * q8_row, lg, E, g_.n_vocab, head,
                              stream_, g_.logit_softcap);
+        dst_end(dst_head, stream_);
     }
 
     // Admission to the CPU experts' windows (CpuExperts::enter): held from before a call's first window until the sync
@@ -3056,6 +3208,7 @@ private:
     std::vector<std::pair<int, void*>> bufs_;   // (device, allocation)
     std::vector<void*> pinned_;
     Lane lane_[2];                           // each card's side of the forward (the first card's: the members above)
+    DecodeStages dst_;                       // --diag-stage-timing: decode window stage events
     std::vector<Segment> segs_;              // the walk's runs of visits on each card (walk.hpp split_walk)
     std::vector<int> slot_card_;             // [cache slot] the card of its visits
     cudaEvent_t hand0_ = nullptr, io_ev0_ = nullptr, io_ev1_ = nullptr;   // the first card's crossing; the second card's positions
