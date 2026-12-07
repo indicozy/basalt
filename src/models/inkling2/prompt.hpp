@@ -43,8 +43,16 @@ public:
 /// chunk fills the tap (up to kPromptChunk rows) and commits its rows' context, as a decode window does.
 std::unique_ptr<PromptRunner> make_prompt(InklingModel& m, void* stream, std::string& err);
 
+struct RollPlan;
+
 /// The device bytes of the prompt path (one for every session, including its loaned DSpark prompt tap when `drafter` is on).
 /// `sets` chunk buffer sets (2 under --split-pipeline on two cards); `dbl` the roles the second set copies (0: none).
-uint64_t prompt_bytes(const Geometry& g, bool drafter = false, int sets = 1, uint8_t dbl = 0);
+uint64_t prompt_bytes(const Geometry& g, bool drafter = false, int sets = 1, uint8_t dbl = 0,
+                      const RollPlan* roll = nullptr);
+
+/// The bytes a rolling card 0 can take beyond prompt_bytes' paired figure: the drafter's extra tap rings and head set
+/// (`extra_max` of roll_extra_max, R * E floats each) less the tap slots the rolling order drops, plus the poss/dbs and the
+/// alignment of the small takes. Charged on card 0 only.
+uint64_t roll_charge_bound(const Geometry& g, bool drafter, int extra_max);
 
 }  // namespace basalt::models::inkling2

@@ -1585,11 +1585,17 @@ std::unique_ptr<PromptRunner> make_prompt(InklingModel& m, void* stream, std::st
     return p;
 }
 
-uint64_t prompt_bytes(const Geometry& g, bool drafter, int sets, uint8_t dbl) {
+uint64_t prompt_bytes(const Geometry& g, bool drafter, int sets, uint8_t dbl, const RollPlan* roll) {
     Carve c;
     Bufs b;
-    carve(c, b, g, kPromptChunk, drafter, sets, dbl);
+    carve(c, b, g, kPromptChunk, drafter, sets, dbl, roll);
     return (uint64_t) c.at + kMmqSpare;
+}
+
+uint64_t roll_charge_bound(const Geometry& g, bool drafter, int extra_max) {
+    const uint64_t R = kPromptChunk, E = (uint64_t) g.n_embd;
+    const int64_t tap_extra = drafter ? (int64_t) extra_max - 4 : 0;   // mini's 4 tap slots are dropped under roll
+    return (uint64_t) std::max<int64_t>(0, tap_extra) * R * E * 4 + R * 4 + 8 + 512;
 }
 
 }  // namespace basalt::models::inkling2

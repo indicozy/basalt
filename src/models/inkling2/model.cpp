@@ -172,10 +172,10 @@ uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, b
     return n;
 }
 
-uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions, int sets, uint8_t dbl) {
+uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions, int sets, uint8_t dbl, const RollPlan* roll) {
     // a lone slot never fills the batch width, so it is not charged the slab that width needs
     const int rows = plan_batch_rows(sessions);
-    return kSharedFixedMiB * kPlanMiB + shared_batch_slab(sessions) + prompt_bytes(g, drafter, sets, dbl) +
+    return kSharedFixedMiB * kPlanMiB + shared_batch_slab(sessions) + prompt_bytes(g, drafter, sets, dbl, roll) +
            (drafter ? dspark_tap_bytes(rows) + (32ull << 20) : 0) +   // PROMPT, DSPARK HOOKS
            (head ? kernels::sampler_wide_bytes((int) g.n_vocab) : 0);
 }
@@ -544,10 +544,16 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         // what card c keeps beside its pool: the sessions' own buffers, what they share and the spare
         // --split-pipeline: the split's prompt path holds a second chunk set on each card
         const int split_sets = cut_ > 0 && basalt::core::diagnostics().split_pipeline ? 2 : 1;
+        // --split-pipeline=rolling: card 0's rolling plan (its tap rings and head set) is charged; other flags never take it
+        const std::vector<int> roll_targets = dspark_ ? (pack_.dspark.present ? pack_.dspark.targets : pack_.dflash2.targets)
+                                                      : std::vector<int>{};
+        const RollPlan roll0 = split_sets == 2 && basalt::core::diagnostics().split_pipeline == 2
+                                   ? roll_plan_at(g, cut_, roll_targets) : RollPlan{};
         const auto kept_on = [&](int c) {
             const uint8_t dbl = split_sets == 2 ? split_roles(g, cut_, c) : 0;
+            const RollPlan* roll = c == 0 && roll0.ok ? &roll0 : nullptr;
             return own_on(c) * (uint64_t) n_sess +
-                   (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess, split_sets, dbl) + batch_graphs_bytes(n_sess) + spare
+                   (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess, split_sets, dbl, roll) + batch_graphs_bytes(n_sess) + spare
                            : shared_bytes(g, false, false, n_sess, split_sets, dbl) + spare_base);
         };
         const auto size_pool = [&](int c, uint64_t free_b) -> model::Result {
@@ -1015,6 +1021,11 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     const uint64_t gran = core::vmm::supported() ? core::vmm::granularity() : 1;
     std::vector<int> visits((size_t) g.n_layers, 0);
     for (const Visit& v : g.visits) ++visits[(size_t) v.layer];
+    // --split-pipeline=rolling: card 0's rolling extras (the tap rings, the head set) are charged in its fixed bytes, not per cut
+    const std::vector<int> roll_targets = req.spec >= 2 ? (pack_.dspark.present ? pack_.dspark.targets : pack_.dflash2.targets)
+                                                        : std::vector<int>{};
+    const uint64_t roll_d = basalt::core::diagnostics().split_pipeline == 2
+                                ? roll_charge_bound(g, req.spec >= 2, roll_extra_max(g, roll_targets)) : 0;
     // every layer's bytes and floor and every card's fixed bytes with `n_sess` sessions; returns the staging: the largest
     // layer's experts with their guard, what a spilling card stages (the same with any session count)
     auto sized = [&](uint64_t n_sess, std::vector<uint64_t>& layer, std::vector<uint64_t>& floors, std::vector<uint64_t>& fixed) {
@@ -1050,7 +1061,7 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     const uint64_t spare_c = spare_ ? spare_ : kCardSpare;   // the asked reserve on both cards (card 0 and card 1 alike)
     const int split_sets = basalt::core::diagnostics().split_pipeline ? 2 : 1;   // --split-pipeline: a second chunk set per card
     // the cut is not chosen yet: the bound over all cuts of the roles each card copies
-    fixed = {spare_c + shared_bytes(g, drafter, true, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 0) : 0) + batch_graphs_bytes(n_sess) +
+    fixed = {spare_c + shared_bytes(g, drafter, true, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 0) : 0) + batch_graphs_bytes(n_sess) + roll_d +
                  (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
                  (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
              spare_c + shared_bytes(g, false, false, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 1) : 0) + slot_rest * n_sess};

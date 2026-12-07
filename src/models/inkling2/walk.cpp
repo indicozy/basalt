@@ -211,6 +211,16 @@ RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>&
     return p;
 }
 
+RollPlan roll_plan_at(const Geometry& g, int cut, const std::vector<int>& targets) {
+    Walk w;
+    std::string err;
+    if (!walk(g, w, err)) return RollPlan{};
+    std::vector<int> card_of((size_t) g.n_layers, 0);
+    for (int l = cut > 0 ? cut : g.n_layers; l < g.n_layers; ++l) card_of[(size_t) l] = 1;
+    const std::vector<Segment> segs = split_walk(g, w, card_of);
+    return roll_plan(g, w, segs, live_roles(w, segs, 0), live_roles(w, segs, 1), targets);
+}
+
 int roll_extra_max(const Geometry& g, const std::vector<int>& targets) {
     Walk w;
     std::string err;

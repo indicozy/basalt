@@ -89,6 +89,9 @@ RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>&
 /// The largest `extra` of roll_plan over every cut where `ok` (0 if none), with the drafter's `targets`.
 int roll_extra_max(const Geometry& g, const std::vector<int>& targets);
 
+/// The rolling plan of the walk split at `cut` (layers >= cut on card 1; cut 0: one card). ok false when the walk does not cover the layout.
+RollPlan roll_plan_at(const Geometry& g, int cut, const std::vector<int>& targets);
+
 /// The index of the segment whose steps hold `visit`; L (the head segment) for the visit count; -1 for none.
 int roll_slot_seg(const std::vector<Segment>& segs, int visit);
 
