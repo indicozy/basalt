@@ -2,7 +2,6 @@
 #include "models/inkling2/spill.hpp"
 
 #include <algorithm>
-#include <iterator>
 
 namespace basalt::models::inkling2 {
 namespace {
@@ -11,7 +10,8 @@ uint64_t round_up(uint64_t v, uint64_t g) { return g ? (v + g - 1) / g * g : v; 
 
 bool plan_spill(int n_layers, int n_expert, const std::vector<uint64_t>& stride, uint64_t gran,
                 const std::vector<std::pair<int32_t, int32_t>>& rank, uint64_t need, int64_t keep, SpillPlan& out,
-                std::string& err, const std::vector<int>& visits, const std::vector<uint64_t>& resident) {
+                std::string& err, const std::vector<int>& visits, const std::vector<uint64_t>& resident,
+                const std::vector<uint8_t>& in) {
     out = SpillPlan{};
     out.slot.assign((size_t) n_layers, {});
     out.n_spill.assign((size_t) n_layers, 0);
@@ -27,11 +27,20 @@ bool plan_spill(int n_layers, int n_expert, const std::vector<uint64_t>& stride,
         err = "spill plan: a resident size per layer is needed";
         return false;
     }
+    if (!in.empty() && (int) in.size() != n_layers) {
+        err = "spill plan: a flag per layer is needed";
+        return false;
+    }
+    const auto on_card = [&](int l) { return in.empty() || in[(size_t) l]; };
     // a layer's bytes while it keeps every expert
     const auto kept_b = [&](int l) { return resident.empty() ? (uint64_t) n_expert * stride[(size_t) l] : resident[(size_t) l]; };
-    for (int l = 0; l < n_layers; ++l) out.full += kept_b(l);
+    int64_t total = 0;
+    for (int l = 0; l < n_layers; ++l) {
+        if (!on_card(l)) continue;
+        out.full += kept_b(l);
+        total += n_expert;
+    }
     out.device = out.full;
-    const int64_t total = (int64_t) n_layers * n_expert;
     // nothing to free and a cap every expert meets: none leave (a spill frees nothing until it covers the staging)
     if (need == 0 && (keep < 0 || keep >= total)) return true;
 
@@ -60,6 +69,7 @@ bool plan_spill(int n_layers, int n_expert, const std::vector<uint64_t>& stride,
     // shrink), so the layers' bytes are a running sum and the staging a running maximum
     uint64_t layers_b = out.full;
     bool met = false;
+    std::vector<std::pair<int32_t, int32_t>> left;   // the pairs taken, coldest first
     for (const auto& [l, e] : order) {
         const size_t at = (size_t) l * n_expert + e;
         if (l < 0 || l >= n_layers || e < 0 || e >= n_expert || away[at]) {
@@ -67,6 +77,8 @@ bool plan_spill(int n_layers, int n_expert, const std::vector<uint64_t>& stride,
             return false;
         }
         away[at] = 1;
+        if (!on_card(l)) continue;
+        left.emplace_back(l, e);
         layers_b -= out.n_spill[(size_t) l] ? own(l) : kept_b(l);
         ++out.n_spill[(size_t) l];
         ++out.spilled;
@@ -84,7 +96,7 @@ bool plan_spill(int n_layers, int n_expert, const std::vector<uint64_t>& stride,
         err = "spill plan: even with every expert in RAM the card is " + std::to_string((short_b + (1u << 20) - 1) >> 20) + " MiB short";
         return false;
     }
-    out.ram.assign(std::make_reverse_iterator(order.begin() + out.spilled), order.rend());
+    out.ram.assign(left.rbegin(), left.rend());
     for (int l = 0; l < n_layers; ++l) {
         if (!out.n_spill[(size_t) l]) continue;
         std::vector<int32_t>& s = out.slot[(size_t) l];
@@ -95,6 +107,34 @@ bool plan_spill(int n_layers, int n_expert, const std::vector<uint64_t>& stride,
                 if (away[(size_t) l * n_expert + e] == pass) s[(size_t) e] = next++;
     }
     return true;
+}
+
+void merge_spill(SpillPlan& into, const SpillPlan& part, const std::vector<std::pair<int32_t, int32_t>>& rank) {
+    const size_t n = part.n_spill.size();
+    if (into.n_spill.size() < n) {
+        into.n_spill.resize(n, 0);
+        into.slot.resize(n);
+    }
+    for (size_t l = 0; l < n; ++l) {
+        if (part.n_spill[l] <= 0) continue;
+        into.slot[l] = part.slot[l];
+        into.n_spill[l] = part.n_spill[l];
+    }
+    into.spilled += part.spilled;
+    into.device += part.device;
+    into.full += part.full;
+    into.staging = std::max(into.staging, part.staging);
+    if (rank.empty()) {
+        into.ram.insert(into.ram.end(), part.ram.begin(), part.ram.end());
+        return;
+    }
+    into.ram.clear();
+    for (const auto& [l, e] : rank) {
+        if (l < 0 || (size_t) l >= into.n_spill.size() || into.n_spill[(size_t) l] <= 0) continue;
+        const std::vector<int32_t>& s = into.slot[(size_t) l];
+        if (e < 0 || (size_t) e >= s.size()) continue;
+        if (s[(size_t) e] >= (int32_t) (s.size() - (size_t) into.n_spill[(size_t) l])) into.ram.emplace_back(l, e);
+    }
 }
 
 std::vector<StageOp> stage_plan(int n_spill, const uint8_t* card, const uint8_t* want, bool kept) {

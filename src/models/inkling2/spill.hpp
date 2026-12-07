@@ -43,10 +43,17 @@ struct SpillPlan {
 /// experts in turn, fewer-visit layers before looped ones when `visits` ([layer] visits per token) is given. `stride`:
 /// [layer] an expert's bytes on the card; `gran`: the allocation granularity; `resident`: [layer] the bytes a layer
 /// that keeps every expert maps, as its loader rounds them (empty: its experts' bytes), so the bytes a spill frees are
-/// counted as the caller charged them. False with `err` when even every expert in RAM does not free `need`.
+/// counted as the caller charged them. `in`: [layer] 1 when the layer is on this card; empty: every layer. Only the
+/// experts of those layers are counted and may leave. False with `err` when even every expert in RAM does not free `need`.
 bool plan_spill(int n_layers, int n_expert, const std::vector<uint64_t>& stride, uint64_t gran,
                 const std::vector<std::pair<int32_t, int32_t>>& rank, uint64_t need, int64_t keep, SpillPlan& out,
-                std::string& err, const std::vector<int>& visits = {}, const std::vector<uint64_t>& resident = {});
+                std::string& err, const std::vector<int>& visits = {}, const std::vector<uint64_t>& resident = {},
+                const std::vector<uint8_t>& in = {});
+
+/// Adds `part`, a plan over other layers (another card's), into `into`: the layers `part` spills take its slots, the
+/// counts and bytes add up, the staging is the larger of the two. `ram` becomes the pairs in RAM in `rank` order (the
+/// most routed first); with an empty `rank`, `into`'s RAM pairs then `part`'s.
+void merge_spill(SpillPlan& into, const SpillPlan& part, const std::vector<std::pair<int32_t, int32_t>>& rank);
 
 /// One step of a prompt chunk's staging of a spilled layer: `n` RAM slots from `slot` (0 = the layer's first RAM slot)
 /// copied from their adjacent RAM blobs, one slot copied from its card copy, or the zeroed guard at one slot's start.

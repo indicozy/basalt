@@ -405,6 +405,68 @@ int main() {
         expect(image_lend_keep(one, 200 * M, one) == one && image_lend_keep(one, 900 * M, one) == one, "lend: one slot");
         expect(image_lend_keep(two, 500 * M, two) == two, "lend: two slots, below the keep");
     }
+    {   // a card's subset of layers: only its experts leave, its bytes are what it holds, and the RAM pairs are the ones taken
+        const std::vector<uint8_t> in = {1, 1, 0, 0};
+        SpillPlan a;
+        expect(plan_spill(L, E, stride, gran, rank, 30ull << 20, -1, a, err, {}, {}, in) && a.any(), "in: a need the card's layers cover");
+        expect(a.n_spill[2] == 0 && a.n_spill[3] == 0 && a.n_spill[0] + a.n_spill[1] == a.spilled, "in: only the card's layers give up");
+        expect(a.full == 2 * (uint64_t) E * stride[0], "in: full counts the card's two layers");
+        expect((int64_t) a.ram.size() == a.spilled, "in: every pair taken is in RAM");
+        for (const auto& [l, e] : a.ram) expect(l < 2 && a.slot[(size_t) l][(size_t) e] >= E - a.n_spill[(size_t) l], "in: RAM pairs on the card");
+        SpillPlan b;
+        expect(plan_spill(L, E, stride, gran, rank, 0, 3, b, err, {}, {}, in) && b.spilled == 2 * E - 3 &&
+                   (int64_t) b.ram.size() == b.spilled, "in: keep counts the card's experts only");
+        // every expert of the card in RAM and the need still unmet: refused with the card's shortfall
+        SpillPlan all;
+        expect(plan_spill(L, E, stride, gran, rank, 0, 0, all, err, {}, {}, in), "in: every card expert in RAM");
+        SpillPlan q;
+        expect(!plan_spill(L, E, stride, gran, rank, all.full - all.device + 1, -1, q, err, {}, {}, in) &&
+                   err.find("MiB short") != std::string::npos, "in: an unmet need is refused");
+        expect(!plan_spill(L, E, stride, gran, rank, 0, 0, q, err, {}, {}, {1, 0}), "in: a flag per layer");
+        // with resident bytes and visits: the card's full counts its layers' resident bytes, and the spill stays on the card
+        std::vector<uint64_t> res_in((size_t) L);
+        for (int l = 0; l < L; ++l) res_in[(size_t) l] = (uint64_t) (E + 1) * stride[(size_t) l];
+        SpillPlan c;
+        expect(plan_spill(L, E, stride, gran, {}, 0, 3, c, err, visits, res_in, in) && c.full == res_in[0] + res_in[1] &&
+                   c.spilled == 2 * E - 3 && c.n_spill[2] == 0 && c.n_spill[3] == 0 && c.n_spill[0] + c.n_spill[1] == c.spilled,
+               "in with resident and visits: the card's resident bytes, its own experts spill");
+        expect(c.n_spill[0] - c.n_spill[1] <= 1 && c.n_spill[1] - c.n_spill[0] <= 1,
+               "in with visits: the card's single-visit layers take turns");
+        for (const auto& [l, e] : c.ram) expect(l < 2, "in with resident and visits: RAM pairs on the card");
+    }
+    {   // merging two cards' plans: each card's layers keep their slots, counts and bytes add, the staging is the larger
+        const std::vector<uint8_t> in_a = {1, 1, 0, 0}, in_b = {0, 0, 1, 1};
+        SpillPlan a, b, m;
+        expect(plan_spill(L, E, stride, gran, rank, 0, 2 * E - 6, a, err, {}, {}, in_a), "merge: card a plans");
+        expect(plan_spill(L, E, stride, gran, rank, 0, 2 * E - 4, b, err, {}, {}, in_b), "merge: card b plans");
+        merge_spill(m, a, rank);
+        merge_spill(m, b, rank);
+        bool counts = m.spilled == a.spilled + b.spilled && m.full == a.full + b.full && m.device == a.device + b.device;
+        for (int l = 0; l < L; ++l) counts = counts && m.n_spill[(size_t) l] == (l < 2 ? a.n_spill[(size_t) l] : b.n_spill[(size_t) l]);
+        expect(counts, "merge: per-layer counts and byte sums");
+        expect(m.staging == std::max(a.staging, b.staging), "merge: the staging is the larger");
+        for (int l = 0; l < L; ++l)
+            expect(m.slot[(size_t) l] == (l < 2 ? a.slot[(size_t) l] : b.slot[(size_t) l]), "merge: each layer keeps its slots");
+        bool sorted = (int64_t) m.ram.size() == m.spilled;
+        for (size_t i = 1; i < m.ram.size(); ++i)
+            sorted = sorted && m.ram[i - 1].first * E + m.ram[i - 1].second < m.ram[i].first * E + m.ram[i].second;
+        expect(sorted, "merge: RAM pairs in profile order");
+        SpillPlan none;
+        expect(plan_spill(L, E, stride, gran, rank, 0, -1, none, err, {}, {}, in_b), "merge: a card that keeps everything");
+        SpillPlan m2;
+        merge_spill(m2, a, rank);
+        merge_spill(m2, none, rank);
+        expect(m2.spilled == a.spilled && m2.ram == a.ram && m2.staging == a.staging && m2.n_spill == a.n_spill &&
+                   m2.slot == a.slot && m2.device == a.device + none.device && m2.full == a.full + none.full,
+               "merge: a part with no spill changes nothing but the bytes");
+        SpillPlan r, r2, rr;
+        expect(plan_spill(L, E, stride, gran, {}, 0, 2 * E - 6, r, err, {}, {}, in_a) &&
+                   plan_spill(L, E, stride, gran, {}, 0, 2 * E - 4, r2, err, {}, {}, in_b), "merge: no profile plans");
+        merge_spill(rr, r, {});
+        merge_spill(rr, r2, {});
+        expect(rr.ram.size() == r.ram.size() + r2.ram.size() && std::equal(r.ram.begin(), r.ram.end(), rr.ram.begin()),
+               "merge: no profile, RAM pairs in part order");
+    }
     if (failures) return 1;
     std::printf("spill plan: ok\n");
     return 0;
