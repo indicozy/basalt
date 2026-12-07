@@ -299,36 +299,29 @@ public:
         }
         for (int c = 0; c < 2; ++c)   // the stripe's mirrors go back to their own budget (4.6 with keep 0)
             if (!mirror_[c].empty()) {
-                const core::OnDevice on(m_.card_device(c));
-                mirror_[c].trim(0, mirror_pool_[c]);
+                const uint64_t b = mirror_[c].backing();
+                {
+                    const core::OnDevice on(m_.card_device(c));
+                    mirror_[c].trim(0, mirror_pool_[c]);
+                }
+                m_.account_stripe((int64_t) mirror_[c].backing() - (int64_t) b, c);
             }
-        for (StripeSlot& ms : stripe_)
-            if (ms.rel) {
-                cudaSetDevice(m_.card_device(ms.card));
-                cudaFree(ms.rel);
-                ms.rel = nullptr;
-            }
-        for (StripeSlot& ms : stripe_) {   // commit 5 (Change 2): the owner- and peer-side buffers of each slot
+        for (StripeSlot& ms : stripe_) {   // commit 5 (Change 2): the device buffers live in stripe_slab_ (freed below); pinned block and events stay
             if (ms.card < 0) continue;
-            {
-                const core::OnDevice od(m_.card_device(1 - ms.card));
-                for (void* p : {(void*) ms.stage_o, (void*) ms.max_o, (void*) ms.hand_o}) if (p) cudaFree(p);
-            }
-            {
-                const core::OnDevice pd(m_.card_device(ms.card));
-                for (void* p : {(void*) ms.q_p, (void*) ms.r_p, (void*) ms.sink_p, (void*) ms.stage_p, (void*) ms.max_p,
-                                (void*) ms.hand_p})
-                    if (p) cudaFree(p);
-            }
             if (ms.pin) cudaFreeHost(ms.pin);
             for (cudaEvent_t e : {ms.ev1, ms.ev2, ms.ev3})
                 if (e) cudaEventDestroy(e);
         }
-        for (int c = 0; c < 2; ++c)
-            if (stripe_scr_[c]) {
+        for (int c = 0; c < 2; ++c)   // one slab per card: the rel copies, the owner and peer buffers, the peer scan scratch
+            if (stripe_slab_[c]) {
                 cudaSetDevice(m_.card_device(c));
-                cudaFree(stripe_scr_[c]);
+                cudaFree(stripe_slab_[c]);
+                stripe_slab_[c] = nullptr;
             }
+        for (int c = 0; c < 2; ++c) {   // the static buffers counted at the start leave the card's stripe with them
+            m_.account_stripe(-stripe_static_[c], c);
+            stripe_static_[c] = 0;
+        }
         stripe_log_windows();
         if (stripe_stage_) cudaFreeHost(stripe_stage_);
         for (auto [d, p] : bufs_) {
@@ -485,8 +478,11 @@ public:
                     const core::OnDevice on(m_.card_device(peer));   // add() reserves on the CURRENT device
                     std::string e;
                     mirror_cell = bytes / (size_t) c.cap;
+                    size_t fa = 0, fb = 0, tt = 0;   // the reserve's own driver cost (page tables): counted with the static buffers
+                    const bool fa_ok = cudaMemGetInfo(&fa, &tt) == cudaSuccess;
                     ms.k = (uint8_t*) mirror_[peer].add(mirror_cell, kv_stripe::stripe_cells(ctx), e);
                     ms.v = ms.k ? (uint8_t*) mirror_[peer].add(mirror_cell, kv_stripe::stripe_cells(ctx), e) : nullptr;
+                    if (fa_ok && cudaMemGetInfo(&fb, &tt) == cudaSuccess && fa > fb) stripe_reserve_cost_[peer] += (uint64_t) (fa - fb);
                     if (!ms.v) stripe_fail = e;   // not fatal for the session
                     else { ms.card = peer; ms.layer = v.layer; }
                 }
@@ -506,45 +502,103 @@ public:
         }
         if (stripe_on_) {   // each mirrored layer's rel_table on the peer card, then the pinned staging block
             bool sok = true;
-            for (size_t s = 0; sok && s < stripe_.size(); ++s) {
-                StripeSlot& ms = stripe_[s];
-                if (ms.card < 0) continue;
-                const float* owner_rel = m_.layer(ms.layer).rel_table;
-                if (!owner_rel) continue;
-                const size_t rel_bytes = (size_t) kRel * kExtent * sizeof(float);
-                std::vector<float> h((size_t) kRel * kExtent);
-                {
-                    const core::OnDevice own(m_.card_device(m_.card_of(ms.layer)));
-                    sok = cudaMemcpy(h.data(), owner_rel, rel_bytes, cudaMemcpyDeviceToHost) == cudaSuccess;
-                }
-                if (!sok) break;
-                const core::OnDevice on(m_.card_device(ms.card));
-                sok = cudaMalloc((void**) &ms.rel, rel_bytes) == cudaSuccess &&
-                      cudaMemcpy(ms.rel, h.data(), rel_bytes, cudaMemcpyHostToDevice) == cudaSuccess;
+            size_t free0[2] = {0, 0};   // the driver's free memory before the static buffers: their real cost is the drop
+            for (int c = 0; c < 2; ++c) {
+                const core::OnDevice od(m_.card_device(c));
+                size_t total = 0;
+                cudaDeviceSynchronize();
+                if (cudaMemGetInfo(&free0[c], &total) != cudaSuccess) free0[c] = 0;
             }
-            if (sok && cudaHostAlloc((void**) &stripe_stage_, kStripeStage, cudaHostAllocDefault) != cudaSuccess) sok = false;
-            // commit 5 (Change 2): the owner-side and peer-side buffers, events and pinned hop block of each mirrored layer,
-            // and one peer scan scratch per card
-            const auto dev = [&](auto*& p, size_t bytes) { return cudaMalloc((void**) &p, bytes) == cudaSuccess; };
+            // the device buffers: per card one slab (the sum of each buffer rounded up to 256 bytes, then to 2 MiB),
+            // carved below in the same order, so the memory is whole 2 MiB pages that no other allocation shares
+            const size_t rel_bytes = (size_t) kRel * kExtent * sizeof(float);
+            const size_t scr_bytes = attention_decode_scratch(kDecodeRows, ctx);
+            const auto al256 = [](size_t b) { return (b + 255) & ~(size_t) 255; };
+            size_t need[2] = {0, 0};
+            bool scr_on[2] = {false, false};
+            for (const StripeSlot& ms : stripe_) {
+                if (ms.card < 0) continue;
+                const int owner = 1 - ms.card;
+                if (m_.layer(ms.layer).rel_table) need[ms.card] += al256(rel_bytes);
+                need[owner] += al256(kStripeStageB) + al256(kStripeHeadRows * 4) + al256(kStripeHeadRows * kStripeHandFloats * 4);
+                need[ms.card] += al256(kStripeHeadRows * kHeadDim * 4) + al256(kStripeHeadRows * kRel * 4) + al256(kStripeHeadRows * 4) +
+                                 al256(kStripeStageB) + al256(kStripeHeadRows * 4) + al256(kStripeHeadRows * kStripeHandFloats * 4);
+                scr_on[ms.card] = true;
+            }
+            size_t slab_bytes[2] = {0, 0};
+            constexpr size_t kPage = (size_t) 2 << 20;
+            for (int c = 0; c < 2; ++c) {
+                if (scr_on[c]) need[c] += al256(scr_bytes);
+                slab_bytes[c] = (need[c] + kPage - 1) / kPage * kPage;
+                if (!sok || !slab_bytes[c]) continue;
+                const core::OnDevice od(m_.card_device(c));
+                sok = cudaMalloc(&stripe_slab_[c], slab_bytes[c]) == cudaSuccess;
+            }
+            size_t used[2] = {0, 0};
+            const auto carve = [&](int c, auto*& p, size_t bytes) -> bool {
+                const size_t at = used[c];
+                used[c] += al256(bytes);
+                if (!stripe_slab_[c] || used[c] > slab_bytes[c]) return false;
+                p = reinterpret_cast<std::remove_reference_t<decltype(p)>>(static_cast<char*>(stripe_slab_[c]) + at);
+                return true;
+            };
+            for (int c = 0; sok && c < 2; ++c)
+                if (scr_on[c]) sok = carve(c, stripe_scr_[c], scr_bytes);
             for (size_t s = 0; sok && s < stripe_.size(); ++s) {
                 StripeSlot& ms = stripe_[s];
                 if (ms.card < 0) continue;
+                const int owner = 1 - ms.card;
+                const float* owner_rel = m_.layer(ms.layer).rel_table;
+                if (owner_rel) {   // each mirrored layer's rel_table on the peer card
+                    std::vector<float> h((size_t) kRel * kExtent);
+                    {
+                        const core::OnDevice own(m_.card_device(m_.card_of(ms.layer)));
+                        sok = cudaMemcpy(h.data(), owner_rel, rel_bytes, cudaMemcpyDeviceToHost) == cudaSuccess;
+                    }
+                    if (!sok) break;
+                    sok = carve(ms.card, ms.rel, rel_bytes);
+                    if (sok) {
+                        const core::OnDevice on(m_.card_device(ms.card));
+                        sok = cudaMemcpy(ms.rel, h.data(), rel_bytes, cudaMemcpyHostToDevice) == cudaSuccess;
+                    }
+                    if (!sok) break;
+                }
+                // commit 5 (Change 2): the owner-side and peer-side buffers and events of each mirrored layer, and the pinned hop block
                 {
-                    const core::OnDevice od(m_.card_device(1 - ms.card));
-                    sok = dev(ms.stage_o, kStripeStageB) && dev(ms.max_o, kStripeHeadRows * 4) &&
-                          dev(ms.hand_o, kStripeHeadRows * kStripeHandFloats * 4) &&
+                    const core::OnDevice od(m_.card_device(owner));
+                    sok = carve(owner, ms.stage_o, kStripeStageB) && carve(owner, ms.max_o, kStripeHeadRows * 4) &&
+                          carve(owner, ms.hand_o, kStripeHeadRows * kStripeHandFloats * 4) &&
                           cudaEventCreateWithFlags(&ms.ev1, cudaEventDisableTiming) == cudaSuccess &&
                           cudaEventCreateWithFlags(&ms.ev2, cudaEventDisableTiming) == cudaSuccess;
                 }
                 if (!sok) break;
                 const core::OnDevice pd(m_.card_device(ms.card));
-                sok = (stripe_scr_[ms.card] ||
-                       cudaMalloc(&stripe_scr_[ms.card], attention_decode_scratch(kDecodeRows, ctx)) == cudaSuccess) &&
-                      dev(ms.q_p, kStripeHeadRows * kHeadDim * 4) && dev(ms.r_p, kStripeHeadRows * kRel * 4) &&
-                      dev(ms.sink_p, kStripeHeadRows * 4) && dev(ms.stage_p, kStripeStageB) &&
-                      dev(ms.max_p, kStripeHeadRows * 4) && dev(ms.hand_p, kStripeHeadRows * kStripeHandFloats * 4) &&
+                sok = carve(ms.card, ms.q_p, kStripeHeadRows * kHeadDim * 4) && carve(ms.card, ms.r_p, kStripeHeadRows * kRel * 4) &&
+                      carve(ms.card, ms.sink_p, kStripeHeadRows * 4) && carve(ms.card, ms.stage_p, kStripeStageB) &&
+                      carve(ms.card, ms.max_p, kStripeHeadRows * 4) && carve(ms.card, ms.hand_p, kStripeHeadRows * kStripeHandFloats * 4) &&
                       cudaEventCreateWithFlags(&ms.ev3, cudaEventDisableTiming) == cudaSuccess &&
                       cudaHostAlloc((void**) &ms.pin, kStripePinB, cudaHostAllocDefault) == cudaSuccess;
+            }
+            if (sok && cudaHostAlloc((void**) &stripe_stage_, kStripeStage, cudaHostAllocDefault) != cudaSuccess) sok = false;
+            // the static buffers that exist now, per card: counted apart (copy_room) and given back by the destructor.
+            // Measured from the driver (allocation rounding included) so copy_room matches the room off would read.
+            for (int c = 0; c < 2; ++c) {
+                size_t free1 = 0, total = 0;
+                {
+                    const core::OnDevice od(m_.card_device(c));
+                    cudaDeviceSynchronize();
+                    if (cudaMemGetInfo(&free1, &total) != cudaSuccess) free1 = free0[c];
+                }
+                const uint64_t bytes = (free0[c] > free1 ? (uint64_t) (free0[c] - free1) : 0) + stripe_reserve_cost_[c];
+                basalt::log::info("basalt inkling2", "kv-stripe: cuda%d static buffers %llu KiB (driver; the mirror reserve %llu KiB of it)", c,
+                                  (unsigned long long) (bytes >> 10), (unsigned long long) (stripe_reserve_cost_[c] >> 10));
+                stripe_static_[c] = (int64_t) bytes;
+                m_.account_stripe((int64_t) bytes, c);
+                // the static buffers are not givable: a large share of the keep margin would starve the copies
+                const uint64_t keep = m_.held_free(m_.elastic_keep());
+                if (bytes * 2 > keep)
+                    basalt::log::warn("basalt inkling2", "kv-stripe: cuda%d static buffers %llu MiB are more than half the keep margin (%llu MiB)",
+                                      c, (unsigned long long) (bytes >> 20), (unsigned long long) (keep >> 20));
             }
             if (!sok) {
                 basalt::log::warn("basalt inkling2", "kv-stripe: ignored (the rel_table copy, the staging or the peer buffers failed)");
@@ -1213,30 +1267,57 @@ public:
     }
     // ---- --split-kv-decode: the mirror's drop, its grow, its re-arm (the placement lock held; 4.4, 4.5)
     // Give back the whole mirror of card c. room / need are for the log line only.
-    void stripe_drop(int c, int64_t at, uint64_t room, uint64_t need) {
+    // why: "promote", "cache grow", "oom", ... (the info line only)
+    void stripe_drop(int c, int64_t at, uint64_t room, uint64_t need, const char* why) {
         stripe_dropped_ |= (uint8_t) (1u << c);
         stripe_live_ &= (uint8_t) ~(1u << c);
         for (StripeSlot& ms : stripe_) if (ms.card == c) ms.hi = 0;
         const uint64_t b = mirror_[c].backing();
-        if (b == 0) return;
+        if (b == 0) {   // nothing backed yet: the mirror never starts on this card for this request
+            basalt::log::warn("basalt inkling2", "kv-stripe: mirror cuda%d not backed at %lld keys (%s: room %llu MiB < need %llu MiB), owner-only",
+                              c, (long long) at, why, (unsigned long long) (room >> 20), (unsigned long long) (need >> 20));
+            return;
+        }
         {
             const core::OnDevice on(m_.card_device(c));
             mirror_[c].trim(0, mirror_pool_[c]);   // trim() synchronises the device first: every stream on it
         }
-        m_.account((int64_t) mirror_[c].backing() - (int64_t) b, c);   // what trim() really gave back
+        m_.account_stripe((int64_t) mirror_[c].backing() - (int64_t) b, c);   // what trim() really gave back
+        basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d dropped (%s): room %llu MiB, stripe %llu MiB, copy_room %llu MiB, freed %llu MiB",
+                          c, why, (unsigned long long) (m_.room(c) >> 20), (unsigned long long) (m_.stripe_bytes(c) >> 20),
+                          (unsigned long long) (m_.copy_room(c) >> 20), (unsigned long long) ((b - mirror_[c].backing()) >> 20));
         std::string layers;
         for (const StripeSlot& ms : stripe_)
             if (ms.card == c) layers += (layers.empty() ? "" : ",") + std::to_string(ms.layer);
         basalt::log::warn("basalt inkling2", "kv-stripe: mirror cuda%d dropped at %lld keys (room %llu MiB < need %llu MiB), layers %s owner-only",
                           c, (long long) at, (unsigned long long) (room >> 20), (unsigned long long) (need >> 20), layers.c_str());
     }
+    // Before a promote on card c: the mirror gives way when the copies the promote would make need more than the real room.
+    // The copies are counted from copy_room (the mirror's bytes included), so only the physical room can be short.
+    void mirror_yields(int c, uint64_t keep, const char* why) {
+        if (!stripe_on_ || mirror_[c].backing() == 0) return;
+        const uint64_t need = m_.copy_need(keep, c);
+        if (need > m_.room(c)) stripe_drop(c, backed_, m_.room(c), need, why);
+    }
     // Back the mirrors up to stripe_cells(positions) from the room that is left. It never calls make_room.
     void stripe_grow(int64_t positions) {
         const int64_t cells = kv_stripe::stripe_cells(positions);
         for (int c = 0; c < 2; ++c) {
-            if (mirror_[c].empty() || ((stripe_dropped_ >> c) & 1)) continue;
+            if (mirror_[c].empty() || ((stripe_dropped_ >> c) & 1)) {
+                if (!mirror_[c].empty() && positions != stripe_grow_seen_[c])
+                    basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d grow to %lld keys skipped (dropped this request)", c,
+                                      (long long) positions);
+                stripe_grow_seen_[c] = positions;
+                continue;
+            }
             const uint64_t need = mirror_[c].growth(cells);
             const uint64_t keep = m_.held_free(m_.elastic_keep());
+            if (need > 0 || positions != stripe_grow_seen_[c])
+                basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d grow to %lld keys: need %llu MiB, room %llu MiB, keep %llu MiB, stripe %llu MiB, backed %llu MiB",
+                                  c, (long long) positions, (unsigned long long) (need >> 20), (unsigned long long) (m_.room(c) >> 20),
+                                  (unsigned long long) (keep >> 20), (unsigned long long) (m_.stripe_bytes(c) >> 20),
+                                  (unsigned long long) (mirror_[c].backing() >> 20));
+            stripe_grow_seen_[c] = positions;
             if (stripe_take_ && need > 0 && kv_stripe::stripe_should_drop(m_.room(c), need, keep)) {
                 const int64_t before = m_.card_copies();
                 (void) give_back(need + keep, [&] { return m_.room(c); }, [&] { return m_.promoted(c); },
@@ -1244,7 +1325,7 @@ public:
                 if (m_.card_copies() != before) m_.log_copy_change("kv-stripe mirror grow", before, need);
             }
             if (need > 0 && kv_stripe::stripe_should_drop(m_.room(c), need, keep)) {
-                stripe_drop(c, positions, m_.room(c), need + keep);
+                stripe_drop(c, positions, m_.room(c), need + keep, "mirror grow");
                 continue;
             }
             const uint64_t b0 = mirror_[c].backing();
@@ -1254,7 +1335,7 @@ public:
                 const core::OnDevice on(m_.card_device(c));
                 ok = mirror_[c].back(cells, mirror_pool_[c], nullptr, refused, e, keep);
             }
-            m_.account((int64_t) mirror_[c].backing() - (int64_t) b0, c);   // the mirror's OWN delta, also when !ok
+            m_.account_stripe((int64_t) mirror_[c].backing() - (int64_t) b0, c);   // the mirror's OWN delta, also when !ok
             if (!ok && stripe_take_ && mirror_[c].out_of_memory()) {
                 // the card had less than the count said: read it again, send copies back with a margin, try once more
                 m_.sync_room(c);
@@ -1268,11 +1349,11 @@ public:
                     const core::OnDevice on(m_.card_device(c));
                     ok = mirror_[c].back(cells, mirror_pool_[c], nullptr, refused, e, keep);
                 }
-                m_.account((int64_t) mirror_[c].backing() - (int64_t) b1, c);
+                m_.account_stripe((int64_t) mirror_[c].backing() - (int64_t) b1, c);
             }
             if (!ok) {
                 if (mirror_[c].out_of_memory()) m_.sync_room(c);   // the card had less than the count said
-                stripe_drop(c, positions, m_.room(c), need + keep);
+                stripe_drop(c, positions, m_.room(c), need + keep, "oom");
                 continue;
             }
             stripe_live_ |= (uint8_t) (1u << c);
@@ -1374,7 +1455,7 @@ public:
             (void) cudaGetLastError();
             basalt::log::warn("basalt inkling2", "kv-stripe: fill of layer %d failed (%s)", ms.layer, what);
             const std::lock_guard<std::recursive_mutex> place(m_.placement_mu());
-            stripe_drop(peer, hi, m_.room(peer), 0);
+            stripe_drop(peer, hi, m_.room(peer), 0, "fill failed");
             return false;
         }
         if (copied > 4096) {
@@ -1479,7 +1560,7 @@ public:
         const int64_t before = m_.card_copies();
         const auto make_room = [&] {   // false: a demote failed (the model is wedged then)
             for (int c = 0; c < m_.cards(); ++c)
-                if (!give_back(grow_c[c] + keep_free, [&] { return m_.room(c); }, [&] { return m_.promoted(c); },
+                if (!give_back(grow_c[c] + keep_free, [&] { return m_.copy_room(c); }, [&] { return m_.promoted(c); },
                                [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed, c); })) {
                     err = "the caches cannot grow: the expert copies could not go back to RAM";
                     return false;
@@ -1494,11 +1575,15 @@ public:
         if (stripe_on_ && !stripe_take_)   // 4.4 step 1: the mirrors go before the copies do
             for (int c = 0; c < 2; ++c)
                 if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.room(c), grow_c[c], keep_free))
-                    stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free);
+                    stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free, "cache grow");
         if (!make_room()) {
             log_grow(false);
             return false;
         }
+        // make_room counted the copies from copy_room, which holds the stripe's bytes: the real room may still be short
+        for (int c = 0; c < m_.cards(); ++c)
+            if (stripe_on_ && mirror_[c].backing() > 0 && m_.room(c) < grow_c[c] + keep_free)
+                stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free, "cache grow");
         uint64_t b0[2] = {backing_on(0), m_.cards() > 1 ? backing_on(1) : 0};
         bool out_of_memory = false;   // the failure was the device lacking the memory, nothing left half done
         const auto map = [&] {
@@ -1549,7 +1634,7 @@ public:
             if (stripe_on_)   // 4.4 step 1b: the same test after the re-read (take mode too: the mirror gives way last)
                 for (int c = 0; c < 2; ++c)
                     if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.room(c), grow_c[c], keep_free))
-                        stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free);
+                        stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free, "cache grow");
             if (make_room()) {
                 err.clear();
                 mapped = map();
@@ -1620,7 +1705,7 @@ public:
                     const core::OnDevice on(m_.card_device(c));
                     mirror_[c].trim(cells, mirror_pool_[c]);   // trim() synchronises the device first
                 }
-                m_.account((int64_t) mirror_[c].backing() - (int64_t) b, c);
+                m_.account_stripe((int64_t) mirror_[c].backing() - (int64_t) b, c);
                 if (mirror_[c].backing() == 0) stripe_live_ &= (uint8_t) ~(1u << c);
             }
             stripe_wrote(keep);   // 4.7: a rewind: the watermarks go back to keep
@@ -1740,10 +1825,15 @@ public:
         if (m_.copies() && m_.promoted() < m_.spill().spilled && !m_.lent()) {
             const int64_t before = m_.card_copies();
             const uint64_t grow = grow_bytes(keep, keep);   // the log's figure
-            for (int c = 0; c < m_.cards(); ++c) m_.promote(m_.held_free(m_.elastic_keep()) + grow_on(c, keep, keep), c);
+            for (int c = 0; c < m_.cards(); ++c) {
+                const uint64_t keep_c = m_.held_free(m_.elastic_keep()) + grow_on(c, keep, keep);
+                mirror_yields(c, keep_c, "promote");
+                m_.promote(keep_c, c);
+            }
             m_.note_shortage("position " + std::to_string(at));
             m_.log_copy_change(at == 0 ? "new conversation" : ("resume at " + std::to_string(at)).c_str(), before, grow);
         }
+        if (stripe_on_) stripe_grow(backed_);   // the mirror is backed again from what the promotes left
         return !m_.wedged();
     }
     size_t kv_bytes_of(const VisitCache& c) const { return (size_t) kKvHeads * (size_t) c.cap * visit_row_bytes(c.ring); }
@@ -1926,11 +2016,15 @@ public:
         const uint64_t keep = m_.held_free(m_.elastic_keep());
         if (m_.wedged()) return;
         bool room = false;
-        for (int c = 0; c < m_.cards(); ++c) room = room || (m_.room(c) > keep && m_.copy_room_wanted(keep, c) != 0);
+        for (int c = 0; c < m_.cards(); ++c) room = room || (m_.copy_room(c) > keep && m_.copy_room_wanted(keep, c) != 0);
         if (!room || !feed_heat()) return;
         const int64_t before = m_.card_copies();
         for (int c = 0; c < m_.cards(); ++c)
-            if (m_.room(c) > keep && m_.copy_room_wanted(keep, c) != 0) m_.promote(keep, c);
+            if (m_.copy_room(c) > keep && m_.copy_room_wanted(keep, c) != 0) {
+                mirror_yields(c, keep, "promote");
+                m_.promote(keep, c);
+            }
+        if (stripe_on_) stripe_grow(backed_);
         m_.note_shortage("caches gave room back");
         m_.log_copy_change("caches gave room back", before);
     }
@@ -3001,6 +3095,10 @@ private:
     static constexpr size_t kStripeStage = (size_t) 32 << 20;
     // commit 5 (Change 2): the peer scan scratch, one per card (the card of the peer side), shared by the slots it serves
     void* stripe_scr_[2] = {};
+    void* stripe_slab_[2] = {};           // per card: every stripe device buffer of that card, carved from one cudaMalloc (2 MiB whole)
+    int64_t stripe_grow_seen_[2] = {-1, -1};   // the last positions stripe_grow logged per card (one line per new size)
+    uint64_t stripe_reserve_cost_[2] = {};   // the driver memory the mirrors' address reserves took per card (setup)
+    int64_t stripe_static_[2] = {};       // the static buffers' bytes per card, as counted by account_stripe at the start
     static constexpr size_t kStripeHeadRows = (size_t) kDecodeRows * kHeads;
     static constexpr size_t kStripeStageB = (size_t) 2 * kDecodeRows * kKvHeads * kKvNvfp4RowBytes;   // 20480
     static constexpr size_t kStripePinB = 444416;   // q 0, r 196608, sink 221184, kv 222720, max 243200, hand 244736

@@ -1489,7 +1489,7 @@ model::Result InklingModel::settle_start() {
         free_now[c] = free_b;
         if (recount && !cc_[c].retired) {
             cc_[c].room = (int64_t) free_b;
-            if (!give_back(held_free(kCardSpare) + late_room(), [&] { return room(c); }, [&] { return promoted(c); },
+            if (!give_back(held_free(kCardSpare) + late_room(), [&] { return copy_room(c); }, [&] { return promoted(c); },
                            [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed, c); })) {
                 log_copy_change("serving start failed", before);
                 return {model::Status::Error, "inkling2: expert copies could not go back to RAM for the server's buffers"};
@@ -1570,7 +1570,18 @@ uint64_t InklingModel::copy_room_wanted(uint64_t keep_free, int c) const {
         need += cc_[c].lay.gran;   // the last granule's rounding
         for (const size_t pair : missing) need += copy_stride(pair);
     }
-    return need > room(c) ? need - room(c) : 0;
+    return need > copy_room(c) ? need - copy_room(c) : 0;
+}
+
+uint64_t InklingModel::copy_need(uint64_t keep_free, int c) const {
+    if (!copies() || lent_ || cc_[c].retired || wedged()) return 0;
+    const std::vector<size_t> missing = copy_candidates(c);
+    if (missing.empty()) return 0;
+    const uint64_t base = keep_free + late_room();
+    if (copy_room(c) <= base) return 0;   // nothing would be copied: a mirror has nothing to give way for
+    uint64_t need = base + cc_[c].lay.gran;   // the last granule's rounding
+    for (const size_t pair : missing) need += copy_stride(pair);
+    return need;
 }
 
 uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free, int c) {
@@ -1591,7 +1602,7 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
         const uint64_t start = k.lay.end.empty() ? 0 : CopyLayout::aligned(k.lay.end.back());
         const uint64_t mapped = (uint64_t) k.maps.size() * gran, end = start + stride;
         const uint64_t grow = end > mapped ? (end - mapped + gran - 1) / gran * gran : 0;
-        if (room(c) < keep_free + grow) break;
+        if (copy_room(c) < keep_free + grow) break;
         bool mapped_ok = true, out_of_memory = false;
         for (uint64_t g = 0; g < grow && mapped_ok; g += gran) {
             const unsigned long long h = core::vmm::map(k.va + mapped + g, gran, &out_of_memory);
@@ -1627,7 +1638,7 @@ uint64_t InklingModel::promote_pairs(const std::vector<size_t>& pairs, uint64_t 
     if (join_placement()) trim_copies(c);   // a step that stopped part-way leaves no granule behind
     if (k.map_short) {   // the count follows the card, and copies go back until it keeps `keep_free` free again
         sync_room(c);
-        give_back(keep_free, [&] { return room(c); }, [&] { return promoted(c); },
+        give_back(keep_free, [&] { return copy_room(c); }, [&] { return promoted(c); },
                   [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed, c); });
     }
     return moved;

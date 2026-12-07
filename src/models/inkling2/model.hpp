@@ -135,6 +135,10 @@ public:
     /// grow's bytes in it: what the grow would send back); 0 when that fits or none may come back (a lend, a retired
     /// range, a wedge).
     uint64_t copy_room_wanted(uint64_t keep_free, int c) const;
+    /// The bytes a promote on card c needs with `keep_free` still free (the copies it would make, counted from copy_room);
+    /// 0 when there is nothing to promote or copy_room does not even cover keep_free. The mirror gives way when this is
+    /// more than the real room(c).
+    uint64_t copy_need(uint64_t keep_free, int c) const;
     /// One warning when the last promote found less free memory than counted: placement then follows a fresh reading of
     /// the card, not the requests alone.
     void note_shortage(const std::string& where);
@@ -186,7 +190,13 @@ public:
     /// (kernels, graphs) is left to the spare and the late room. Placement reads this, never a fresh query, so it follows
     /// the requests alone unless a map lacks the memory: then it reads the card again and a warning says so.
     uint64_t room(int c) const { return cc_[c].room > 0 ? (uint64_t) cc_[c].room : 0; }
+    /// The room the copy decisions read: room plus the card's stripe (the mirror's backing and the stripe's static buffers,
+    /// which account_stripe moves). Counting the stripe apart keeps it from holding back an expert copy.
+    uint64_t copy_room(int c) const { return room(c) + stripe_bytes(c); }
     void account(int64_t mapped, int c) { cc_[c].room -= mapped; }
+    /// Moves a stripe byte count (mirror backing or static buffers) on card c: room and stripe change together.
+    void account_stripe(int64_t delta, int c) { cc_[c].room -= delta; cc_[c].stripe += delta; }
+    uint64_t stripe_bytes(int c) const { return cc_[c].stripe > 0 ? (uint64_t) cc_[c].stripe : 0; }
     void sync_room(int c);
     /// Once a model, at the sessions' prepare after loading: what the server took on the card since (its checkpoint spare),
     /// before any request, comes into the count. The count reads the card again and copies go back until the card's spare is
@@ -355,6 +365,7 @@ private:
     /// One card's paid copies: their range, its mapped granules and the room placement counts on that card.
     struct CardCopies {
         int64_t room = 0;        ///< room(): may run below 0 when the caches grow past what placement counted
+        int64_t stripe = 0;      ///< the stripe's bytes on this card (mirror backing + static buffers), also moved in room
         bool map_short = false;  ///< a promote could not map a page it counted (note_shortage)
         bool retired = false;    ///< a granule of the range could not be unmapped: no promote copies into it again
         uint8_t* va = nullptr;
