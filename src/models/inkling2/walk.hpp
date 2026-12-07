@@ -73,6 +73,25 @@ uint8_t split_roles(const Geometry& g, int cut, int card);
 /// before the cut is chosen.
 uint8_t split_roles_max(const Geometry& g, int card);
 
+/// The rolling order's plan for one cut (section 3 step 2 of the split spec). `dbl0`/`dbl1` are live_roles of cards 0 and 1.
+/// `targets` are the drafter's four tap visits (the last is the visit count); empty when the drafter is off.
+struct RollPlan {
+    bool ok = false;             ///< the last layer is on card 1, the head segment is last on card 0, and every head buffer is kept
+    std::vector<Buf> head;       ///< the head set: blocks[0..n_blocks) then final_hid, no duplicates (empty when the drafter is off)
+    int head_new = 0;            ///< head buffers beyond the free buffers of card 0
+    int tap_ring[4] = {1, 1, 1, 1};  ///< copies of each tap slot card 0 keeps
+    int extra = 0;               ///< card 0's extra buffers, in R * E units: sum(tap_ring - 1) + head_new
+};
+
+RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>& segs, uint8_t dbl0, uint8_t dbl1,
+                   const std::vector<int>& targets);
+
+/// The largest `extra` of roll_plan over every cut where `ok` (0 if none), with the drafter's `targets`.
+int roll_extra_max(const Geometry& g, const std::vector<int>& targets);
+
+/// The index of the segment whose steps hold `visit`; L (the head segment) for the visit count; -1 for none.
+int roll_slot_seg(const std::vector<Segment>& segs, int visit);
+
 /// The walk of one forward over `g`'s visits. False with `err` for a layout it does not cover: it takes a prelude of one
 /// block, a loop of two blocks and a coda of one block (Inkling 2 Mini's 6 + 12 x passes + 6 layers).
 bool walk(const Geometry& g, Walk& w, std::string& err);
