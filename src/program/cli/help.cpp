@@ -191,6 +191,8 @@ void usage() {
                  "                       experts staged from RAM; plus a tally per prompt read with a spill\n"
                  "  --diag-stage-timing  per-stage GPU timeline of each split prompt read (idle gaps per card and stage; busy time includes waits on the other card)\n"
                  "  --split-pipeline[=rolling|paired|off]  prompt chunks in flight across a two-card layer split (default rolling; off = one chunk at a time)\n"
+                 "  --split-kv-decode    decode windows scan deep nvfp4 full layers on both cards of a two-card layer split (same bits; default off)\n"
+                 "  --split-kv-decode-min-keys N  below N keys the owner card scans alone (default 65536, at least 4096)\n"
                  "  --draft-log FILE     one line per decode window for draft-policy study\n"
                  "  --reproducible       decisions use fixed costs instead of measured times, so greedy requests replayed\n"
                  "                       one at a time repeat their text and expert placement (benchmarks)\n"

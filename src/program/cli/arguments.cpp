@@ -177,6 +177,26 @@ std::optional<int> parse_options(int argc, char** argv, CommonOptions& o, const 
                 return 2;
             }
         }
+        else if (a == "--split-kv-decode") {
+            basalt::core::diagnostics().split_kv_decode = true;
+        }
+        else if (a == "--split-kv-decode-min-keys" || a.rfind("--split-kv-decode-min-keys=", 0) == 0) {
+            std::string v = a.size() > 27 && a[26] == '=' ? a.substr(27) : std::string();
+            if (a == "--split-kv-decode-min-keys") {
+                if (i + 1 >= argc) {
+                    basalt::log::error("basalt", "--split-kv-decode-min-keys needs a value");
+                    return 2;
+                }
+                v = argv[++i];
+            }
+            char* end = nullptr;
+            const long long n = std::strtoll(v.c_str(), &end, 10);
+            if (end == v.c_str() || *end != '\0' || n < 1) {
+                basalt::log::error("basalt", "--split-kv-decode-min-keys: N >= 4096");
+                return 2;
+            }
+            basalt::core::diagnostics().split_kv_decode_min_keys = n < 4096 ? 4096 : n;
+        }
         else if (a == "--trace-ring" || a.rfind("--trace-ring=", 0) == 0) {
             const bool eq = a.size() > 12 && a[12] == '=';   // the value after the =
             std::string v = eq ? a.substr(13) : std::string("10");   // bare --trace-ring: 10 s of history
