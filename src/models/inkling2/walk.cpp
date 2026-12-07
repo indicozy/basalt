@@ -99,4 +99,60 @@ int split_handoffs(const Geometry& g, int cut) {
     return (int) split_walk(g, w, card_of).size() - 1;
 }
 
+uint8_t live_roles(const Walk& w, const std::vector<Segment>& segs, int card) {
+    int wr[kBufs];   // the segment that last wrote each buffer on this card
+    for (int& x : wr) x = -2;
+    wr[(int) Buf::X0] = card == 0 ? -1 : -2;   // the embedding is written before the first segment (card 0)
+    uint8_t mask = 0;
+    auto read = [&](int gi, Buf b) {
+        if (wr[(int) b] != gi) mask |= (uint8_t) (1u << (int) b);
+    };
+    for (int gi = 0; gi < (int) segs.size(); ++gi) {
+        const Segment& sg = segs[(size_t) gi];
+        if (sg.card != card) continue;
+        for (Buf b : sg.pull) wr[(int) b] = gi;
+        for (size_t si = sg.s0; si < sg.s1; ++si) {
+            const Step& s = w.steps[si];
+            read(gi, s.hid);
+            for (int i = 0; i < s.n_blocks; ++i) read(gi, s.blocks[i]);
+            if (sg.mix_msgs[si - sg.s0]) {
+                read(gi, s.bank[0]);
+                read(gi, s.bank[1]);
+            }
+            wr[(int) s.out] = gi;
+        }
+        if (sg.head) {
+            for (int i = 0; i < w.n_blocks; ++i) read(gi, w.blocks[i]);
+            read(gi, w.final_hid);
+        }
+        if (gi + 1 < (int) segs.size())   // the send at the segment's end reads the next segment's pulls
+            for (Buf b : segs[(size_t) gi + 1].pull) read(gi, b);
+    }
+    return mask;
+}
+
+uint8_t split_roles(const Geometry& g, int cut, int card) {
+    Walk w;
+    std::string err;
+    if (!walk(g, w, err)) return 0;
+    std::vector<int> card_of((size_t) g.n_layers, 0);
+    for (int l = cut > 0 ? cut : g.n_layers; l < g.n_layers; ++l) card_of[(size_t) l] = 1;
+    return live_roles(w, split_walk(g, w, card_of), card);
+}
+
+uint8_t split_roles_max(const Geometry& g, int card) {
+    uint8_t best = 0;
+    int best_n = -1;
+    for (int cut = 1; cut < g.n_layers; ++cut) {
+        const uint8_t m = split_roles(g, cut, card);
+        int n = 0;
+        for (uint8_t x = m; x; x >>= 1) n += x & 1;
+        if (n > best_n) {   // the first cut with the most buffers wins ties
+            best = m;
+            best_n = n;
+        }
+    }
+    return best;
+}
+
 }  // namespace basalt::models::inkling2

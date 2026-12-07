@@ -278,6 +278,50 @@ void check_pack_validation() {
 
 }  // namespace
 
+// The role masks: Inkling 2 Mini at cut 12 (section 2 of the research note), and a hand-made walk over four segments
+// (cards 0, 1, 0, 1) where H0 is written on card 0 and read again two segments later, one pulled role is read in its own
+// segment, and BankOut is read only by the send at the end of segment 2.
+void check_roles() {
+    Geometry g;
+    g.n_layers = 24;
+    g.block = 6;
+    g.loop_start = 6;
+    g.loop_end = 18;
+    g.loop_passes = 3;
+    g.visits = loop_visits(24, 6, 18, 3);
+    expect(split_roles(g, 12, 0) == 0x0F, "cut 12: card 0 keeps X0, Pre, I12a, I12b", -1);
+    expect(split_roles(g, 12, 1) == 0x1F, "cut 12: card 1 keeps X0, Pre, I12a, I12b, BankOut", -1);
+    auto popcount = [](uint8_t m) { int n = 0; for (; m; m >>= 1) n += m & 1; return n; };
+    expect(popcount(split_roles_max(g, 0)) == 4 && popcount(split_roles_max(g, 1)) == 5, "the bound over cuts: 4 and 5 buffers", -1);
+    Walk w;
+    for (int i = 0; i < 5; ++i) {
+        Step s;
+        s.visit = i;
+        w.steps.push_back(s);
+    }
+    w.steps[0].hid = Buf::X0;  w.steps[0].out = Buf::H0;
+    w.steps[1].hid = Buf::H0;  w.steps[1].out = Buf::BankOut;
+    w.steps[2].hid = Buf::H0;  w.steps[2].out = Buf::I18;
+    w.steps[3].hid = Buf::H0;  w.steps[3].out = Buf::H1;
+    w.steps[4].hid = Buf::BankOut; w.steps[4].out = Buf::I12a;
+    const int cards[4] = {0, 1, 0, 1};
+    const size_t first[5] = {0, 2, 3, 4, 5};
+    std::vector<Segment> segs;
+    const std::vector<std::vector<Buf>> pulls = {{}, {Buf::H0}, {Buf::I18}, {Buf::BankOut, Buf::H1}};
+    for (int k = 0; k < 4; ++k) {
+        Segment sg;
+        sg.card = cards[k];
+        sg.s0 = first[k];
+        sg.s1 = first[k + 1];
+        sg.pull = pulls[(size_t) k];
+        sg.mix_msgs.assign(sg.s1 - sg.s0, 0);
+        segs.push_back(sg);
+    }
+    // segment 0 holds steps 0-1 on card 0, segment 1 step 2, segment 2 step 3, segment 3 step 4
+    expect(live_roles(w, segs, 0) == 0x51, "card 0 keeps X0, H0 (read two segments on) and BankOut (sent)", -1);
+    expect(live_roles(w, segs, 1) == 0, "card 1 keeps nothing: every read follows its pull", -1);
+}
+
 int main() {
     for (int cut = 1; cut < 24; ++cut) check_split(cut);
     {
@@ -296,6 +340,7 @@ int main() {
         for (size_t i = 0; i < w.steps.size(); ++i)   // one card mixes a pass's messages at the loop's first layer, as before
             expect(one[0].mix_msgs[i] == (w.steps[i].msgs && g.visits[i].layer == g.loop_start), "one card's message mixes", (int) i);
     }
+    check_roles();
     check(24, 6, 3);   // Inkling 2 Mini
     check(24, 6, 1);
     check(24, 6, 2);

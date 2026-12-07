@@ -94,7 +94,8 @@ struct Bufs {
     int32_t* dbs[2] = {};
 };
 
-void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false, int sets = 1) {
+// dbl: the roles (bit i = Buf i) the second set carries a copy of; the others share set 0's buffer (live_roles).
+void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false, int sets = 1, uint8_t dbl = 0) {
     const size_t E = (size_t) g.n_embd, R = (size_t) chunk, P = R * (size_t) g.n_used;
     for (float*& p : b.role) p = c.take<float>(R * E);
     b.resid = c.take<float>(R * E);
@@ -158,7 +159,7 @@ void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false
     b.poss[0] = b.pos;
     b.dbs[0] = b.dbounds;
     if (sets == 2) {
-        for (float*& p : b.roles[1]) p = c.take<float>(R * E);
+        for (int i = 0; i < kBufs; ++i) b.roles[1][i] = (dbl >> i & 1) ? c.take<float>(R * E) : b.roles[0][i];
         b.taps[1] = has_tap ? c.take<float>(4 * R * E) : nullptr;
         b.poss[1] = c.take<int32_t>(R);
         b.dbs[1] = c.take<int32_t>(2);
@@ -236,6 +237,8 @@ public:
             for (int l = 0; l < g_.n_layers; ++l) card_of[(size_t) l] = m_.card_of(l);
             segs_ = split_walk(g_, walk_, card_of);
         }
+        if (sets_ == 2)   // the roles each card keeps a second copy of across its stage gap (walk.hpp live_roles)
+            for (int c = 0; c < 2; ++c) dbl_[c] = live_roles(walk_, segs_, c);
         for (cudaEvent_t& e : done_)
             if (cudaEventCreateWithFlags(&e, cudaEventDisableTiming) != cudaSuccess) {
                 err = "cannot create the prompt path's events";
@@ -454,7 +457,7 @@ public:
     void carve_lane() {
         Carve c;
         c.base = static_cast<uint8_t*>(lane().mem);
-        carve(c, b(), g_, chunk_, cur_ == 0 && m_.dspark() != nullptr, sets_);
+        carve(c, b(), g_, chunk_, cur_ == 0 && m_.dspark() != nullptr, sets_, sets_ == 2 ? dbl_[cur_] : 0);
         mmq::iota(b().ident, (int64_t) chunk_ * g_.n_used, strm());
         // the sorted entries past the ones a chunk fills (pairs another card computes are left out) read as row 0 of expert 0
         const size_t pair_bytes = (size_t) chunk_ * g_.n_used * 4;
@@ -535,20 +538,20 @@ public:
     bool init_lane(std::string& err) {
         const bool has_tap = cur_ == 0 && m_.dspark() != nullptr;
         Carve c;
-        carve(c, b(), g_, chunk_, has_tap, sets_);
+        carve(c, b(), g_, chunk_, has_tap, sets_, sets_ == 2 ? dbl_[cur_] : 0);
         if (sets_ == 2) {   // the second chunk set's share of the lane's arena (--split-pipeline)
             Carve one;
             Bufs b1;
             carve(one, b1, g_, chunk_, has_tap, 1);
-            basalt::log::info("basalt inkling2", "prompt pipeline: second chunk set %.1f MiB on card %d",
-                              (double) (c.at - one.at) / (double) (1 << 20), lane_device(cur_));
+            basalt::log::info("basalt inkling2", "prompt pipeline: second chunk set %.1f MiB on card %d, doubled roles 0x%02x",
+                              (double) (c.at - one.at) / (double) (1 << 20), lane_device(cur_), (unsigned) dbl_[cur_]);
         }
         if (cur_ == 0 && wide_possible()) {
             // the arena in a range of the wide chunk's size, backed as far as the chunk of kPromptChunk rows needs; a long
             // read backs the rest while it runs
             Carve w;
             Bufs wb;
-            carve(w, wb, g_, kWidePromptChunk, has_tap, sets_);
+            carve(w, wb, g_, kWidePromptChunk, has_tap, sets_, sets_ == 2 ? dbl_[cur_] : 0);
             const uint64_t gran = core::vmm::granularity();
             narrow_bytes_ = (c.at + gran - 1) / gran * gran;
             wide_bytes_ = (w.at + gran - 1) / gran * gran;
@@ -1472,6 +1475,7 @@ private:
     DsparkHook* ds_ = nullptr;
     Walk walk_;
     std::vector<Segment> segs_;   // the walk's runs of visits on each card (walk.hpp split_walk)
+    uint8_t dbl_[2] = {};         // per card: the roles it keeps a second copy of under --split-pipeline (live_roles)
     Lane lane_[2];                // each card's buffers, products and stream
     int cur_ = 0;                 // the card the launches go to
     float* px_nrm_ = nullptr, *px_rw_ = nullptr, *px_out_ = nullptr;   // gpu-mode peer: page-locked rows, weights and sums crossing
@@ -1512,10 +1516,10 @@ std::unique_ptr<PromptRunner> make_prompt(InklingModel& m, void* stream, std::st
     return p;
 }
 
-uint64_t prompt_bytes(const Geometry& g, bool drafter, int sets) {
+uint64_t prompt_bytes(const Geometry& g, bool drafter, int sets, uint8_t dbl) {
     Carve c;
     Bufs b;
-    carve(c, b, g, kPromptChunk, drafter, sets);
+    carve(c, b, g, kPromptChunk, drafter, sets, dbl);
     return (uint64_t) c.at + kMmqSpare;
 }
 

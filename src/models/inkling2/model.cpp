@@ -172,10 +172,10 @@ uint64_t pool_bytes(const Geometry& g, int64_t positions, bool fp8, bool int8, b
     return n;
 }
 
-uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions, int sets) {
+uint64_t shared_bytes(const Geometry& g, bool drafter, bool head, int sessions, int sets, uint8_t dbl) {
     // a lone slot never fills the batch width, so it is not charged the slab that width needs
     const int rows = plan_batch_rows(sessions);
-    return kSharedFixedMiB * kPlanMiB + shared_batch_slab(sessions) + prompt_bytes(g, drafter, sets) +
+    return kSharedFixedMiB * kPlanMiB + shared_batch_slab(sessions) + prompt_bytes(g, drafter, sets, dbl) +
            (drafter ? dspark_tap_bytes(rows) + (32ull << 20) : 0) +   // PROMPT, DSPARK HOOKS
            (head ? kernels::sampler_wide_bytes((int) g.n_vocab) : 0);
 }
@@ -545,9 +545,10 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         // --split-pipeline: the split's prompt path holds a second chunk set on each card
         const int split_sets = cut_ > 0 && basalt::core::diagnostics().split_pipeline ? 2 : 1;
         const auto kept_on = [&](int c) {
+            const uint8_t dbl = split_sets == 2 ? split_roles(g, cut_, c) : 0;
             return own_on(c) * (uint64_t) n_sess +
-                   (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess, split_sets) + batch_graphs_bytes(n_sess) + spare
-                           : shared_bytes(g, false, false, n_sess, split_sets) + spare_base);
+                   (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess, split_sets, dbl) + batch_graphs_bytes(n_sess) + spare
+                           : shared_bytes(g, false, false, n_sess, split_sets, dbl) + spare_base);
         };
         const auto size_pool = [&](int c, uint64_t free_b) -> model::Result {
             const uint64_t kept = kept_on(c);
@@ -1046,10 +1047,11 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     const bool drafter = req.spec >= 2;
     const uint64_t spare_c = spare_ ? spare_ : kCardSpare;   // the asked reserve on both cards (card 0 and card 1 alike)
     const int split_sets = basalt::core::diagnostics().split_pipeline ? 2 : 1;   // --split-pipeline: a second chunk set per card
-    s.fixed = {spare_c + shared_bytes(g, drafter, true, n_sess, split_sets) + batch_graphs_bytes(n_sess) +
+    // the cut is not chosen yet: the bound over all cuts of the roles each card copies
+    s.fixed = {spare_c + shared_bytes(g, drafter, true, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 0) : 0) + batch_graphs_bytes(n_sess) +
                    (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
                    (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
-               spare_c + shared_bytes(g, false, false, n_sess, split_sets) + slot_rest * n_sess};
+               spare_c + shared_bytes(g, false, false, n_sess, split_sets, split_sets == 2 ? split_roles_max(g, 1) : 0) + slot_rest * n_sess};
     for (const model::GpuCards::Card& card : c.cards) {
         const OnDevice on(card.device);
         size_t free_b = 0, total_b = 0;

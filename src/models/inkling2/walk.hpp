@@ -62,6 +62,17 @@ std::vector<Segment> split_walk(const Geometry& g, const Walk& w, const std::vec
 /// The hand-offs between the cards (segments - 1) of a window whose second card runs layers [cut, n_layers).
 int split_handoffs(const Geometry& g, int cut);
 
+/// The role buffers (bit i = Buf i) that `card` must keep a second copy of under the paired order: a buffer read in a
+/// segment after an earlier segment wrote it on that card (the send at a segment's end reads the next segment's pulls).
+uint8_t live_roles(const Walk& w, const std::vector<Segment>& segs, int card);
+
+/// live_roles of the walk split at `cut` (cut 0: one card; 0 when the walk does not cover the layout).
+uint8_t split_roles(const Geometry& g, int cut, int card);
+
+/// The split_roles mask with the most buffers over every cut (the first such cut on ties): the bound a planner charges
+/// before the cut is chosen.
+uint8_t split_roles_max(const Geometry& g, int card);
+
 /// The walk of one forward over `g`'s visits. False with `err` for a layout it does not cover: it takes a prelude of one
 /// block, a loop of two blocks and a coda of one block (Inkling 2 Mini's 6 + 12 x passes + 6 layers).
 bool walk(const Geometry& g, Walk& w, std::string& err);
