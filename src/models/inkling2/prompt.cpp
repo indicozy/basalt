@@ -801,6 +801,9 @@ private:
         // short tail runs chunk by chunk on set 0. `u` counts queued units (a pair or a chunk), `k` chunks.
         const bool pipe = sets_ == 2 && segs_.size() > 1 && emb == nullptr && tokens != nullptr && !ds_->dumping();
         int u = 0;
+        // --prompt-timing: when the last round wait returned, and the previous unit's rows (a rolling round's time is the gap between waits)
+        auto t_wait_prev = std::chrono::steady_clock::now();
+        int prev_unit = 0;
         for (auto& row : tap_pend_) for (bool& p : row) p = false;
         pend[0].c = pend[1].c = -1;
         for (int t0 = 0; go && t0 < n; ++u) {
@@ -843,10 +846,14 @@ private:
             if ((!roll_now && !ok(cudaEventRecord(done_[u % 2], strm()))) || (u > 0 && !ok(cudaEventSynchronize(done_[(u - 1) % 2]))))
                 return {model::Status::Error, std::string("inkling2: a prompt chunk's completion could not be waited for: ") +
                                                   cudaGetErrorString(fail_)};
+            const auto t_wait = std::chrono::steady_clock::now();   // u > 0: the wait above returned, so round u-1 is done on the cards
             if (timing) {   // this unit's own event: its time, and the staging it queued (a rolling round has none: its time is queue time)
                 if (!roll_now && !ok(cudaEventSynchronize(done_[u % 2])))
                     return {model::Status::Error, std::string("inkling2: a prompt chunk's timing wait failed: ") + cudaGetErrorString(fail_)};
-                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_chunk).count();
+                // a rolling round: the gap between consecutive round waits, i.e. round u-1's work on the cards (no sync added)
+                const double ms = roll_now ? (u > 0 ? std::chrono::duration<double, std::milli>(t_wait - t_wait_prev).count() : 0.0)
+                                           : std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_chunk).count();
+                if (u > 0) t_wait_prev = t_wait;
                 std::string in_line;
                 int64_t chunk_ahead = 0;
                 for (int c = 0; c < m_.cards(); ++c) {
@@ -864,17 +871,30 @@ private:
                 char rows_s[48];
                 if (pair) std::snprintf(rows_s, sizeof rows_s, "%d+%d", rows, rows1);
                 else std::snprintf(rows_s, sizeof rows_s, "%d", rows);
+                char word_s[48], idx_s[24], time_s[80];
+                if (roll_now) {   // the line's round N times round N-1 on the cards; its rate uses N-1's rows
+                    std::snprintf(word_s, sizeof word_s, "round (rolling) %d", u);
+                    std::snprintf(idx_s, sizeof idx_s, "%d,%d", k, k + 1);
+                    if (u > 0) std::snprintf(time_s, sizeof time_s, "%.1f ms (cards, round %d)", ms, u - 1);
+                    else std::snprintf(time_s, sizeof time_s, "0.0 ms (cards, no round before 0)");
+                } else {
+                    std::snprintf(word_s, sizeof word_s, "%s", pair ? "pair" : "chunk");
+                    std::snprintf(idx_s, sizeof idx_s, "%d", k);
+                    std::snprintf(time_s, sizeof time_s, "%.1f ms", ms);
+                }
+                const int64_t rate_rows = roll_now ? prev_unit : unit;
                 basalt::log::info("basalt inkling2",
-                                  "prompt %s slot %d #%d [%lld,%lld) rows %s: %.1f ms, %.0f tok/s, card copies %lld -> %lld, "
+                                  "prompt %s slot %d #%s [%lld,%lld) rows %s: %s, %.0f tok/s, card copies %lld -> %lld, "
                                   "staged in line from RAM:%s, ahead %lld experts",
-                                  roll_now ? "round (rolling)" : pair ? "pair" : "chunk", slot, k, (long long) (pos + t0), (long long) (pos + t0 + unit), rows_s, ms,
-                                  ms > 0 ? unit * 1000.0 / ms : 0.0, (long long) copies0, (long long) m_.card_copies(), in_line.c_str(),
+                                  word_s, slot, idx_s, (long long) (pos + t0), (long long) (pos + t0 + unit), rows_s, time_s,
+                                  ms > 0 ? rate_rows * 1000.0 / ms : 0.0, (long long) copies0, (long long) m_.card_copies(), in_line.c_str(),
                                   (long long) chunk_ahead);
                 for (auto& t : line_tally_) t = {};
                 for (auto& t : ahead_tally_) t = {};
             }
             if (u > 0 && r.progress) r.progress(reported);   // the unit before this one has run
             reported = t0 + unit;
+            prev_unit = unit;
             t0 += unit;
             k += pair ? 2 : 1;
         }
