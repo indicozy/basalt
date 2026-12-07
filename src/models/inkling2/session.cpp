@@ -454,7 +454,7 @@ public:
         slot_card_.assign(vc_.size(), 0);
         stripe_on_ = false;
         stripe_check_ = core::exp_flag("kv_stripe_check") > 0;
-        stripe_take_ = core::exp_flag("kv_stripe_take", 1.0) > 0;   // default on (measured: 500K decode +14.5% vs +8.3%; =0 keeps expert copies first)
+        stripe_take_ = core::exp_flag("kv_stripe_take") > 0;   // opt-in: demoting copies moves experts mid-request and changes the output (500K, --reproducible)
         if (core::diagnostics().split_kv_decode) {   // --split-kv-decode: the stripe is on only when every condition holds
             const char* why = m_.cards() != 2 ? "one card" : !m_.cache_nvfp4() ? "the cache is not nvfp4"
                             : !m_.flags().kv_pool ? "--kv-pool off" : m_.sessions() != 1 ? "more than one slot" : nullptr;
@@ -550,9 +550,11 @@ public:
                 basalt::log::warn("basalt inkling2", "kv-stripe: ignored (the rel_table copy, the staging or the peer buffers failed)");
                 stripe_on_ = false;   // the destructor gives back what was copied
             } else {
-                basalt::log::info("basalt inkling2", "kv-stripe: on, min keys %lld, mirror cap %llu MiB a card (not in the plan)",
+                basalt::log::info("basalt inkling2", "kv-stripe: on, min keys %lld, mirror up to %llu MiB on cuda0 (not in the plan)",
                                   (long long) core::diagnostics().split_kv_decode_min_keys,
-                                  (unsigned long long) ((2ull * 2ull * mirror_cell * (size_t) kv_stripe::stripe_cells(ctx)) >> 20));
+                                  (unsigned long long) ((2ull * mirror_cell * (size_t) kv_stripe::stripe_cells(ctx) *
+                                                         (size_t) std::max<int64_t>(1, (int64_t) std::count_if(stripe_.begin(), stripe_.end(),
+                                                         [](const StripeSlot& m) { return m.card == 0; }))) >> 20));
             }
         }
         if (pooled_rings()) arena_rem_[0] = arena_rem_[1] = 0;   // the counters below are allocated, not pooled
@@ -1253,6 +1255,21 @@ public:
                 ok = mirror_[c].back(cells, mirror_pool_[c], nullptr, refused, e, keep);
             }
             m_.account((int64_t) mirror_[c].backing() - (int64_t) b0, c);   // the mirror's OWN delta, also when !ok
+            if (!ok && stripe_take_ && mirror_[c].out_of_memory()) {
+                // the card had less than the count said: read it again, send copies back with a margin, try once more
+                m_.sync_room(c);
+                const uint64_t want = mirror_[c].growth(cells) + keep + (512ull << 20);
+                const int64_t before = m_.card_copies();
+                (void) give_back(want, [&] { return m_.room(c); }, [&] { return m_.promoted(c); },
+                                 [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed, c); });
+                if (m_.card_copies() != before) m_.log_copy_change("kv-stripe mirror retry", before, want);
+                const uint64_t b1 = mirror_[c].backing();
+                {
+                    const core::OnDevice on(m_.card_device(c));
+                    ok = mirror_[c].back(cells, mirror_pool_[c], nullptr, refused, e, keep);
+                }
+                m_.account((int64_t) mirror_[c].backing() - (int64_t) b1, c);
+            }
             if (!ok) {
                 if (mirror_[c].out_of_memory()) m_.sync_room(c);   // the card had less than the count said
                 stripe_drop(c, positions, m_.room(c), need + keep);
@@ -2944,7 +2961,7 @@ private:
     // --split-kv-decode: mirror_[c] lives on card c and holds the even pages of the full layers that card 1 - c owns.
     bool stripe_on_ = false;              // the flag is on and every condition of 4.3 holds
     bool stripe_rearm_due_ = false;       // a prompt read ran: the next kv_back re-arms a dropped mirror once
-    bool stripe_take_ = true;             // the mirror may send expert copies back to RAM for room (--exp kv_stripe_take=0: never)
+    bool stripe_take_ = false;            // --exp kv_stripe_take=1: the mirror may send expert copies back to RAM for room
     bool stripe_check_ = false;           // 4.8: --exp kv_stripe_check=1 (read once at set-up): stripe_check after each big fill
     bool stripe_rel_synced_ = false;      // the peer rel_table copies were taken after the load's uploads finished
     core::SharedKvPool mirror_pool_[2];   // a private budget: the model's KV pool (m_.kv_pool) is not touched
