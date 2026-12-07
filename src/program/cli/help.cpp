@@ -189,6 +189,7 @@ void usage() {
                  "  --decode-timing      one line per request: where its decode time went (serve path)\n"
                  "  --prompt-timing      one engine-log line per prompt chunk (inkling2): time, tok/s, card copies,\n"
                  "                       experts staged from RAM; plus a tally per prompt read with a spill\n"
+                 "  --diag-stage-timing  per-stage GPU timeline of each split prompt read (idle gaps per card and stage)\n"
                  "  --split-pipeline[=paired|rolling]  two-card split: two prompt chunks in flight. Bare flag or paired: a\n"
                  "                       second chunk set. rolling: experimental, two cards\n"
                  "  --draft-log FILE     one line per decode window for draft-policy study\n"

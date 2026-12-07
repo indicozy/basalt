@@ -230,6 +230,7 @@ public:
         for (int i = 1; i >= 0; --i) {   // both lanes: a half-open lane (a failed open) is freed too
             Lane& k = lane_[i];
             cudaSetDevice(k.device);
+            stage_pool_free(i);
             if (i == 1) for (auto& row : tap_ev_) for (cudaEvent_t& e : row) if (e) cudaEventDestroy(e);
             for (int h = 0; h < 3; ++h) if (k.hand[h]) cudaEventDestroy(k.hand[h]);
             if (k.freed) cudaEventDestroy(k.freed);
@@ -397,6 +398,7 @@ public:
         if (arena_main_dev_) { cudaFree(arena_main_dev_); arena_main_dev_ = nullptr; }
         cudaSetDevice(lane_[1].device);
         if (arena_peer_dev_) { cudaFree(arena_peer_dev_); arena_peer_dev_ = nullptr; }
+        stage_pool_free(1);
         if (lane_[1].stream) { cudaStreamDestroy(lane_[1].stream); lane_[1].stream = nullptr; }
         if (lane_[1].hand[0]) { cudaEventDestroy(lane_[1].hand[0]); lane_[1].hand[0] = nullptr; }
         if (lane_[1].hand[1]) { cudaEventDestroy(lane_[1].hand[1]); lane_[1].hand[1] = nullptr; }
@@ -787,6 +789,10 @@ private:
             ds_->use_tap(lane_[0].b.tap, chunk_);
         }
         const int per = model::prefill_chunk_rows(n, chunk_, r.chunk_rows);
+        // --diag-stage-timing: the split read's per-stage events (none with the flag off or one card); events are reused per read
+        stage_timing_ = basalt::core::diagnostics().stage_timing && lanes() > 1;
+        stage_recs_.clear();
+        stage_used_[0] = stage_used_[1] = 0;
         // --prompt-timing: one log line per chunk and a tally for the read. Flag-only syncs; none when off.
         const bool timing = basalt::core::diagnostics().prompt_timing;
         int64_t lookups = 0, ram = 0, ram_bytes = 0, ahead = 0, ahead_bytes = 0;
@@ -914,6 +920,7 @@ private:
         // a stopped read may leave the next chunk's copies queued (staging_read)
         if (lane_[0].copy && cudaStreamSynchronize(lane_[0].copy) != cudaSuccess)
             return {model::Status::Error, "inkling2: the prompt staging failed"};
+        if (stage_timing_) stage_report();
         if (!narrow(true)) return {model::Status::Error, "inkling2: a long prompt read's borrowed memory did not all come back"};
         guard.armed = false;
         // The resident share (x% of the lookups) needs each pair's expert read back from the card: not counted, no sync for it.
@@ -989,11 +996,108 @@ private:
         return true;
     }
 
+    // --diag-stage-timing: a timing event from the lane's pool (grown in blocks of 512, kept until the lane goes), recorded on
+    // the lane's stream. Recording is queued work only: no host sync.
+    bool stage_mark(int card, cudaEvent_t& e, std::string& err) {
+        auto& pool = stage_pool_[card];
+        cudaSetDevice(lane_[card].device);
+        if (stage_used_[card] == pool.size()) {
+            for (int i = 0; i < 512; ++i) {
+                cudaEvent_t n = nullptr;
+                if (cudaEventCreateWithFlags(&n, cudaEventDefault) != cudaSuccess) {
+                    err = "CUDA: stage timing event";
+                    return false;
+                }
+                pool.push_back(n);
+            }
+        }
+        e = pool[stage_used_[card]++];
+        const cudaError_t r = cudaEventRecord(e, lane_[card].stream);
+        if (r != cudaSuccess) {
+            err = std::string("CUDA: ") + cudaGetErrorString(r);
+            return false;
+        }
+        return true;
+    }
+
+    void stage_pool_free(int card) {   // the lane's timing events go with the lane
+        if (stage_pool_[card].empty()) return;
+        cudaSetDevice(lane_[card].device);
+        for (cudaEvent_t e : stage_pool_[card]) cudaEventDestroy(e);
+        stage_pool_[card].clear();
+        stage_used_[card] = 0;
+    }
+
+    // Each stage with the flag on: its start and end events on its card's stream, and one record in queue order.
+    bool stage(size_t gi, int c, int rows, int64_t pos0, bool pipe, int h, bool roll, std::string& err) {
+        if (!stage_timing_) return stage_body(gi, c, rows, pos0, pipe, h, roll, err);
+        const int card = segs_[gi].card;
+        cudaEvent_t s = nullptr, e = nullptr;
+        if (!stage_mark(card, s, err)) return false;
+        const bool queued = stage_body(gi, c, rows, pos0, pipe, h, roll, err);
+        if (!stage_mark(card, e, err)) return false;
+        char kind[16];
+        std::snprintf(kind, sizeof kind, "%c%zu", static_cast<char>('A' + card), gi);
+        stage_recs_.push_back({card, c, std::string(kind), s, e});
+        return queued;
+    }
+
+    // --diag-stage-timing, after the read's sync. Per card, the records in queue order (a stream is FIFO, so that is its
+    // stream order): busy time, and the idle gap before each stage (its start minus the previous end, at least 0), per card
+    // and per kind (the stage it precedes). Events are complete after the sync, so the elapsed times need no wait.
+    void stage_report() {
+        for (int card = 0; card < 2 && card < lanes(); ++card) {
+            cudaSetDevice(lane_[card].device);
+            struct KindTally {
+                std::string kind;
+                int stages = 0;
+                double idle = 0, max_idle = 0, busy = 0;
+            };
+            std::vector<KindTally> kinds;
+            cudaEvent_t first = nullptr;
+            double span = 0, busy = 0, idle = 0, prev_end = 0;
+            bool have_prev = false;
+            for (const StageRec& r : stage_recs_) {
+                if (r.card != card) continue;
+                if (!first) first = r.s;
+                float s_ms = 0.f, e_ms = 0.f;
+                cudaEventElapsedTime(&s_ms, first, r.s);
+                cudaEventElapsedTime(&e_ms, first, r.e);
+                const double gap = have_prev ? std::max(0.0, (double) s_ms - prev_end) : 0.0;
+                const double d = (double) e_ms - (double) s_ms;
+                busy += d;
+                idle += gap;
+                span = std::max(span, (double) e_ms);
+                prev_end = e_ms;
+                have_prev = true;
+                KindTally* t = nullptr;
+                for (KindTally& k : kinds)
+                    if (k.kind == r.kind) t = &k;
+                if (!t) {
+                    kinds.push_back(KindTally{r.kind});
+                    t = &kinds.back();
+                }
+                ++t->stages;
+                t->idle += gap;
+                t->max_idle = std::max(t->max_idle, gap);
+                t->busy += d;
+            }
+            if (!first) continue;   // this card queued no stage in the read
+            basalt::log::info("basalt inkling2", "stage timing card %d: span %.2f ms, busy %.2f ms (%.1f%%), idle %.2f ms", card, span,
+                              busy, span > 0 ? 100.0 * busy / span : 0.0, idle);
+            std::sort(kinds.begin(), kinds.end(), [](const KindTally& a, const KindTally& b) { return a.idle > b.idle; });
+            for (const KindTally& k : kinds)
+                basalt::log::info("basalt inkling2",
+                                  "  card %d before %s: idle %.2f ms over %d stages (max %.2f ms), busy %.2f ms, mean %.3f ms", card,
+                                  k.kind.c_str(), k.idle, k.stages, k.max_idle, k.busy, k.busy / k.stages);
+        }
+    }
+
     // one segment on one card; the layer split's crossings between
     // pipe: a pair's chunk j (set j) in queue order; its taps cross when the head is queued, not before the head's visits.
     // h: the crossing / tap ring index (set j's own under the pair); roll: the last card-1 segment sends to the head set
     // (head_seg_, ring h) and the head runs later in Hd(c).
-    bool stage(size_t gi, [[maybe_unused]] int c, int rows, int64_t pos0, bool pipe, int h, bool roll, std::string& err) {
+    bool stage_body(size_t gi, [[maybe_unused]] int c, int rows, int64_t pos0, bool pipe, int h, bool roll, std::string& err) {
         const int E = g_.n_embd;
         const Segment& sg = segs_[gi];
         const bool last = gi + 1 == segs_.size();
@@ -1053,6 +1157,16 @@ private:
     // nothing else. Drafter on: the head set, chunk c's tap table and positions, card 1's rows from ring c % 3, the pending
     // taps of ring c % 3, then the head block.
     bool Hd(int c, int rows, int64_t pos0, std::string& err) {
+        if (!stage_timing_) return Hd_body(c, rows, pos0, err);
+        cudaEvent_t s = nullptr, e = nullptr;
+        if (!stage_mark(0, s, err)) return false;
+        const bool queued = Hd_body(c, rows, pos0, err);
+        if (!stage_mark(0, e, err)) return false;
+        stage_recs_.push_back({0, c, std::string("Hd"), s, e});
+        return queued;
+    }
+
+    bool Hd_body(int c, int rows, int64_t pos0, std::string& err) {
         if (!ds_->on()) {
             cudaSetDevice(lane_[0].device);
             cur_ = 0;
@@ -1717,6 +1831,17 @@ private:
     int64_t spilled_steps_ = 0;       // --prompt-timing: the walk's steps whose layer has RAM experts
     bool next_long_ = false;          // the read's next chunk stages on the copy stream too
     bool prestaged_ = false;          // the chunk before staged this chunk's first spilled visit
+    // --diag-stage-timing: the read records each stage's events; the timing events are a pool per lane, reused by every read
+    struct StageRec {
+        int card;
+        int c;
+        std::string kind;   // "A<gi>" / "B<gi>" (segment gi on card 0 / 1), "Hd"
+        cudaEvent_t s, e;
+    };
+    bool stage_timing_ = false;
+    std::vector<StageRec> stage_recs_;   // the read's records, in queue order
+    std::vector<cudaEvent_t> stage_pool_[2];
+    size_t stage_used_[2] = {};
     cudaError_t fail_ = cudaSuccess;  // the read's first failing call (ok)
 };
 

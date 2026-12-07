@@ -159,6 +159,9 @@ std::optional<int> parse_options(int argc, char** argv, CommonOptions& o, const 
         else if (a == "--prompt-timing") {
             basalt::core::diagnostics().prompt_timing = true;
         }
+        else if (a == "--diag-stage-timing") {
+            basalt::core::diagnostics().stage_timing = true;
+        }
         else if (a == "--split-pipeline" || a.rfind("--split-pipeline=", 0) == 0) {
             const bool eq = a != "--split-pipeline";   // --split-pipeline=VALUE
             std::string v = eq ? a.substr(17) : std::string("paired");   // bare flag: paired
