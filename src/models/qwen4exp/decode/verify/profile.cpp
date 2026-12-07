@@ -343,7 +343,7 @@ void Verifier::dst_collect(const double (&snap)[2][kProfPer]) {
     const unsigned long long begin = at(L, 9);
     if (dst_pend_ok_ && dst_prev_begin_ != 0) {
         const double cycle = dst_gap(begin, dst_prev_begin_);   // the pending window's cycle
-        if (cycle > 0) {
+        if (cycle > 0 && cycle < 1e8) {   // over 100 ms: a host pause (the thinking wrap-up re-reads the prompt), not a window
             for (int i = 0; i < kDstCols; ++i) dst_sum_[i] += dst_pend_[i];
             dst_cycle_ += cycle;
             const int r = (int) std::min<int64_t>(std::max<int64_t>(dst_pend_T_, 1), 16);
