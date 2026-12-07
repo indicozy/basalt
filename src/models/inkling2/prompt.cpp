@@ -183,8 +183,7 @@ struct Lane {
     void* mem = nullptr;
     mmq::Context mmq;
     cudaStream_t stream = nullptr;
-    cudaEvent_t hand = nullptr;   // behind the card's half of a crossing
-    cudaEvent_t hand2 = nullptr;  // the second chunk set's crossing (--split-pipeline with two sets only)
+    cudaEvent_t hand[3] = {};     // behind the card's half of a crossing: set j's crossing (hand[2] unused so far)
     // a spill's card: the staging's copies run on `copy` while the visit before computes; `freed` follows the last spilled
     // visit's products over the staging, `staged` the next one's copies
     cudaStream_t copy = nullptr;
@@ -203,8 +202,7 @@ public:
             Lane& k = lane_[i];
             cudaSetDevice(k.device);
             if (i == 1) for (auto& row : tap_ev_) for (cudaEvent_t& e : row) if (e) cudaEventDestroy(e);
-            if (k.hand) cudaEventDestroy(k.hand);
-            if (k.hand2) cudaEventDestroy(k.hand2);
+            for (int h = 0; h < 3; ++h) if (k.hand[h]) cudaEventDestroy(k.hand[h]);
             if (k.freed) cudaEventDestroy(k.freed);
             if (k.staged) cudaEventDestroy(k.staged);
             if (k.copy) cudaStreamDestroy(k.copy);
@@ -254,17 +252,17 @@ public:
                 err = "cannot create the prompt path's second stream";
                 return false;
             }
-            if (cudaEventCreateWithFlags(&lane_[i].hand, cudaEventDisableTiming) != cudaSuccess) {
+            if (cudaEventCreateWithFlags(&lane_[i].hand[0], cudaEventDisableTiming) != cudaSuccess) {
                 err = "cannot create the prompt path's events";
                 return false;
             }
-            if (sets_ == 2 && cudaEventCreateWithFlags(&lane_[i].hand2, cudaEventDisableTiming) != cudaSuccess) {
+            if (sets_ == 2 && cudaEventCreateWithFlags(&lane_[i].hand[1], cudaEventDisableTiming) != cudaSuccess) {
                 err = "cannot create the prompt path's events";
                 return false;
             }
             if (sets_ == 2 && i == 1) {   // the tap crossing's per-set events, recorded on card 1
-                for (auto& row : tap_ev_)
-                    for (cudaEvent_t& e : row)
+                for (int j = 0; j < 2; ++j)
+                    for (cudaEvent_t& e : tap_ev_[j])
                         if (cudaEventCreateWithFlags(&e, cudaEventDisableTiming) != cudaSuccess) {
                             err = "cannot create the prompt path's events";
                             return false;
@@ -355,8 +353,8 @@ public:
         cudaSetDevice(lane_[1].device);
         if (arena_peer_dev_) { cudaFree(arena_peer_dev_); arena_peer_dev_ = nullptr; }
         if (lane_[1].stream) { cudaStreamDestroy(lane_[1].stream); lane_[1].stream = nullptr; }
-        if (lane_[1].hand) { cudaEventDestroy(lane_[1].hand); lane_[1].hand = nullptr; }
-        if (lane_[1].hand2) { cudaEventDestroy(lane_[1].hand2); lane_[1].hand2 = nullptr; }
+        if (lane_[1].hand[0]) { cudaEventDestroy(lane_[1].hand[0]); lane_[1].hand[0] = nullptr; }
+        if (lane_[1].hand[1]) { cudaEventDestroy(lane_[1].hand[1]); lane_[1].hand[1] = nullptr; }
         if (lane_[1].mem) { cudaFree(lane_[1].mem); lane_[1].mem = nullptr; }
         cudaSetDevice(lane_[0].device);
         const size_t R = (size_t) chunk_, E = (size_t) g_.n_embd, P = R * (size_t) g_.n_used;
@@ -388,7 +386,7 @@ public:
         cur_ = 1;
         cudaSetDevice(lane_[1].device);
         if (cudaStreamCreateWithFlags(&lane_[1].stream, cudaStreamNonBlocking) != cudaSuccess ||
-            cudaEventCreateWithFlags(&lane_[1].hand, cudaEventDisableTiming) != cudaSuccess) {
+            cudaEventCreateWithFlags(&lane_[1].hand[0], cudaEventDisableTiming) != cudaSuccess) {
             run_from_arena_ = true;
             const std::string e = cudaGetErrorString(cudaGetLastError());
             lane_open_why_ = "the second card's stream could not be created" + (e.empty() ? "" : ": " + e);
@@ -637,9 +635,9 @@ private:
         cur_ = 0;
         lane_[0].stream = (cudaStream_t) stream;
         if (m_.cards() > 1) {   // the second card after whatever the session queued (its windows' second-card work)
-            cudaEventRecord(lane_[0].hand, lane_[0].stream);
+            cudaEventRecord(lane_[0].hand[0], lane_[0].stream);
             cudaSetDevice(lane_[1].device);
-            cudaStreamWaitEvent(lane_[1].stream, lane_[0].hand, 0);
+            cudaStreamWaitEvent(lane_[1].stream, lane_[0].hand[0], 0);
             cudaSetDevice(lane_[0].device);
         }
     }
@@ -652,7 +650,7 @@ private:
         cudaSetDevice(a.device);
         for (size_t i = 0; i < next.pull.size(); ++i)
             cudaMemcpyAsync(hand + i * slot, a.b.role[(int) next.pull[i]], n * 4, cudaMemcpyDeviceToHost, a.stream);
-        cudaEventRecord(j ? a.hand2 : a.hand, a.stream);
+        cudaEventRecord(j ? a.hand[1] : a.hand[0], a.stream);
     }
     // recv() is the other half: segment `sg`'s card waits for the chunk sent from card `from` and takes the row buffers it reads.
     void recv(int from, const Segment& sg, int rows, int j = 0) {
@@ -661,14 +659,14 @@ private:
         const size_t n = (size_t) rows * g_.n_embd, slot = (size_t) chunk_ * g_.n_embd;
         float* hand = hand_ + (size_t) j * hand_stride_;
         cudaSetDevice(k.device);
-        cudaStreamWaitEvent(k.stream, j ? a.hand2 : a.hand, 0);
+        cudaStreamWaitEvent(k.stream, j ? a.hand[1] : a.hand[0], 0);
         for (size_t i = 0; i < sg.pull.size(); ++i)
             cudaMemcpyAsync(k.b.role[(int) sg.pull[i]], hand + i * slot, n * 4, cudaMemcpyHostToDevice, k.stream);
         cur_ = sg.card;
     }
     // DSPARK HOOK: a second-card visit's input rows to the drafter's tap on the first card
     // The event of set j's tap t: per set under two sets, the crossing's own event otherwise (one set: unchanged order).
-    cudaEvent_t tap_event(int j, int t) { return sets_ == 2 ? tap_ev_[j][t] : lane_[1].hand; }
+    cudaEvent_t tap_event(int j, int t) { return sets_ == 2 ? tap_ev_[j][t] : lane_[1].hand[0]; }
     // tap_send: card 1 copies the rows to set j's tap slot t (host) and records the crossing; tap_recv: card 0 takes it.
     void tap_send(int t, const float* rows_dev, int rows, int j = 0) {
         Lane& a = lane_[1];
@@ -1230,11 +1228,11 @@ private:
         const int n = *static_cast<volatile int32_t*>(px_cnt_);
         if (n == 0) return 0;
         peer_rows_gather(b().nrm, b().ids, b().rw, k, row_ix_, n, px_nrm_, px_ids_, px_rw_, strm());
-        cudaEventRecord(m.hand, strm());
+        cudaEventRecord(m.hand[0], strm());
         const size_t pairs = (size_t) n * k;
         cur_ = 1;
         cudaSetDevice(lane().device);
-        cudaStreamWaitEvent(strm(), m.hand, 0);
+        cudaStreamWaitEvent(strm(), m.hand[0], 0);
         cudaMemcpyAsync(b().nrm, px_nrm_, (size_t) n * g_.n_embd * 4, cudaMemcpyHostToDevice, strm());
         cudaMemcpyAsync(b().ids, px_ids_, pairs * 4, cudaMemcpyHostToDevice, strm());
         cudaMemcpyAsync(b().rw, px_rw_, pairs * 4, cudaMemcpyHostToDevice, strm());
@@ -1253,13 +1251,13 @@ private:
         remap_ids(b().ids, pairs, remap, strm());
         local_experts(pw, peer_table.n_blobs, n);   // the peer is told the count its table numbered its blobs with: every id it sees is in range; slot_map null: always true
         cudaMemcpyAsync(px_out_, b().moe, (size_t) n * g_.n_embd * 4, cudaMemcpyDeviceToHost, strm());
-        cudaEventRecord(lane().hand, strm());
+        cudaEventRecord(lane().hand[0], strm());
         cur_ = 0;
         cudaSetDevice(lane().device);
         return n;
     }
     void peer_join(int n) {
-        cudaStreamWaitEvent(strm(), lane_[1].hand, 0);
+        cudaStreamWaitEvent(strm(), lane_[1].hand[0], 0);
         cudaMemcpyAsync(b().gu, px_out_, (size_t) n * g_.n_embd * 4, cudaMemcpyHostToDevice, strm());   // gu is spent
         peer_rows_add(b().gu, row_ix_, n, b().moe, strm());
     }
@@ -1496,8 +1494,8 @@ private:
     int sets_ = 1;                // chunk buffer sets per card: 2 under --split-pipeline on two cards
     int tap_slot0_ = 0;           // the first drafter tap's slot
     cudaEvent_t done_[2] = {};
-    cudaEvent_t tap_ev_[2][kDsTargets] = {};   // card 1: set j's tap t crossed (two sets only)
-    bool tap_pend_[2][kDsTargets] = {};        // set j's tap t sent and not yet received on card 0
+    cudaEvent_t tap_ev_[3][kDsTargets] = {};   // card 1: set j's tap t crossed (two sets only)
+    bool tap_pend_[3][kDsTargets] = {};        // set j's tap t sent and not yet received on card 0
     int32_t* routed_ids_ = nullptr;   // page-locked: a short chunk's pairs' expert ids, as the router chose them
     std::vector<uint8_t> routed_;     // [slot] whether a pair of the chunk routes to it
     std::vector<int> next_spill_;     // [step] the next step whose layer has RAM experts (-1: none)
