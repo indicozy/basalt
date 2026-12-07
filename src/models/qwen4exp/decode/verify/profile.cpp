@@ -1,3 +1,4 @@
+#include "basalt/core/on_device.hpp"
 #include "basalt/core/device_copy.hpp"
 #include "common.hpp"
 #include "basalt/core/load_progress.hpp"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <set>
 #include <string>
 #include <utility>
@@ -249,6 +251,13 @@ std::string DecodeEvents::report() {
     return out;
 }
 
+namespace {
+// a gap between two stamps (ns); 0 when either is missing or out of order (same rule as collect_profile's gap)
+double dst_gap(unsigned long long to, unsigned long long from) {
+    return (from != 0 && to != 0 && to >= from) ? (double) (to - from) : 0.0;
+}
+}  // namespace
+
 void Verifier::collect_profile() {
     const ModelGeometry& g = *g_;
     basalt::core::device_copy(prof_h_.data(), prof_, prof_h_.size() * 8, cudaMemcpyDeviceToHost);
@@ -259,6 +268,8 @@ void Verifier::collect_profile() {
     const auto gap = [](unsigned long long to, unsigned long long from) {
         return (from != 0 && to != 0 && to >= from) ? (double) (to - from) : 0.0;
     };
+    double dst_snap[2][kProfPer];
+    if (dst_on_) std::memcpy(dst_snap, prof_sum_, sizeof dst_snap);   // the stage timer: this window's deltas
     for (int64_t l = 0; l < L; ++l) {
         const int kind = is_qsa_layer(g, l) ? 1 : 0;
         unsigned long long prev = at(l, 0);
@@ -278,9 +289,12 @@ void Verifier::collect_profile() {
         }
     }
     prof_sum_[0][26] += gap(at(L, 1), at(L, 0));
+    if (dst_on_) dst_collect(dst_snap);
     prof_graph0_ += gap(at(0, 0), at(L, 2));
     DecodeGaps& dg = decode_gaps();
-    if (dg.draft_end != 0 && at(0, 0) > dg.draft_end) {
+    // one stage only (no split): the draft's own handoff; under a split the stage timer owns the draft's span
+    const bool one_card = lb_ == 0 && next_ == nullptr;
+    if ((!dst_on_ || one_card) && dg.draft_end != 0 && at(0, 0) > dg.draft_end) {
         dg.d2v += (double) (at(0, 0) - dg.draft_end);
         ++dg.n_d2v;
         dg.hms[28] += gap(at(L, 4), at(L, 3)) / 1e6;          // the commit's GPU span
@@ -289,8 +303,119 @@ void Verifier::collect_profile() {
     }
     dg.verify_prev_end = at(L, 1);
     dg.draft_end = 0;
-    dg.verify_end = at(L, 1);
+    dg.verify_end = (dst_on_ && !one_card) ? 0 : at(L, 1);
     ++prof_windows_;
+}
+
+// The stage timer (--profile with the split): one window's column sums from the stamps, committed one window late so
+// the cycle (window begin to the next window's begin) is known. Ns in the sums; print divides by 1e6 and dst_n_.
+void Verifier::dst_collect(const double (&snap)[2][kProfPer]) {
+    if (!dst_on_) return;
+    const int64_t L = g_->n_layers;
+    auto at = [&](int64_t l, int i) { return prof_h_[(size_t) (l * kProfPer + i)]; };
+    double c[kDstCols] = {};
+    for (int k = 0; k < 2; ++k) {   // k 0: GDN layers, 1: QSA layers
+        auto d = [&](int i) { return prof_sum_[k][i] - snap[k][i]; };
+        if (k == 0) {
+            for (int i = 1; i <= 16; ++i) c[kDstLattn] += d(i);
+            c[kDstLattn] += d(27) + d(28) + d(29);
+            c[kDstHead] += d(26);
+        } else {
+            c[kDstScan] += d(10) + d(11);
+            for (int i = 1; i <= 9; ++i) c[kDstSattn] += d(i);
+            c[kDstSattn] += d(12) + d(13) + d(14) + d(16) + d(27) + d(28) + d(29);
+        }
+        c[kDstMoe] += d(17) + d(18) + d(20) + d(22) + d(24);
+        c[kDstMoeCpu] += d(23);
+        c[kDstRing] += d(19) + d(21);
+    }
+    const bool earlier = next_ != nullptr;
+    c[kDstGraph] = dst_gap(earlier ? at(L, 10) : at(L, 1), at(L, 2));
+    c[kDstHop] = dst_gap(at(L, 7), at(L, 6)) + dst_gap(at(L, 10), at(L, 8));
+    c[kDstHopwait] = dst_gap(at(L, 6), at(L, 5));
+    // the draft and relay spans come from the first stage only; they belong to the window in flight (pending)
+    DecodeGaps& dg = decode_gaps();
+    if (lb_ == 0) {
+        dst_pend_[kDstDraft] += dg.dst_draft;
+        dst_pend_[kDstRelay] += dg.dst_relay;
+        dg.dst_draft = dg.dst_relay = 0;
+    }
+    const unsigned long long begin = at(L, 9);
+    if (dst_pend_ok_ && dst_prev_begin_ != 0) {
+        const double cycle = dst_gap(begin, dst_prev_begin_);   // the pending window's cycle
+        if (cycle > 0) {
+            for (int i = 0; i < kDstCols; ++i) dst_sum_[i] += dst_pend_[i];
+            dst_cycle_ += cycle;
+            const int r = (int) std::min<int64_t>(std::max<int64_t>(dst_pend_T_, 1), 16);
+            dst_cycle_rows_[r] += cycle;
+            ++dst_n_rows_[r];
+            ++dst_n_;
+            dst_rows_ += dst_pend_T_;
+            dst_keys_ += dst_pend_pos0_ + dst_pend_T_;
+        }
+    }
+    // this window becomes the pending one
+    for (int i = 0; i < kDstCols; ++i) dst_pend_[i] = c[i];
+    dst_pend_T_ = fl_.T;
+    dst_pend_pos0_ = fl_.pos0;
+    dst_pend_ok_ = fl_.pos0 > 0;
+    dst_prev_begin_ = begin;
+}
+
+// Per stage, the chain from this one on: a gpu stamp at the window's begin on each card's stream (the cycle clock).
+void Verifier::dst_begin() {
+    if (!dst_on_) return;
+    for (Verifier* v = this; v; v = v->next_) {
+        basalt::core::OnDevice on(v->device_);
+        basalt::kernels::gpu_stamp(v->prof_, (int) (g_->n_layers * kProfPer + 9), v->cs_);
+    }
+}
+
+void Verifier::dst_report(int64_t every) {
+    if (!dst_on_) return;
+    if (every == 1)   // a new request: the last window's cycle would span the idle gap and the prompt read, drop it
+        for (Verifier* v = this; v; v = v->next_) {
+            v->dst_pend_ok_ = false;
+            v->dst_prev_begin_ = 0;
+        }
+    if (dst_n_ < every || dst_n_ == 0) return;
+    for (Verifier* v = this; v; v = v->next_) {
+        v->dst_print();
+        for (double& s : v->dst_sum_) s = 0;
+        for (double& s : v->dst_cycle_rows_) s = 0;
+        for (int64_t& n : v->dst_n_rows_) n = 0;
+        v->dst_cycle_ = 0;
+        v->dst_n_ = v->dst_rows_ = v->dst_keys_ = 0;
+    }
+}
+
+void Verifier::dst_print() {
+    if (!dst_on_ || dst_n_ == 0) return;
+    const double n = (double) dst_n_;
+    auto ms = [&](double ns) { return ns / 1e6 / n; };
+    const double* s = dst_sum_;
+    const double graph = s[kDstGraph], hopwait = s[kDstHopwait], ring = s[kDstRing], hop = s[kDstHop];
+    const double busy = graph - hopwait - ring + s[kDstDraft] + s[kDstRelay];
+    const double idle = dst_cycle_ - busy;
+    const double other = graph - (s[kDstScan] + s[kDstSattn] + s[kDstLattn] + s[kDstMoe] + s[kDstMoeCpu] + ring + s[kDstHead]) - hop - hopwait;
+    const long long keys_k = (long long) (dst_keys_ / dst_n_ / 1000);
+    basalt::log::info("basalt serve",
+                      "decode stages cuda%d L%lld-%lld: scan %.2f sattn %.2f lattn %.2f moe %.2f moe_cpu %.2f ring %.2f "
+                      "hop %.2f hopwait %.2f head %.2f draft %.2f relay %.2f other %.2f idle %.2f "
+                      "(cycle %.2f ms, graph %.2f ms, %lld windows, keys %lldk, rows %.2f)",
+                      device_, (long long) lb_, (long long) (le_ - 1), ms(s[kDstScan]), ms(s[kDstSattn]), ms(s[kDstLattn]),
+                      ms(s[kDstMoe]), ms(s[kDstMoeCpu]), ms(ring), ms(hop), ms(hopwait), ms(s[kDstHead]), ms(s[kDstDraft]),
+                      ms(s[kDstRelay]), ms(other), ms(idle), ms(dst_cycle_), ms(graph), (long long) dst_n_, keys_k,
+                      (double) dst_rows_ / n);
+    std::string rows;
+    for (int r = 1; r <= 16; ++r) {
+        if (dst_n_rows_[r] == 0) continue;
+        char b[64];
+        std::snprintf(b, sizeof b, " %d:%.2fms/%lld", r, dst_cycle_rows_[r] / 1e6 / (double) dst_n_rows_[r],
+                      (long long) dst_n_rows_[r]);
+        rows += b;
+    }
+    basalt::log::info("basalt serve", "decode stages cuda%d by rows:%s", device_, rows.c_str());
 }
 
 }  // namespace basalt::core

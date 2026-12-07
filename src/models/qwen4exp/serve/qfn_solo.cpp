@@ -81,6 +81,7 @@ Result QfnEngine::solo_window(int b, const basalt::model::DecodeRequest& r) {
     std::string e;
     if (r.n_tokens < 1 || r.n_tokens > MR) return {Status::Error, "a window of " + std::to_string(r.n_tokens) + " rows"};
     if (!df_rings(b, e)) return {kv_short ? Status::Refused : Status::Error, e};
+    if (r.pos == 0) ver.dst_report(1);
     if (r.pos == 0 && (!commit_settle(e) || !ver.wait_commit(e) || !zero_slot(b, e))) return {Status::Error, e};
     if (r.pos == 0 && solo_bound_ != nullptr && solo_bound_ != &ss) make_view(*solo_bound_, b);   // (zeroed: the view's PLE window too)
     if (bslot_ss.empty()) {   // a start without slots has no round to run these
@@ -137,6 +138,7 @@ Result QfnEngine::solo_window(int b, const basalt::model::DecodeRequest& r) {
             if (!solo_early_ && solo_early_err_.empty()) solo_early_err_ = "dflash2: the early commit failed";
         });
     }
+    ver.dst_begin();
     const bool ran = ver.run(r.n_tokens, r.tokens, r.pos, win_pool_fn, win_pool_user, solo_out, e);
     ver.set_taps_hook(nullptr);
     if (!ran || drive.d.failed) {
@@ -144,6 +146,7 @@ Result QfnEngine::solo_window(int b, const basalt::model::DecodeRequest& r) {
         return {Status::Error, e};
     }
     if (!solo_early_err_.empty()) return {Status::Error, solo_early_err_};
+    ver.dst_report(64);
     solo_T_ = r.n_tokens;
     solo_pos_ = r.pos;
     solo_own_ = r.drawn_drafts;

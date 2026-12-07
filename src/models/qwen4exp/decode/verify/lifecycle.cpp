@@ -298,12 +298,13 @@ bool Verifier::init(const WeightTable& wt, const ModelGeometry& g, SessionState&
         if (cudaMalloc((void**) &link_st_, nst * 8) != cudaSuccess) { link_st_ = nullptr; (void) cudaGetLastError(); }
         else cudaMemset(link_st_, 0, nst * 8);
     }
-    prof_on_ = diagnostics().profile;
+    dst_on_ = diagnostics().stage_timing;
+    prof_on_ = diagnostics().profile || dst_on_;
     if (prof_on_) decode_gaps().host_on = true;
     if (next_ == nullptr && exp_flag("host_ev", 0) != 0) decode_events().enable(4000);
     if (prof_on_) {
-        const size_t np = (size_t) g.n_layers * kProfPer + 8;
-        if (cudaMalloc((void**) &prof_, np * 8) != cudaSuccess) { prof_on_ = false; prof_ = nullptr; cudaGetLastError(); }
+        const size_t np = (size_t) g.n_layers * kProfPer + 16;
+        if (cudaMalloc((void**) &prof_, np * 8) != cudaSuccess) { prof_on_ = false; dst_on_ = false; prof_ = nullptr; cudaGetLastError(); }
         else { cudaMemset(prof_, 0, np * 8); prof_h_.assign(np, 0); }
     }
     Bump real;

@@ -351,8 +351,9 @@ bool MtpDrafter::load(const MtpFiles& files, const ModelGeometry& g, SessionStat
             }
         }
     }
-    if (basalt::core::diagnostics().profile && cudaMalloc((void**) &gstamp_, 16) == cudaSuccess)
-        cudaMemset(gstamp_, 0, 16);
+    if ((basalt::core::diagnostics().profile || basalt::core::diagnostics().stage_timing) && cudaMalloc((void**) &gstamp_, 32) == cudaSuccess)
+        cudaMemset(gstamp_, 0, 32);
+    dst_ = basalt::core::diagnostics().stage_timing && gstamp_ != nullptr;
     const double files_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_files).count();
     basalt::log::info("basalt mtp", "draft layer loaded, %.0f MiB of VRAM (experts %.0f, dense %.0f), files read in %.2f s (%.0f MiB/s)",
                  (double) vram_ / 1048576.0, (double) g.n_expert * basalt::kernels::cpu::q2_blob_bytes(g.n_embd, g.n_ff) / 1048576.0,

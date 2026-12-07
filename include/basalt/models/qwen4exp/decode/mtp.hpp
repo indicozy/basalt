@@ -394,7 +394,8 @@ private:
     void* top_scratch_ = nullptr;   ///< the head's fused argmax partials
     uint8_t* proxy_ = nullptr;      ///< a 2-bit copy of the draft head's leading rows (n_tier1_), for the two-stage argmax
     void* proxy_scratch_ = nullptr;
-    unsigned long long* gstamp_ = nullptr;   ///< --profile: the round's first and the draft's last GPU time
+    unsigned long long* gstamp_ = nullptr;   ///< --profile: the round's first and the draft's last GPU time; 2,3 = the relay's span (stage timer)
+    bool dst_ = false;   ///< --diag-stage-timing: the relay and draft spans are stamped and read
     FileRange draft_vocab_;   ///< the draft head's token subset, when the files have one
     int64_t window_ = 0;        // attention over the last window_ cells (0 = every cell)
     int64_t prompt_len_ = 0;

@@ -11,11 +11,13 @@ bool MtpDrafter::draft(int T, const int32_t* tokens, int64_t p, int a, int32_t* 
                        float* probs, int* n_drafts) {
     if (relay_src_ != nullptr && T >= 1 && T <= max_t_) {
         const OnDevice on_device(device_);
+        if (dst_ && gstamp_ != nullptr) basalt::kernels::gpu_stamp(gstamp_, 2, cs_);   // stage timer: the relay's span starts
         if (cudaMemcpyAsync(own_R_, relay_src_, (size_t) T * (size_t) (g_->hc * g_->n_embd) * sizeof(float),
                             cudaMemcpyDeviceToDevice, cs_) != cudaSuccess) {
             err = "mtp: relaying the window rows failed";
             return false;
         }
+        if (dst_ && gstamp_ != nullptr) basalt::kernels::gpu_stamp(gstamp_, 3, cs_);   // ... and ends
     }
     return draft_rows(T, tokens, p, a, drafts, err, probs, n_drafts);
 }
@@ -171,8 +173,8 @@ bool MtpDrafter::draft_rows(int T, const int32_t* tokens, int64_t p, int a, int3
     if (n_drafts) *n_drafts = n;
     decode_gaps().mark(9);
     if (gstamp_ != nullptr) {   // --profile: the GPU's idle time before the round and the draft's span
-        unsigned long long st[2] = {0, 0};
-        basalt::core::device_copy(st, gstamp_, 16, cudaMemcpyDeviceToHost);
+        unsigned long long st[4] = {0, 0, 0, 0};
+        basalt::core::device_copy(st, gstamp_, 32, cudaMemcpyDeviceToHost);
         DecodeGaps& dg = decode_gaps();
         if (dg.verify_end != 0 && st[0] > dg.verify_end && st[1] > st[0]) {
             dg.v2d += (double) (st[0] - dg.verify_end);
@@ -180,6 +182,9 @@ bool MtpDrafter::draft_rows(int T, const int32_t* tokens, int64_t p, int a, int3
             ++dg.n_v2d;
         }
         dg.draft_end = st[1];
+        if (dst_ && st[1] > st[0]) dg.dst_draft += (double) (st[1] - st[0]);
+        if (dst_ && st[3] > st[2]) dg.dst_relay += (double) (st[3] - st[2]);
+        if (dst_) cudaMemsetAsync(gstamp_ + 2, 0, 16, cs_);   // a round without the relay must not count this span again
     }
     decode_gaps().mark(10);
     ms_draft += ms_since(t0);

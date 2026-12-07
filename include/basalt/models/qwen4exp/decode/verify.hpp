@@ -70,6 +70,7 @@ struct VerifyHits {
 struct DecodeGaps {
     unsigned long long verify_end = 0, draft_end = 0, verify_prev_end = 0;
     double v2d = 0, d2v = 0, draft_gpu = 0;
+    double dst_draft = 0, dst_relay = 0;   // stage timer: the drafter's draft and relay spans (ns), drained by stage 0
     long long n_v2d = 0, n_d2v = 0;
     // host time between marks on the decode loop's path (mark(i) adds the time since the last mark to hms[i])
     bool host_on = false;
@@ -111,6 +112,8 @@ DecodeEvents& decode_events();
 
 class Verifier {
 public:
+    void dst_begin();   // --diag-stage-timing: stamps each stage's GPU clock at the window's start
+    void dst_report(int64_t every);   // --diag-stage-timing: prints every `every` windows (1 = a new request), then resets
     /// Called before a batch window's graphs are captured (they take device memory): the engine makes `bytes` of room above
     /// its reserve, as the elastic KV does, or says why not. Null: no room is made.
     std::function<bool(uint64_t bytes, std::string& err)> graph_room;
@@ -627,6 +630,7 @@ private:
     static constexpr int kProfPer = 33;              // stamps per layer (32 left the hc-read second
                                       // half's up-stamp at slot 32 = the next layer's slot 0: D8)
     bool prof_on_ = false;
+    bool dst_on_ = false;   // --diag-stage-timing: the stage timer (also turns prof_ on)
     /// Batch windows' staged copies timed on the GPU (two stamps a layer, written around the copy when it runs inline) and the link rate they imply.
     unsigned long long* link_st_ = nullptr;
     double link_gbps_ = 18.0;
@@ -634,6 +638,19 @@ private:
     unsigned long long* prof_ = nullptr;              // device: n_layers * kProfPer + 4 stamps
     std::vector<unsigned long long> prof_h_;
     double prof_sum_[2][kProfPer] = {};   // [GDN / QSA layers][stage]
+    // stage timer (dst_on_): per-window columns, the pending window and the cycle
+    enum DstCol { kDstScan, kDstSattn, kDstLattn, kDstMoe, kDstMoeCpu, kDstRing, kDstHead, kDstHop, kDstHopwait, kDstDraft, kDstRelay, kDstGraph, kDstCols };
+    double dst_sum_[kDstCols] = {};
+    double dst_pend_[kDstCols] = {};
+    int64_t dst_pend_T_ = 0, dst_pend_pos0_ = 0;
+    bool dst_pend_ok_ = false;
+    unsigned long long dst_prev_begin_ = 0;
+    double dst_cycle_ = 0;
+    int64_t dst_n_ = 0, dst_rows_ = 0, dst_keys_ = 0;
+    double dst_cycle_rows_[17] = {};
+    int64_t dst_n_rows_[17] = {};
+    void dst_collect(const double (&snap)[2][kProfPer]);   // one window's columns from the prof_sum_ deltas
+    void dst_print();   // this stage's two report lines
     int64_t prof_windows_ = 0;
 
     const WeightTable* wt_ = nullptr;

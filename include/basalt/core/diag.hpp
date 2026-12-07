@@ -12,7 +12,7 @@ struct Diag {
     bool wait_stats = false;   ///< --wait-stats: the MoE tail's wait counters, one report per 200 windows
     bool decode_timing = false;   ///< --decode-timing: the per-request decode timing line
     bool prompt_timing = false;   ///< --prompt-timing: one engine-log line per prompt chunk and a tally per prompt read (flag-only syncs)
-    bool stage_timing = false;    ///< --diag-stage-timing: per-stage GPU timeline of each split prompt read (idle gaps per card and stage)
+    bool stage_timing = false;    ///< --diag-stage-timing: per-stage GPU timeline of each split prompt read (idle gaps per card and stage); also the qwen4exp serve solo window stage timer
     int split_pipeline = 2;       ///< --split-pipeline[=rolling|paired|off]: 0 off, 1 paired (two prompt chunks in flight, a second chunk set), 2 rolling (default; keeps both cards busy; reads act only on a two-card layer split)
     bool split_kv_decode = false;   ///< --split-kv-decode: decode windows scan deep nvfp4 full layers on both cards of a layer split (bit-identical; default off)
     int64_t split_kv_decode_min_keys = 65536;   ///< --split-kv-decode-min-keys N: below N keys the owner card scans alone (at least 4096)
