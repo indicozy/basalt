@@ -148,13 +148,17 @@ bool Engine::round_begin(int running, std::string& e) {
 // tables and the card-0 stage; s1 runs the stages after it (the chain's tail) and the counters.
 bool Engine::slot_windows(Session* const* ss, const basalt::model::DecodeRequest* reqs, int n, std::string& e) {
     WinArgs w;
-    return slot_windows_s0(ss, reqs, n, w, e) && slot_windows_s1(w, e);
+    return slot_windows_s0(ss, reqs, n, 0, w, e) && slot_windows_s1(w, e);
 }
 
-bool Engine::slot_windows_s0(Session* const* ss, const basalt::model::DecodeRequest* reqs, int n, WinArgs& w, std::string& e) {
+bool Engine::slot_windows_s0(Session* const* ss, const basalt::model::DecodeRequest* reqs, int n, int c, WinArgs& w, std::string& e) {
     constexpr int MR = basalt::kernels::kVerifyMaxT;
     solo_leave(e);
+    // both chains settle: the other chain's open commit must land before this window reads the slot state
     if (!commit_settle(e)) return false;
+    cur_chain_ = c & 1;
+    w.chain = c & 1;
+    Chain& ch = chain(c);
     int* const slots = w.slots;
     int* const lens = w.lens;
     int64_t* const pos = w.pos;
@@ -195,7 +199,7 @@ bool Engine::slot_windows_s0(Session* const* ss, const basalt::model::DecodeRequ
                     sp.q_n = dflash2.config().top_k;
                 }
             }
-            ver.set_slot_sampling(s.b_, sp);
+            ch.v0->set_slot_sampling(s.b_, sp);
         }
         lens[i] = r.n_tokens;
         pos[i] = r.pos;
@@ -227,7 +231,7 @@ bool Engine::slot_windows_s0(Session* const* ss, const basalt::model::DecodeRequ
             return false;
         }
     }
-    ver.set_batch_history(pen_h > 0 ? d_hist : nullptr, pen_h);
+    ch.v0->set_batch_history(pen_h > 0 ? d_hist : nullptr, pen_h);
     drive.d.layers = 0;
     drive.d.experts = 0;
     drive.d.failed = false;
@@ -235,7 +239,7 @@ bool Engine::slot_windows_s0(Session* const* ss, const basalt::model::DecodeRequ
     w.n = n;
     w.R = R;
     w.w0 = Clock::now();
-    if (!ver.run_slot_segs_one(slots, lens, n, tok, pos, win_pool_fn, win_pool_user, win_out, e)) {
+    if (!ch.v0->run_slot_segs_one(slots, lens, n, tok, pos, win_pool_fn, win_pool_user, ch.out, e)) {
         if (drive.d.failed && drive.d.fail) e = drive.d.fail;
         return false;
     }
@@ -245,9 +249,10 @@ bool Engine::slot_windows_s0(Session* const* ss, const basalt::model::DecodeRequ
 // The chain's tail: each stage after the card-0 one runs its window, one after the other, into the same picks.
 bool Engine::slot_windows_s1(WinArgs& w, std::string& e) {
     bool ok = true;
-    for (basalt::core::Verifier* v = &ver; ok && v->continues();) {
+    Chain& ch = chain(w.chain);
+    for (basalt::core::Verifier* v = ch.v0; ok && v->continues();) {
         basalt::core::Verifier* nx = v->next_stage();
-        ok = nx->run_slot_segs_one(w.slots, w.lens, w.n, w.tok, w.pos, win_pool_fn, v->next_user(), win_out, e);
+        ok = nx->run_slot_segs_one(w.slots, w.lens, w.n, w.tok, w.pos, win_pool_fn, v->next_user(), ch.out, e);
         v = nx;
     }
     if (!ok || drive.d.failed) {
@@ -257,8 +262,8 @@ bool Engine::slot_windows_s1(WinArgs& w, std::string& e) {
     if (loan_return_.state.active()) ++loan_return_.windows;
     const int R = w.R;
     const int n = w.n;
-    win_rows = R;
-    win_segs = n;
+    ch.rows = R;
+    ch.segs = n;
     measure_link();
     bt_run += std::chrono::duration<double, std::milli>(Clock::now() - w.w0).count();
     ++bt_windows;
@@ -269,9 +274,9 @@ bool Engine::slot_windows_s1(WinArgs& w, std::string& e) {
 
 void Engine::measure_link() {
     const std::vector<int32_t>& fg = drive.d.fetch_groups;
-    if (o.reproducible || fg.empty() || win_rows <= (ver.dm_rows() > 0 ? ver.dm_rows() : basalt::kernels::kVerifyDmMaxT)) return;   // only the host-planned windows copy inline
+    if (o.reproducible || fg.empty() || cur().rows <= (cver().dm_rows() > 0 ? cver().dm_rows() : basalt::kernels::kVerifyDmMaxT)) return;   // only the host-planned windows copy inline
     std::vector<unsigned long long> st;
-    if (!ver.link_stamps(st)) return;
+    if (!cver().link_stamps(st)) return;
     const auto& lay = basalt::kernels::cpu::expert_layout();
     double bytes = 0.0, ns = 0.0;
     for (size_t l = 0; l < fg.size() && 2 * l + 1 < st.size(); ++l) {
@@ -288,10 +293,15 @@ void Engine::measure_link() {
 
 // The last window's commit, when it ran beside the drafts, lands (once).
 bool Engine::commit_settle(std::string& e) {
-    if (!commit_open) return true;
-    commit_open = false;
+    return commit_settle(0, e) && commit_settle(1, e);
+}
+
+bool Engine::commit_settle(int c, std::string& e) {
+    Chain& ch = chain(c);
+    if (!ch.commit_open) return true;
+    ch.commit_open = false;
     const Clock::time_point c0 = Clock::now();
-    const bool ok = ver.commit_slots_end(e);
+    const bool ok = ch.v0->commit_slots_end(e);
     bt_commit += std::chrono::duration<double, std::milli>(Clock::now() - c0).count();
     return ok;
 }
