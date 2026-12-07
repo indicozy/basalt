@@ -11,7 +11,7 @@ struct Diag {
     bool wait_stats = false;   ///< --wait-stats: the MoE tail's wait counters, one report per 200 windows
     bool decode_timing = false;   ///< --decode-timing: the per-request decode timing line
     bool prompt_timing = false;   ///< --prompt-timing: one engine-log line per prompt chunk and a tally per prompt read (flag-only syncs)
-    bool split_pipeline = false;  ///< --split-pipeline: two-card split runs two prompt chunks in flight (experimental; a second chunk set)
+    int split_pipeline = 0;       ///< --split-pipeline[=paired|rolling]: 0 off, 1 paired (two prompt chunks in flight, a second chunk set), 2 rolling (experimental, two cards)
     bool gap_warnings = false;      ///< --gap-warnings[=N|all]: a warning line per decode gap over N ms (50), rate-limited; all: no per-slot limit
     double gap_warnings_bar_ms = 50;
     bool gap_warnings_all = false;

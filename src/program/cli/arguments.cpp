@@ -159,8 +159,19 @@ std::optional<int> parse_options(int argc, char** argv, CommonOptions& o, const 
         else if (a == "--prompt-timing") {
             basalt::core::diagnostics().prompt_timing = true;
         }
-        else if (a == "--split-pipeline") {
-            basalt::core::diagnostics().split_pipeline = true;
+        else if (a == "--split-pipeline" || a.rfind("--split-pipeline=", 0) == 0) {
+            const bool eq = a != "--split-pipeline";   // --split-pipeline=VALUE
+            std::string v = eq ? a.substr(17) : std::string("paired");   // bare flag: paired
+            if (!eq && i + 1 < argc) {   // the server splits --flag=VALUE into two words: consume the next only when it names a mode
+                const std::string nx = argv[i + 1];
+                if (nx == "paired" || nx == "rolling") { v = nx; ++i; }
+            }
+            if (v == "paired") basalt::core::diagnostics().split_pipeline = 1;
+            else if (v == "rolling") basalt::core::diagnostics().split_pipeline = 2;
+            else {
+                basalt::log::error("basalt", "--split-pipeline: =paired or =rolling");
+                return 2;
+            }
         }
         else if (a == "--trace-ring" || a.rfind("--trace-ring=", 0) == 0) {
             const bool eq = a.size() > 12 && a[12] == '=';   // the value after the =
