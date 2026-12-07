@@ -1215,6 +1215,119 @@ void test_attention_window() {
         }
 }
 
+// Two-card striped scan (kvd1): the owner scans slices 32..63 from its full cache, the peer scans slices 0..31 from a
+// compact mirror of the even 2048-key pages, on card 1 when two cards are visible (else card 0). Every (row, head,
+// slice) partial must equal attention_decode's, bit for bit.
+template <class T> T* dev_on(int d, const std::vector<T>& h) {
+    cudaSetDevice(d);
+    T* p = nullptr;
+    cudaMalloc(&p, h.size() * sizeof(T));
+    cudaMemcpy(p, h.data(), h.size() * sizeof(T), cudaMemcpyHostToDevice);
+    return p;
+}
+void test_stripe_partials() {
+    constexpr int kSlices = 64, kPeerSlices = 32;
+    int nd = 0;
+    cudaGetDeviceCount(&nd);
+    const int peer = nd >= 2 ? 1 : 0;
+    const int Ns[] = {4112, 5000, 70000, 200000};
+    const int Rs[] = {1, 3, 8, 16};
+    const size_t cb = (size_t) kKvHeads * kv_bytes(kNvfp4);   // one NVFP4 cell: kKvHeads rows
+    for (const int N : Ns) {
+        const std::vector<uint8_t> kc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 0.6f), vc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 1.0f);
+        const size_t cells = (size_t) (((N + 4095) >> 12) << 11);
+        std::vector<uint8_t> mk(cells * cb, 0xa5), mv(cells * cb, 0xa5);
+        for (int key = 0; key < N; ++key) {
+            if ((key >> 11) & 1) continue;
+            const size_t dst = (size_t) (((key >> 12) << 11) | (key & 2047));
+            std::memcpy(&mk[dst * cb], &kc[(size_t) key * cb], cb);
+            std::memcpy(&mv[dst * cb], &vc[(size_t) key * cb], cb);
+        }
+        for (const int R : Rs) {
+            std::vector<int> pos(R);
+            for (int r = 0; r < R; ++r) pos[r] = N - R + r;
+            const std::vector<float> qh = randn((size_t) R * kHeads * kHeadDim), rh = randn((size_t) R * kHeads * kRel);
+            const std::vector<float> sh = randn((size_t) R * kHeads), th = randn((size_t) kRel * kExtent, 0.3f);
+            const size_t scr_bytes = attention_decode_scratch(R, N), nf = scr_bytes / sizeof(float);
+
+            // Reference (today's one-card launch) and the owner's half, on card 0.
+            cudaSetDevice(0);
+            uint8_t* dkc = dev(kc);
+            uint8_t* dvc = dev(vc);
+            AttnArgs a;
+            a.q = dev(qh); a.r = dev(rh); a.sink = dev(sh); a.rel_table = dev(th); a.pos = dev(pos);
+            a.k_cache = dkc; a.v_cache = dvc; a.cap = N;
+            kv_set(kNvfp4, a);
+            a.window = 0; a.gate = nullptr; a.q8 = nullptr; a.min_full_keys = N - R + 1;
+            void* scrA = zeros<uint8_t>(scr_bytes);
+            float* outA = zeros<float>((size_t) R * kHeads * kHeadDim);
+            attention_decode(a, R, N, scrA, outA, nullptr);
+            AttnArgs ao = a;
+            ao.slice_lo = kPeerSlices; ao.slice_n = kSlices - kPeerSlices; ao.compact = false;
+            void* scrO = zeros<uint8_t>(scr_bytes);
+            attention_stripe_scan(ao, R, N, scrO, nullptr);
+
+            // The peer's half: its own copies of everything, on `peer`.
+            cudaSetDevice(peer);
+            float* pq = dev_on(peer, qh); float* pr = dev_on(peer, rh); float* ps = dev_on(peer, sh); float* pt = dev_on(peer, th);
+            int* pp = dev_on(peer, pos);
+            uint8_t* pmk = dev_on(peer, mk);
+            uint8_t* pmv = dev_on(peer, mv);
+            void* scrP = nullptr;
+            cudaMalloc(&scrP, scr_bytes);
+            cudaMemset(scrP, 0, scr_bytes);
+            AttnArgs ap = a;
+            ap.q = pq; ap.r = pr; ap.sink = ps; ap.rel_table = pt; ap.pos = pp;
+            ap.k_cache = pmk; ap.v_cache = pmv; ap.cap = (int64_t) cells; ap.compact = true;
+            ap.slice_lo = 0; ap.slice_n = kPeerSlices;
+            attention_stripe_scan(ap, R, N, scrP, nullptr);
+            cudaDeviceSynchronize();
+            std::vector<uint8_t> scrP_h(scr_bytes);
+            cudaMemcpy(scrP_h.data(), scrP, scr_bytes, cudaMemcpyDeviceToHost);
+            cudaFree(pq); cudaFree(pr); cudaFree(ps); cudaFree(pt); cudaFree(pp); cudaFree(pmk); cudaFree(pmv); cudaFree(scrP);
+            cudaSetDevice(0);
+
+            cudaDeviceSynchronize();
+            const std::vector<float> fA = host(static_cast<const float*>(scrA), nf), fO = host(static_cast<const float*>(scrO), nf);
+            std::vector<float> fP(nf);
+            std::memcpy(fP.data(), scrP_h.data(), scr_bytes);
+            bool same = true;
+            const size_t acc0 = (size_t) R * kHeads * kSlices * 2;
+            for (int r = 0; r < R; ++r)
+                for (int h = 0; h < kHeads; ++h)
+                    for (int sl = 0; sl < kSlices; ++sl) {
+                        const size_t slot = ((size_t) r * kHeads + h) * kSlices + sl;
+                        const float* src = sl < kPeerSlices ? fP.data() : fO.data();
+                        same = same && std::memcmp(&src[slot * 2], &fA[slot * 2], 2 * sizeof(float)) == 0;
+                        same = same && std::memcmp(&src[acc0 + slot * 128], &fA[acc0 + slot * 128], 128 * sizeof(float)) == 0;
+                    }
+            char tag[96];
+            std::snprintf(tag, sizeof tag, "stripe_partials (%d rows, %d keys, %d card(s))", R, N, nd >= 2 ? 2 : 1);
+            std::printf("%-46s %s\n", tag, same ? "bitwise = one card" : "FAIL");
+            failures += !same;
+
+            if (N == Ns[0] && R == Rs[0]) {
+                bool g1 = false, g2 = false;
+                try {
+                    AttnArgs g = a;
+                    g.slice_n = kPeerSlices;
+                    attention_decode(g, R, N, scrA, outA, nullptr);
+                } catch (const std::invalid_argument&) { g1 = true; }
+                try {
+                    AttnArgs g = ao;
+                    g.min_full_keys = 4000;
+                    attention_stripe_scan(g, R, N, scrO, nullptr);
+                } catch (const std::invalid_argument&) { g2 = true; }
+                const bool ok = g1 && g2;
+                std::printf("%-46s %s\n", "stripe_guard", ok ? "throws" : "FAIL");
+                failures += !ok;
+            }
+            cudaFree(const_cast<float*>(a.q)); cudaFree(const_cast<float*>(a.r)); cudaFree(const_cast<float*>(a.sink)); cudaFree(const_cast<float*>(a.rel_table)); cudaFree(const_cast<int32_t*>(a.pos));
+            cudaFree(dkc); cudaFree(dvc); cudaFree(scrA); cudaFree(outA); cudaFree(scrO);
+        }
+    }
+}
+
 void test_post_attn() {
     for (bool boundary : {false, true}) {
         for (bool mix_only : {false, true}) {
@@ -2546,6 +2659,7 @@ int main(int argc, char** argv) {
     test_controllers();
     test_decode_prepare();
     test_attention_window();
+    test_stripe_partials();
     test_post_attn();
     test_expert_prefetch();
     test_l2_fill();

@@ -158,6 +158,9 @@ struct AttnArgs {
     void* q8 = nullptr;                ///< set: the (gated) output also as q8_1 blocks, [rows][kHeads * kHeadDim / 32]
     Segments seg;                      ///< a batch window's: each segment's caches
     int64_t min_full_keys = 0;          ///< proven lower bound for all rows, or zero; skips the shallow split launch
+    int slice_lo = 0;                  ///< stripe: first slice this launch scans
+    int slice_n = 0;                   ///< stripe: slices this launch scans; 0 = all (today's launch)
+    bool compact = false;              ///< stripe: k_cache/v_cache hold only the even 2048-key pages, packed
 };
 /// The kernels' shared-memory opt-ins are per device (a layer split runs them on two cards): the current device's index
 /// into their flags, below kOptInDevices.
@@ -172,6 +175,10 @@ size_t attention_decode_scratch(int rows, int64_t max_keys);
 /// window), with exp(sink[r][h]) beside them in the softmax's denominator. `max_keys` bounds the keys any row reads (it
 /// sizes the launch only: a row's keys split in slices fixed by its own key count). `out` may be null when q8 is set.
 void attention_decode(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, float* out, void* stream);
+/// The scan half of attention_decode for slices [a.slice_lo, a.slice_lo + a.slice_n) only: writes those slices' partials
+/// into `scratch` (attention_decode's layout, attention_decode_scratch(rows, max_keys) bytes) and does not merge.
+/// NVFP4 full caches only, 4096+ keys in every row (a.min_full_keys). Runs on the current device.
+void attention_stripe_scan(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, void* stream);
 
 /// Initialize the INT8 MMA plans and the INT8 slice count for the current device during model load.
 void attention_decode_int8_init();

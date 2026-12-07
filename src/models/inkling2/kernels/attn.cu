@@ -479,7 +479,7 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
     bk::pdl_launch_dependents();
 
     const int tid = threadIdx.x, warp = tid >> 5, lane = tid & 31, g = lane >> 2, c = lane & 3;
-    const int kvh = blockIdx.y, s = blockIdx.z;
+    const int kvh = blockIdx.y, s = (int) blockIdx.z + a.slice_lo;
     const bk::WindowSegs& at = seg_table(a.seg);
     const bool segmented = at.n > 0;
     const int seg = segmented ? (int) blockIdx.x / tiles_per_seg : 0;
@@ -561,6 +561,7 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
                 if (key >= lo_min && key <= p_max) {
                     uint32_t rkey = base_cell + (uint32_t) cell;
                     if (a.window > 0 && rkey >= cap32) rkey -= cap32;
+                    if (a.compact) rkey = ((rkey >> 12) << 11) | (rkey & 2047u);
                     const size_t row_off = (size_t) rkey * kKvHeads * kRowBytes;
                     if constexpr (NVFP4) {
                         const int q = idx & 3;
@@ -2143,6 +2144,8 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
                                     int shard_count = 0) {
     if (rows <= 0) return true;
+    if (a.slice_n != 0 || a.slice_lo != 0 || a.compact)
+        throw std::invalid_argument("inkling2: stripe arguments need attention_stripe_scan");
     cudaStream_t s = (cudaStream_t) stream;
     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
     float* part_ml = static_cast<float*>(scratch);
@@ -2268,6 +2271,27 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
 void attention_decode(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, float* out, void* stream) {
     launch_attention_decode(a, rows, max_keys, scratch, out, stream, mma_decode(a, rows, max_keys), kMmaMinKeys,
                             a.min_full_keys < kMmaMinKeys);
+}
+
+static void stripe_check(const AttnArgs& a, int rows, int64_t max_keys, const char* who) {
+    if (!a.nvfp4 || a.fp8 || a.int8 || a.window != 0 || a.seg.at.n > 0 || a.seg.at_d != nullptr || rows < 1 ||
+        rows > kDecodeRows || max_keys < 4096 || a.min_full_keys < 4096 || a.slice_lo < 0 || a.slice_n < 1 ||
+        a.slice_lo + a.slice_n > kMaxSplits)
+        throw std::invalid_argument(std::string("inkling2: ") + who + " needs a full NVFP4 decode window, 4096+ keys a row");
+}
+
+void attention_stripe_scan(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, void* stream) {
+    stripe_check(a, rows, max_keys, "attention_stripe_scan");
+    cudaStream_t s = (cudaStream_t) stream;
+    const int z = launch_splits(max_keys, kMaxSplits);          // 64 for max_keys >= 4096
+    float* part_ml = static_cast<float*>(scratch);
+    float* part_acc = part_ml + (size_t) rows * kHeads * z * 2;
+    const int bm = rows * kGroup > 16 ? 32 : 16;                 // same rule as A:2175
+    const int tiles = (rows * kGroup + bm - 1) / bm;
+    const dim3 grid((unsigned) tiles, kKvHeads, (unsigned) a.slice_n);   // grid z = the slices of this card only
+    if (bm == 32) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true>, grid, dim3(128), 0, s, a, rows, tiles, z, z, part_ml, part_acc);
+    else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true>, grid, dim3(128), 0, s, a, rows, tiles, z, z, part_ml, part_acc);
+    check("attention_stripe_scan");
 }
 
 bool attention_decode_int8_test(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, float* out, void* stream,
