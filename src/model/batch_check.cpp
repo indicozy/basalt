@@ -61,6 +61,7 @@ Result check_batch(ModelSession* const* ss, int n, const std::vector<int32_t>& p
     // each round, each order: every session's window (its last token, then drafts from the prompt, mostly rejected) alone,
     // then the same windows as one batch at the same positions; then each session keeps its first pick, as a verify that
     // rejects the drafts does
+    int staged_n = 0;
     for (int round = 0; round < steps; ++round) {
         for (const std::vector<int>& order : orders) {
             std::vector<int> rows;   // 1, 2 or 3 a session by round and place, at most the cap in all
@@ -94,6 +95,24 @@ Result check_batch(ModelSession* const* ss, int n, const std::vector<int32_t>& p
                 reqs.push_back(r);
             }
             if (Result e = peers[0]->decode_batch(peers.data(), reqs.data(), (int) peers.size()); !e.ok()) return e;
+            // the same windows again through the two split-pipeline stages, at the same positions (the batch above rewrote
+            // them the same way), when the leader takes them; the staged picks and logits are compared with the solo ones
+            std::vector<Win> stg;
+            const bool staged = peers[0]->split_pipeline_capable();
+            if (staged) {
+                std::vector<DecodeRequest> sreqs;
+                stg = solo;
+                for (size_t k = 0; k < rows.size(); ++k) {
+                    stg[k].picks.assign((size_t) rows[k], -1);
+                    stg[k].logits.assign((size_t) rows[k] * (size_t) n_vocab, 0.f);
+                    DecodeRequest r = stg[k].req();
+                    r.pos = (int64_t) seq[(size_t) order[k]].size() - 1;
+                    sreqs.push_back(r);
+                }
+                if (Result e = peers[0]->decode_batch_stage0(peers.data(), sreqs.data(), (int) peers.size()); !e.ok()) return e;
+                if (Result e = peers[0]->decode_batch_stage1(peers.data(), sreqs.data(), (int) peers.size()); !e.ok()) return e;
+                ++staged_n;
+            }
             const std::vector<int> ones(peers.size(), 1);   // each keeps its first row
             if (Result e = peers[0]->decode_kept(peers.data(), ones.data(), (int) peers.size()); !e.ok()) return e;
             std::string line = "round " + std::to_string(round) + ", session x rows:";
@@ -106,11 +125,20 @@ Result check_batch(ModelSession* const* ss, int n, const std::vector<int32_t>& p
                     ++out.differ;
                     line += "(DIFFERS)";
                 }
+                if (staged) {
+                    ++out.compared;
+                    if (!same(solo[k], stg[k])) {
+                        ++bad;
+                        ++out.differ;
+                        line += "(STAGED DIFFERS)";
+                    }
+                }
                 seq[(size_t) order[k]].push_back(solo[k].picks[0]);
             }
-            out.report += line + (bad ? ": DIFFERS\n" : ": identical\n");
+            out.report += line + (bad ? ": DIFFERS" : ": identical") + (staged ? " (staged)\n" : "\n");
         }
     }
+    out.report += "staged " + std::to_string(staged_n) + " compositions\n";
     return {};
 }
 
