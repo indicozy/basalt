@@ -1488,7 +1488,7 @@ model::Result InklingModel::settle_start() {
         }
         free_now[c] = free_b;
         if (recount && !cc_[c].retired) {
-            cc_[c].room = (int64_t) free_b;
+            cc_[c].room = (int64_t) free_b - cc_[c].held;
             if (!give_back(held_free(kCardSpare) + late_room(), [&] { return copy_room(c); }, [&] { return promoted(c); },
                            [&](uint64_t bytes, uint64_t& freed) { return demote(bytes, freed, c); })) {
                 log_copy_change("serving start failed", before);
@@ -1510,7 +1510,7 @@ model::Result InklingModel::settle_start() {
 void InklingModel::sync_room(int c) {
     const OnCard on(*this, c);
     size_t free_b = 0, total_b = 0;
-    cc_[c].room = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b : 0;
+    cc_[c].room = basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? (int64_t) free_b - cc_[c].held : 0;
 }
 
 std::vector<size_t> InklingModel::copy_candidates(int c) const {

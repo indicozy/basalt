@@ -290,6 +290,12 @@ struct DstScope {
 class Session final : public model::BatchSession, private Scratch {
 public:
     explicit Session(InklingModel& m) : m_(m), g_(m.geo()) {}
+    int64_t ds_held_ = 0;   // DSPARK HOOK (--draft-kv int8): the drafter's held bytes last settled into the model
+    void settle_held() {   // the placement lock held
+        const int64_t h = (int64_t) dspark_.backing_bytes() - (int64_t) dspark_.backing_phys();
+        m_.account_held(h - ds_held_, 0);
+        ds_held_ = h;
+    }
     int slot_ = -1;   ///< the session's number since the engine started (--prompt-timing's log)
     ~Session() override {
         dst_flush();
@@ -1424,8 +1430,8 @@ public:
             mirror_[c].trim(0, mirror_pool_[c]);   // trim() synchronises the device first: every stream on it
         }
         m_.account_stripe((int64_t) mirror_[c].backing() - (int64_t) b, c);   // what trim() really gave back
-        basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d dropped (%s): room %llu MiB, stripe %llu MiB, copy_room %llu MiB, freed %llu MiB",
-                          c, why, (unsigned long long) (m_.room(c) >> 20), (unsigned long long) (m_.stripe_bytes(c) >> 20),
+        basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d dropped (%s): room %llu MiB, held %llu MiB, stripe %llu MiB, copy_room %llu MiB, freed %llu MiB",
+                          c, why, (unsigned long long) (m_.stripe_room(c) >> 20), (unsigned long long) (m_.held(c) >> 20), (unsigned long long) (m_.stripe_bytes(c) >> 20),
                           (unsigned long long) (m_.copy_room(c) >> 20), (unsigned long long) ((b - mirror_[c].backing()) >> 20));
         std::string layers;
         for (const StripeSlot& ms : stripe_)
@@ -1438,7 +1444,7 @@ public:
     void mirror_yields(int c, uint64_t keep, const char* why) {
         if (!stripe_on_ || mirror_[c].backing() == 0) return;
         const uint64_t need = m_.copy_need(keep, c);
-        if (need > m_.room(c)) stripe_drop(c, backed_, m_.room(c), need, why);
+        if (need > m_.stripe_room(c)) stripe_drop(c, backed_, m_.stripe_room(c), need, why);
     }
     // The width (keys per 4096-key page) of the mirror on card c: 64 slices of its share.
     int64_t stripe_w(int c) const { return 64 * stripe_share_[c]; }
@@ -1457,9 +1463,9 @@ public:
         for (int i = 0; i < 5; ++i) need[i] = mirror_[c].growth(kv_stripe::stripe_cells(H, 64 * kv_stripe::kStripeShares[i]));
         const uint64_t main_grow = stripe_main_grow(c, H, positions);
         const uint64_t keep = m_.held_free(m_.elastic_keep());
-        const int n = kv_stripe::stripe_choose(m_.room(c), keep, main_grow, need);
+        const int n = kv_stripe::stripe_choose(m_.stripe_room(c), keep, main_grow, need);
         if (n == 0) {
-            stripe_drop(c, positions, m_.room(c), need[4] + main_grow + keep, "no share fits");
+            stripe_drop(c, positions, m_.stripe_room(c), need[4] + main_grow + keep, "no share fits");
             return false;
         }
         if (n != stripe_share_[c]) {
@@ -1467,7 +1473,7 @@ public:
             for (StripeSlot& ms : stripe_) if (ms.card == c) ms.hi = 0;   // nothing is backed: nothing to trim
         }
         basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d share %d/64 for %lld keys (room %llu MiB, keep %llu MiB, main grow %llu MiB, mirror %llu MiB)",
-                          c, n, (long long) H, (unsigned long long) (m_.room(c) >> 20), (unsigned long long) (keep >> 20),
+                          c, n, (long long) H, (unsigned long long) (m_.stripe_room(c) >> 20), (unsigned long long) (keep >> 20),
                           (unsigned long long) (main_grow >> 20), (unsigned long long) (need[kv_stripe::stripe_share_index(n)] >> 20));
         return true;
     }
@@ -1480,7 +1486,7 @@ public:
             const uint64_t need = mirror_[c].growth(kv_stripe::stripe_cells(H, stripe_w(c)));
             const uint64_t main_grow = stripe_main_grow(c, H, positions);
             const uint64_t keep = m_.held_free(m_.elastic_keep());
-            if (need + main_grow + keep <= m_.room(c)) continue;
+            if (need + main_grow + keep <= m_.stripe_room(c)) continue;
             const uint64_t b = mirror_[c].backing();
             {
                 const core::OnDevice on(m_.card_device(c));
@@ -1509,18 +1515,18 @@ public:
             const uint64_t keep = m_.held_free(m_.elastic_keep());
             if (need > 0 || positions != stripe_grow_seen_[c])
                 basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d grow to %lld keys: need %llu MiB, room %llu MiB, keep %llu MiB, stripe %llu MiB, backed %llu MiB",
-                                  c, (long long) positions, (unsigned long long) (need >> 20), (unsigned long long) (m_.room(c) >> 20),
+                                  c, (long long) positions, (unsigned long long) (need >> 20), (unsigned long long) (m_.stripe_room(c) >> 20),
                                   (unsigned long long) (keep >> 20), (unsigned long long) (m_.stripe_bytes(c) >> 20),
                                   (unsigned long long) (mirror_[c].backing() >> 20));
             stripe_grow_seen_[c] = positions;
-            if (stripe_take_ && need > 0 && kv_stripe::stripe_should_drop(m_.room(c), need, keep)) {
+            if (stripe_take_ && need > 0 && kv_stripe::stripe_should_drop(m_.stripe_room(c), need, keep)) {
                 const int64_t before = m_.card_copies();
-                (void) give_back(need + keep, [&] { return m_.room(c); }, [&] { return m_.promoted(c); },
+                (void) give_back(need + keep, [&] { return m_.stripe_room(c); }, [&] { return m_.promoted(c); },
                                  [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed, c); });
                 if (m_.card_copies() != before) m_.log_copy_change("kv-stripe mirror grow", before, need);
             }
-            if (need > 0 && kv_stripe::stripe_should_drop(m_.room(c), need, keep)) {
-                stripe_drop(c, positions, m_.room(c), need + keep, "mirror grow");
+            if (need > 0 && kv_stripe::stripe_should_drop(m_.stripe_room(c), need, keep)) {
+                stripe_drop(c, positions, m_.stripe_room(c), need + keep, "mirror grow");
                 continue;
             }
             const uint64_t b0 = mirror_[c].backing();
@@ -1536,7 +1542,7 @@ public:
                 m_.sync_room(c);
                 const uint64_t want = mirror_[c].growth(cells) + keep + (512ull << 20);
                 const int64_t before = m_.card_copies();
-                (void) give_back(want, [&] { return m_.room(c); }, [&] { return m_.promoted(c); },
+                (void) give_back(want, [&] { return m_.stripe_room(c); }, [&] { return m_.promoted(c); },
                                  [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed, c); });
                 if (m_.card_copies() != before) m_.log_copy_change("kv-stripe mirror retry", before, want);
                 const uint64_t b1 = mirror_[c].backing();
@@ -1548,13 +1554,13 @@ public:
             }
             if (!ok) {
                 if (mirror_[c].out_of_memory()) m_.sync_room(c);   // the card had less than the count said
-                stripe_drop(c, positions, m_.room(c), need + keep, "oom");
+                stripe_drop(c, positions, m_.stripe_room(c), need + keep, "oom");
                 continue;
             }
             stripe_live_ |= (uint8_t) (1u << c);
             if ((b0 >> 27) != (mirror_[c].backing() >> 27))
                 basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d backed %llu MiB (free %llu MiB)", c,
-                                  (unsigned long long) (mirror_[c].backing() >> 20), (unsigned long long) (m_.room(c) >> 20));
+                                  (unsigned long long) (mirror_[c].backing() >> 20), (unsigned long long) (m_.stripe_room(c) >> 20));
         }
     }
     // 4.5: a request that dropped a mirror tries again once, at its start (the caller holds no placement lock).
@@ -1652,7 +1658,7 @@ public:
             (void) cudaGetLastError();
             basalt::log::warn("basalt inkling2", "kv-stripe: fill of layer %d failed (%s)", ms.layer, what);
             const std::lock_guard<std::recursive_mutex> place(m_.placement_mu());
-            stripe_drop(peer, hi, m_.room(peer), 0, "fill failed");
+            stripe_drop(peer, hi, m_.stripe_room(peer), 0, "fill failed");
             return false;
         }
         if (copied > 4096) {
@@ -1771,16 +1777,16 @@ public:
         };
         if (stripe_on_ && !stripe_take_)   // 4.4 step 1: the mirrors go before the copies do
             for (int c = 0; c < 2; ++c)
-                if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.room(c), grow_c[c], keep_free))
-                    stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free, "cache grow");
+                if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.stripe_room(c), grow_c[c], keep_free))
+                    stripe_drop(c, positions, m_.stripe_room(c), grow_c[c] + keep_free, "cache grow");
         if (!make_room()) {
             log_grow(false);
             return false;
         }
         // make_room counted the copies from copy_room, which holds the stripe's bytes: the real room may still be short
         for (int c = 0; c < m_.cards(); ++c)
-            if (stripe_on_ && mirror_[c].backing() > 0 && m_.room(c) < grow_c[c] + keep_free)
-                stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free, "cache grow");
+            if (stripe_on_ && mirror_[c].backing() > 0 && m_.stripe_room(c) < grow_c[c] + keep_free)
+                stripe_drop(c, positions, m_.stripe_room(c), grow_c[c] + keep_free, "cache grow");
         uint64_t b0[2] = {backing_on(0), m_.cards() > 1 ? backing_on(1) : 0};
         bool out_of_memory = false;   // the failure was the device lacking the memory, nothing left half done
         const auto map = [&] {
@@ -1821,6 +1827,7 @@ public:
             if (m_.grow_short())
                 basalt::log::warn("basalt inkling2", "elastic spill: placement changed by a memory shortage at position %lld (%s)",
                                   (long long) at, err.c_str());
+            settle_held();   // the first try's drafter mapping is counted before the re-read
             for (int c = 0; c < m_.cards(); ++c) {
                 m_.sync_room(c);
                 b0[c] = backing_on(c);   // the reading includes what the first try mapped
@@ -1830,14 +1837,15 @@ public:
             grow = grow_c[0] + grow_c[1];
             if (stripe_on_)   // 4.4 step 1b: the same test after the re-read (take mode too: the mirror gives way last)
                 for (int c = 0; c < 2; ++c)
-                    if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.room(c), grow_c[c], keep_free))
-                        stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free, "cache grow");
+                    if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.stripe_room(c), grow_c[c], keep_free))
+                        stripe_drop(c, positions, m_.stripe_room(c), grow_c[c] + keep_free, "cache grow");
             if (make_room()) {
                 err.clear();
                 mapped = map();
             }
         }
         for (int c = 0; c < m_.cards(); ++c) m_.account((int64_t) backing_on(c) - (int64_t) b0[c], c);
+        settle_held();
         log_grow(mapped);
         count_backed();
         if (!mapped) {   // no room even with every copy back: this request is refused, as when the context does not fit
@@ -1909,6 +1917,7 @@ public:
             if (backed_keep == 0) stripe_dropped_ = 0;
         }
         for (int c = 0; c < m_.cards(); ++c) m_.account((int64_t) backing_on(c) - (int64_t) base[c], c);
+        settle_held();
         if (backed_keep == 0 && holding_) {   // the conversation left: its window graphs with it, and their count
             cudaStreamSynchronize(stream_);
             graphs_.clear();

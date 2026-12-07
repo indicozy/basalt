@@ -193,10 +193,28 @@ public:
     /// wake, and moved by every map and release of the copies and the sessions' caches (account). What else allocates
     /// (kernels, graphs) is left to the spare and the late room. Placement reads this, never a fresh query, so it follows
     /// the requests alone unless a map lacks the memory: then it reads the card again and a warning says so.
-    uint64_t room(int c) const { return cc_[c].room > 0 ? (uint64_t) cc_[c].room : 0; }
+    /// Stripe bytes that the hidden pot (CardCopies::held, the drafter's fp16-counted but int8-mapped bytes) pays for.
+    int64_t hidden_used(int c) const {
+        const int64_t h = cc_[c].held > 0 ? cc_[c].held : 0;
+        const int64_t s = cc_[c].stripe > 0 ? cc_[c].stripe : 0;
+        return h < s ? h : s;
+    }
+    uint64_t room(int c) const {
+        const int64_t r = cc_[c].room + hidden_used(c);
+        return r > 0 ? (uint64_t) r : 0;
+    }
     /// The room the copy decisions read: room plus the card's stripe (the mirror's backing and the stripe's static buffers,
-    /// which account_stripe moves). Counting the stripe apart keeps it from holding back an expert copy.
-    uint64_t copy_room(int c) const { return room(c) + stripe_bytes(c); }
+    /// which account_stripe moves), less the stripe bytes the hidden pot pays for. Counting the stripe apart keeps it from
+    /// holding back an expert copy.
+    uint64_t copy_room(int c) const { return room(c) + (stripe_bytes(c) - (uint64_t) hidden_used(c)); }
+    /// The real counted free bytes on card c: the only read of the mirror (stripe_grow, stripe_drop and their callers).
+    uint64_t stripe_room(int c) const {
+        const int64_t r = cc_[c].room + cc_[c].held;
+        return r > 0 ? (uint64_t) r : 0;
+    }
+    /// Moves the held (hidden) drafter bytes on card c. room does not move.
+    void account_held(int64_t delta, int c) { cc_[c].held += delta; }
+    int64_t held(int c) const { return cc_[c].held; }
     void account(int64_t mapped, int c) { cc_[c].room -= mapped; }
     /// Moves a stripe byte count (mirror backing or static buffers) on card c: room and stripe change together.
     void account_stripe(int64_t delta, int c) { cc_[c].room -= delta; cc_[c].stripe += delta; }
@@ -369,6 +387,7 @@ private:
     /// One card's paid copies: their range, its mapped granules and the room placement counts on that card.
     struct CardCopies {
         int64_t room = 0;        ///< room(): may run below 0 when the caches grow past what placement counted
+        int64_t held = 0;        ///< drafter bytes counted (fp16) but not mapped (int8): free on the card, hidden from the copies
         int64_t stripe = 0;      ///< the stripe's bytes on this card (mirror backing + static buffers), also moved in room
         bool map_short = false;  ///< a promote could not map a page it counted (note_shortage)
         bool retired = false;    ///< a granule of the range could not be unmapped: no promote copies into it again
