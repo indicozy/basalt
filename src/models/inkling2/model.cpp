@@ -1092,8 +1092,9 @@ bool InklingModel::split_place(const model::SplitCut& cut, const std::vector<int
     cut_ = cut.first[1];
     second_ = devices[1];
     split_need_ = cut.need;
-    basalt::log::info("basalt inkling2", "layer split: layers 0..%d on CUDA%d, %d..%d on CUDA%d, %d hand-offs a window", cut_ - 1,
-                      device_, cut_, g.n_layers - 1, second_, split_handoffs(g, cut_));
+    const int sp = basalt::core::diagnostics().split_pipeline;
+    basalt::log::info("basalt inkling2", "layer split: layers 0..%d on CUDA%d, %d..%d on CUDA%d, %d hand-offs a window, split-pipeline=%s", cut_ - 1,
+                      device_, cut_, g.n_layers - 1, second_, split_handoffs(g, cut_), sp == 2 ? "rolling" : sp == 1 ? "paired" : "off");
     return true;
 }
 
