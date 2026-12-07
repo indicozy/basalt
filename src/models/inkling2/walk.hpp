@@ -53,6 +53,7 @@ struct Segment {
     bool head = false;           ///< the head runs after them (always on card 0, the last segment)
     std::vector<Buf> pull;       ///< buffers its steps (or the head) read whose last write was on the other card
     std::vector<char> mix_msgs;  ///< [step - s0]: a later pass's first step on this card mixes the pass's messages here
+    uint8_t holders[kBufs] = {}; ///< head segment only: per buffer, the cards (bit = card) holding its last write when the head starts
 };
 
 /// The segments of `w` when layer l runs on card `card_of[l]` (0 or 1); the embedding and the head are card 0's. One card:
@@ -83,7 +84,7 @@ struct RollPlan {
     int extra = 0;               ///< card 0's extra buffers, in R * E units: sum(tap_ring - 1) + head_new
 };
 
-RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>& segs, uint8_t dbl0, uint8_t dbl1,
+RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>& segs, uint8_t dbl0,
                    const std::vector<int>& targets);
 
 /// The largest `extra` of roll_plan over every cut where `ok` (0 if none), with the drafter's `targets`.

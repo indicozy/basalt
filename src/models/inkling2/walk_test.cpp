@@ -344,7 +344,7 @@ void check_roll_plan() {
     const std::vector<int> targets = {5, 23, 41, 48};
     const std::vector<Segment> segs = split_walk(g, w, cards_at(12));
     const uint8_t dbl0 = live_roles(w, segs, 0), dbl1 = live_roles(w, segs, 1);
-    const RollPlan p = roll_plan(g, w, segs, dbl0, dbl1, targets);
+    const RollPlan p = roll_plan(g, w, segs, dbl0, targets);
     std::printf("cut 12 RollPlan: ok=%d head=%zu head_new=%d ring={%d,%d,%d,%d} extra=%d dbl0=0x%02x dbl1=0x%02x\n", (int) p.ok,
                 p.head.size(), p.head_new, p.tap_ring[0], p.tap_ring[1], p.tap_ring[2], p.tap_ring[3], p.extra, dbl0, dbl1);
     expect(p.ok, "cut 12: the plan holds", -1);
@@ -356,14 +356,14 @@ void check_roll_plan() {
     expect(p.tap_ring[0] == 3 && p.tap_ring[1] == 2 && p.tap_ring[2] == 1 && p.tap_ring[3] == 1, "cut 12: ring {3,2,1,1}", -1);
     expect(p.extra == 4, "cut 12: extra 4", -1);
 
-    const RollPlan off = roll_plan(g, w, segs, dbl0, dbl1, {});
+    const RollPlan off = roll_plan(g, w, segs, dbl0, {});
     expect(off.ok && off.head.empty() && off.extra == 0 && off.tap_ring[0] == 1 && off.tap_ring[1] == 1 && off.tap_ring[2] == 1 && off.tap_ring[3] == 1,
            "drafter off: ring {1,1,1,1}, head empty, extra 0", -1);
 
     std::vector<int> card_bad = cards_at(12);
     card_bad[23] = 0;   // the last layer on card 0
     const std::vector<Segment> bad = split_walk(g, w, card_bad);
-    expect(!roll_plan(g, w, bad, live_roles(w, bad, 0), live_roles(w, bad, 1), targets).ok, "ok is false when the last layer is on card 0", -1);
+    expect(!roll_plan(g, w, bad, live_roles(w, bad, 0), targets).ok, "ok is false when the last layer is on card 0", -1);
 
     expect(roll_extra_max(g, targets) >= 4, "roll_extra_max over the cuts is at least 4", -1);
     expect(roll_slot_seg(segs, 48) == (int) segs.size() - 1, "roll_slot_seg: the visit count is the head segment", -1);

@@ -85,6 +85,7 @@ std::vector<Segment> split_walk(const Geometry& g, const Walk& w, const std::vec
     if (segs.empty() || segs.back().card != 0) segs.push_back(Segment{0, w.steps.size(), w.steps.size(), false, {}, {}});
     Segment& hs = segs.back();
     hs.head = true;
+    for (int b = 0; b < kBufs; ++b) hs.holders[b] = valid[b];   // before the head's pulls: the cards holding each last write
     for (int i = 0; i < w.n_blocks; ++i) need(hs, w.blocks[i]);
     need(hs, w.final_hid);
     return segs;
@@ -164,7 +165,7 @@ int roll_slot_seg(const std::vector<Segment>& segs, int visit) {
     return -1;
 }
 
-RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>& segs, uint8_t dbl0, uint8_t dbl1,
+RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>& segs, uint8_t dbl0,
                    const std::vector<int>& targets) {
     (void) g;
     RollPlan p;
@@ -181,19 +182,11 @@ RollPlan roll_plan(const Geometry& g, const Walk& w, const std::vector<Segment>&
         add(w.final_hid);
     }
 
-    // B3: card 1 must hold every head buffer at the head's pull, or its last pull or write there is in segment L-1
+    // B3: the card that runs segment L-1 must hold every head buffer's last write when the head starts (the head's pull
+    // comes from it at the end of L-1): split_walk's exact holders mask, not a pull or a kept copy
     const int card = segs[(size_t) L - 1].card;   // 1
-    int last[kBufs];
-    for (int& x : last) x = -1;
-    for (int gi = 0; gi < L; ++gi) {
-        const Segment& sg = segs[(size_t) gi];
-        if (sg.card != card) continue;
-        for (Buf b : sg.pull) last[(int) b] = gi;
-        for (size_t si = sg.s0; si < sg.s1; ++si) last[(int) w.steps[si].out] = gi;
-    }
-    const uint8_t dblc = card == 0 ? dbl0 : dbl1;
     for (Buf b : p.head)
-        if (!((dblc >> (int) b) & 1) && last[(int) b] != L - 1) return p;
+        if (!((hd.holders[(int) b] >> card) & 1)) return p;
 
     int slot_seg[4];
     for (int t = 0; t < 4; ++t) slot_seg[t] = targets.empty() ? -1 : roll_slot_seg(segs, targets[(size_t) t]);
@@ -218,7 +211,7 @@ RollPlan roll_plan_at(const Geometry& g, int cut, const std::vector<int>& target
     std::vector<int> card_of((size_t) g.n_layers, 0);
     for (int l = cut > 0 ? cut : g.n_layers; l < g.n_layers; ++l) card_of[(size_t) l] = 1;
     const std::vector<Segment> segs = split_walk(g, w, card_of);
-    return roll_plan(g, w, segs, live_roles(w, segs, 0), live_roles(w, segs, 1), targets);
+    return roll_plan(g, w, segs, live_roles(w, segs, 0), targets);
 }
 
 int roll_extra_max(const Geometry& g, const std::vector<int>& targets) {
@@ -230,7 +223,7 @@ int roll_extra_max(const Geometry& g, const std::vector<int>& targets) {
         std::vector<int> card_of((size_t) g.n_layers, 0);
         for (int l = cut; l < g.n_layers; ++l) card_of[(size_t) l] = 1;
         const std::vector<Segment> segs = split_walk(g, w, card_of);
-        const RollPlan p = roll_plan(g, w, segs, live_roles(w, segs, 0), live_roles(w, segs, 1), targets);
+        const RollPlan p = roll_plan(g, w, segs, live_roles(w, segs, 0), targets);
         if (p.ok) best = std::max(best, p.extra);
     }
     return best;

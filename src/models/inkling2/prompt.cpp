@@ -271,7 +271,7 @@ public:
         if (sets_ == 2 && basalt::core::diagnostics().split_pipeline == 2) {   // rolling: the drafter's tap visits, none without one
             std::vector<int> targets;
             if (m_.dspark()) targets = m_.pack().dspark.present ? m_.pack().dspark.targets : m_.pack().dflash2.targets;
-            roll_plan_ = roll_plan(g_, walk_, segs_, dbl_[0], dbl_[1], targets);
+            roll_plan_ = roll_plan(g_, walk_, segs_, dbl_[0], targets);
             roll_ = roll_plan_.ok;
             if (!roll_) basalt::log::info("basalt inkling2", "prompt pipeline: rolling is not possible for this layer split, the paired order runs");
         }
@@ -1054,6 +1054,8 @@ private:
     // taps of ring c % 3, then the head block.
     bool Hd(int c, int rows, int64_t pos0, std::string& err) {
         if (!ds_->on()) {
+            cudaSetDevice(lane_[0].device);
+            cur_ = 0;
             const cudaError_t e = cudaStreamWaitEvent(lane_[0].stream, lane_[1].hand[c % 3], 0);
             if (e != cudaSuccess) err = std::string("CUDA: ") + cudaGetErrorString(e);
             return e == cudaSuccess;
@@ -1142,6 +1144,7 @@ private:
         pend[0].c = pend[1].c = -1;
         for (int j = 0; j < 2; ++j)
             if (!Hd(h[j].c, h[j].rows, h[j].pos0, err)) return false;
+        use_set0();   // lane 0 leaves the head set (set 2) for set 0: a read or carve after this sees full roles (S4)
         cudaSetDevice(lane_[0].device);
         const cudaError_t e = cudaEventRecord(done_[(h[0].c / 2) % 2], lane_[0].stream);
         if (e != cudaSuccess) {
