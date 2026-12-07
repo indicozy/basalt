@@ -34,6 +34,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <stdexcept>
 #include <utility>
 
@@ -198,6 +199,7 @@ public:
         for (int i = 1; i >= 0; --i) {   // both lanes: a half-open lane (a failed open) is freed too
             Lane& k = lane_[i];
             cudaSetDevice(k.device);
+            if (i == 1) for (auto& row : tap_ev_) for (cudaEvent_t& e : row) if (e) cudaEventDestroy(e);
             if (k.hand) cudaEventDestroy(k.hand);
             if (k.hand2) cudaEventDestroy(k.hand2);
             if (k.freed) cudaEventDestroy(k.freed);
@@ -255,6 +257,14 @@ public:
                 err = "cannot create the prompt path's events";
                 return false;
             }
+            if (sets_ == 2 && i == 1) {   // the tap crossing's per-set events, recorded on card 1
+                for (auto& row : tap_ev_)
+                    for (cudaEvent_t& e : row)
+                        if (cudaEventCreateWithFlags(&e, cudaEventDisableTiming) != cudaSuccess) {
+                            err = "cannot create the prompt path's events";
+                            return false;
+                        }
+            }
             if (!init_lane(err)) return false;
         }
         {   // the peer prefill arena's pairs' real expert ids, read back for the per-chunk take (gpu-mode peer only).
@@ -305,8 +315,8 @@ public:
                 err = "cannot pin " + std::to_string(bytes >> 20) + " MiB for the layer split's prompt hand-offs";
                 return false;
             }
-            // page-locked token slots, one chunk per set (unused until chunks queue ahead)
-            const size_t tok_bytes = (size_t) sets_ * (size_t) chunk_ * 4;
+            // page-locked token slots: one set's chunk, or four slots for the pairs' chunks (k % 4)
+            const size_t tok_bytes = (size_t) (sets_ == 2 ? 4 : 1) * (size_t) chunk_ * 4;
             if (cudaHostAlloc((void**) &tok_host_, tok_bytes, cudaHostAllocPortable) != cudaSuccess) {
                 cudaGetLastError();
                 err = "cannot pin the prompt path's token slots";
@@ -630,36 +640,53 @@ private:
     }
     // The layer split: the chunk crosses from card `from` to segment `next`'s card. send() copies the row buffers that
     // `next` reads off `from`, through the page-locked slots, and records the event the receiver waits on.
-    void send(int from, const Segment& next, int rows) {
+    void send(int from, const Segment& next, int rows, int j = 0) {
         Lane& a = lane_[from];
         const size_t n = (size_t) rows * g_.n_embd, slot = (size_t) chunk_ * g_.n_embd;
+        float* hand = hand_ + (size_t) j * hand_stride_;   // set j's crossing
         cudaSetDevice(a.device);
         for (size_t i = 0; i < next.pull.size(); ++i)
-            cudaMemcpyAsync(hand_ + i * slot, a.b.role[(int) next.pull[i]], n * 4, cudaMemcpyDeviceToHost, a.stream);
-        cudaEventRecord(a.hand, a.stream);
+            cudaMemcpyAsync(hand + i * slot, a.b.role[(int) next.pull[i]], n * 4, cudaMemcpyDeviceToHost, a.stream);
+        cudaEventRecord(j ? a.hand2 : a.hand, a.stream);
     }
     // recv() is the other half: segment `sg`'s card waits for the chunk sent from card `from` and takes the row buffers it reads.
-    void recv(int from, const Segment& sg, int rows) {
+    void recv(int from, const Segment& sg, int rows, int j = 0) {
         Lane& a = lane_[from];
         Lane& k = lane_[sg.card];
         const size_t n = (size_t) rows * g_.n_embd, slot = (size_t) chunk_ * g_.n_embd;
+        float* hand = hand_ + (size_t) j * hand_stride_;
         cudaSetDevice(k.device);
-        cudaStreamWaitEvent(k.stream, a.hand, 0);
+        cudaStreamWaitEvent(k.stream, j ? a.hand2 : a.hand, 0);
         for (size_t i = 0; i < sg.pull.size(); ++i)
-            cudaMemcpyAsync(k.b.role[(int) sg.pull[i]], hand_ + i * slot, n * 4, cudaMemcpyHostToDevice, k.stream);
+            cudaMemcpyAsync(k.b.role[(int) sg.pull[i]], hand + i * slot, n * 4, cudaMemcpyHostToDevice, k.stream);
         cur_ = sg.card;
     }
     // DSPARK HOOK: a second-card visit's input rows to the drafter's tap on the first card
-    void tap_across(int t, const float* rows_dev, int rows) {
+    // The event of set j's tap t: per set under two sets, the crossing's own event otherwise (one set: unchanged order).
+    cudaEvent_t tap_event(int j, int t) { return sets_ == 2 ? tap_ev_[j][t] : lane_[1].hand; }
+    // tap_send: card 1 copies the rows to set j's tap slot t (host) and records the crossing; tap_recv: card 0 takes it.
+    void tap_send(int t, const float* rows_dev, int rows, int j = 0) {
         Lane& a = lane_[1];
         const size_t n = (size_t) rows * g_.n_embd;
-        float* slot = hand_ + (size_t) (tap_slot0_ + t) * chunk_ * g_.n_embd;
-        cudaMemcpyAsync(slot, rows_dev, n * 4, cudaMemcpyDeviceToHost, a.stream);
-        cudaEventRecord(a.hand, a.stream);
-        cudaSetDevice(lane_[0].device);
-        cudaStreamWaitEvent(lane_[0].stream, a.hand, 0);
-        cudaMemcpyAsync(ds_->tap(t), slot, n * 4, cudaMemcpyHostToDevice, lane_[0].stream);
+        float* slot = hand_ + (size_t) j * hand_stride_ + (size_t) (tap_slot0_ + t) * chunk_ * g_.n_embd;
+        int prev = 0;
+        cudaGetDevice(&prev);
         cudaSetDevice(a.device);
+        cudaMemcpyAsync(slot, rows_dev, n * 4, cudaMemcpyDeviceToHost, a.stream);
+        cudaEventRecord(tap_event(j, t), a.stream);
+        tap_pend_[j][t] = true;
+        cudaSetDevice(prev);
+    }
+    void tap_recv(int t, int rows, int j = 0) {
+        const size_t n = (size_t) rows * g_.n_embd;
+        const float* slot = hand_ + (size_t) j * hand_stride_ + (size_t) (tap_slot0_ + t) * chunk_ * g_.n_embd;
+        int prev = 0;
+        cudaGetDevice(&prev);
+        cudaSetDevice(lane_[0].device);
+        cudaStreamWaitEvent(lane_[0].stream, tap_event(j, t), 0);
+        cudaMemcpyAsync(ds_->tap(t), slot, n * 4, cudaMemcpyHostToDevice, lane_[0].stream);
+        tap_pend_[j][t] = false;
+        cudaSetDevice(prev);
     }
 
     // `n` rows (tokens, or host embedding rows) in chunks of about equal size; one chunk stays queued ahead of the host,
@@ -700,6 +727,10 @@ private:
             if (w == WideOpen::Wide) recarve_ = false;
             else if (std::exchange(recarve_, false)) carve_lane();
         }
+        if (go && sets_ == 2) {   // the read starts on set 0 (its tap is bound below, after tap_bind saved the decode tap)
+            use_set(lane_[0].b, 0);
+            use_set(lane_[1].b, 0);
+        }
         if (go && ds_->on() && lane_[0].b.tap) {
             tap_bind.orig = ds_->tap_base();
             tap_bind.orig_rows = ds_->tap_rows();
@@ -716,26 +747,45 @@ private:
         for (auto& t : line_tally_) t = {};
         for (auto& t : ahead_tally_) t = {};
         int paused = 0;
-        for (int t0 = 0; go && t0 < n; t0 += per, ++k) {
-            if (k > 0 && r.stop && r.stop()) break;
+        // --split-pipeline: two chunks at a time (queue_pair) while both are long; an image read, the drafter's dump or a
+        // short tail runs chunk by chunk on set 0. `u` counts queued units (a pair or a chunk), `k` chunks.
+        const bool pipe = sets_ == 2 && segs_.size() > 1 && emb == nullptr && tokens != nullptr && !ds_->dumping();
+        int u = 0;
+        for (int t0 = 0; go && t0 < n; ++u) {
+            if (u > 0 && r.stop && r.stop()) break;
             if (t0 > 0 && r.yield && r.yield->requested && r.yield->requested(t0, per)) {
                 paused = t0;
                 break;
             }
             const int rows = std::min(per, n - t0);
-            next_long_ = t0 + per < n && std::min(per, n - t0 - per) > kRoutedRows;
+            const int rows1 = std::min(per, n - t0 - rows);   // the chunk after (0: none)
+            const bool pair = pipe && rows > kRoutedRows && rows1 > kRoutedRows;
+            const int unit = rows + (pair ? rows1 : 0);
             const auto t_chunk = std::chrono::steady_clock::now();
             const int64_t copies0 = timing ? m_.card_copies() : 0;
-            if (!chunk(tokens ? tokens + t0 : nullptr, emb ? emb + (size_t) t0 * g_.n_embd : nullptr, rows, pos + t0, err))
-                return {model::Status::Error, "inkling2: " + err};
-            ds_->note(pos + t0, rows);
-            if (tokens) hist.insert(hist.end(), tokens + t0, tokens + t0 + rows);
-            else hist.insert(hist.end(), (size_t) rows, pad);
-            if (!ok(cudaEventRecord(done_[k % 2], strm())) || (k > 0 && !ok(cudaEventSynchronize(done_[(k - 1) % 2]))))
+            if (pair) {
+                const int32_t* tk[2] = {tokens + t0, tokens + t0 + rows};
+                const int rr[2] = {rows, rows1};
+                const int64_t pp[2] = {pos + t0, pos + t0 + rows};
+                if (!queue_pair(tk, rr, pp, k, err)) return {model::Status::Error, "inkling2: " + err};
+                for (int j = 0; j < 2; ++j) {   // in chunk order, once both chunks' heads are queued
+                    ds_->note(pp[j], rr[j]);
+                    hist.insert(hist.end(), tk[j], tk[j] + rr[j]);
+                }
+            } else {
+                if (sets_ == 2) use_set0();
+                next_long_ = t0 + per < n && std::min(per, n - t0 - per) > kRoutedRows;
+                if (!chunk(tokens ? tokens + t0 : nullptr, emb ? emb + (size_t) t0 * g_.n_embd : nullptr, rows, pos + t0, err))
+                    return {model::Status::Error, "inkling2: " + err};
+                ds_->note(pos + t0, rows);
+                if (tokens) hist.insert(hist.end(), tokens + t0, tokens + t0 + rows);
+                else hist.insert(hist.end(), (size_t) rows, pad);
+            }
+            if (!ok(cudaEventRecord(done_[u % 2], strm())) || (u > 0 && !ok(cudaEventSynchronize(done_[(u - 1) % 2]))))
                 return {model::Status::Error, std::string("inkling2: a prompt chunk's completion could not be waited for: ") +
                                                   cudaGetErrorString(fail_)};
-            if (timing) {   // this chunk's own event: its time, and the staging it queued
-                if (!ok(cudaEventSynchronize(done_[k % 2])))
+            if (timing) {   // this unit's own event: its time, and the staging it queued
+                if (!ok(cudaEventSynchronize(done_[u % 2])))
                     return {model::Status::Error, std::string("inkling2: a prompt chunk's timing wait failed: ") + cudaGetErrorString(fail_)};
                 const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_chunk).count();
                 std::string in_line;
@@ -751,20 +801,32 @@ private:
                     ahead += ahead_tally_[c].ram;
                     ahead_bytes += ahead_tally_[c].ram_bytes;
                 }
-                lookups += (int64_t) rows * g_.n_used * spilled_steps_;
+                lookups += (int64_t) unit * g_.n_used * spilled_steps_;
+                char rows_s[48];
+                if (pair) std::snprintf(rows_s, sizeof rows_s, "%d+%d", rows, rows1);
+                else std::snprintf(rows_s, sizeof rows_s, "%d", rows);
                 basalt::log::info("basalt inkling2",
-                                  "prompt chunk slot %d #%d [%lld,%lld) rows %d: %.1f ms, %.0f tok/s, card copies %lld -> %lld, "
+                                  "prompt %s slot %d #%d [%lld,%lld) rows %s: %.1f ms, %.0f tok/s, card copies %lld -> %lld, "
                                   "staged in line from RAM:%s, ahead %lld experts",
-                                  slot, k, (long long) (pos + t0), (long long) (pos + t0 + rows), rows, ms,
-                                  ms > 0 ? rows * 1000.0 / ms : 0.0, (long long) copies0, (long long) m_.card_copies(), in_line.c_str(),
+                                  pair ? "pair" : "chunk", slot, k, (long long) (pos + t0), (long long) (pos + t0 + unit), rows_s, ms,
+                                  ms > 0 ? unit * 1000.0 / ms : 0.0, (long long) copies0, (long long) m_.card_copies(), in_line.c_str(),
                                   (long long) chunk_ahead);
                 for (auto& t : line_tally_) t = {};
                 for (auto& t : ahead_tally_) t = {};
             }
-            if (k > 0 && r.progress) r.progress(reported);   // the chunk before this one has run
-            reported = t0 + rows;
+            if (u > 0 && r.progress) r.progress(reported);   // the unit before this one has run
+            reported = t0 + unit;
+            t0 += unit;
+            k += pair ? 2 : 1;
         }
-        if (cudaStreamSynchronize(strm()) != cudaSuccess) return {model::Status::Error, "inkling2: the prompt failed"};
+        bool synced = true;   // both cards' streams (a pair's last work may sit on either)
+        for (int i = lanes() - 1; i >= 0; --i) {
+            if (!lane_[i].stream) continue;
+            cudaSetDevice(lane_[i].device);
+            if (cudaStreamSynchronize(lane_[i].stream) != cudaSuccess) synced = false;
+        }
+        cudaSetDevice(lane_[cur_].device);
+        if (!synced) return {model::Status::Error, "inkling2: the prompt failed"};
         // a stopped read may leave the next chunk's copies queued (staging_read)
         if (lane_[0].copy && cudaStreamSynchronize(lane_[0].copy) != cudaSuccess)
             return {model::Status::Error, "inkling2: the prompt staging failed"};
@@ -844,10 +906,15 @@ private:
     }
 
     // one segment on one card; the layer split's crossings between
-    bool stage(size_t gi, int rows, int64_t pos0, std::string& err) {
+    // pipe: a pair's chunk j (set j) in queue order; its taps cross when the head is queued, not before the head's visits.
+    bool stage(size_t gi, int j, int rows, int64_t pos0, bool pipe, std::string& err) {
         const int E = g_.n_embd;
         const Segment& sg = segs_[gi];
-        if (gi > 0) recv(segs_[gi - 1].card, sg, rows);
+        const bool last = gi + 1 == segs_.size();
+        if (gi > 0) recv(segs_[gi - 1].card, sg, rows, j);
+        if (pipe && last)
+            for (int t = 0; t < kDsTargets; ++t)
+                if (tap_pend_[j][t]) tap_recv(t, rows, j);
         for (size_t si = sg.s0; si < sg.s1; ++si) {
             const Step& s = walk_.steps[si];
             if (beside_ && si % kBesideSteps == 0)   // a slice's share of the step budget (model/beside.hpp)
@@ -855,7 +922,10 @@ private:
                                     (int64_t) walk_.steps.size() - 1) / (int64_t) walk_.steps.size());
             if (const int k = ds_->slot_of_visit(s.visit); k >= 0) {   // the drafter's features: the visit's input rows
                 if (cur_ == 0) cudaMemcpyAsync(ds_->tap(k), buf(s.hid), (size_t) rows * E * 4, cudaMemcpyDeviceToDevice, strm());
-                else tap_across(k, buf(s.hid), rows);
+                else {
+                    tap_send(k, buf(s.hid), rows, j);
+                    if (!pipe || last) tap_recv(k, rows, j);
+                }
             }
             step_ = (int) si;
             if (!layer(s, rows, pos0)) {
@@ -863,8 +933,8 @@ private:
                 return false;
             }
         }
-        if (gi + 1 < segs_.size()) send(sg.card, segs_[gi + 1], rows);
-        if (gi + 1 == segs_.size() && ds_->on()) {   // and every row's final normed state, then the rows' context keys and values
+        if (!last) send(sg.card, segs_[gi + 1], rows, j);
+        if (last && ds_->on()) {   // and every row's final normed state, then the rows' context keys and values
             MixStates st;
             for (int i = 0; i < walk_.n_blocks; ++i) st.s[st.n++] = buf(walk_.blocks[i]);
             st.s[st.n++] = buf(walk_.final_hid);
@@ -892,11 +962,38 @@ private:
         return true;
     }
 
+    // The chunk set j is the one queued on (both cards); the drafter's tap of set j follows it on card 0.
+    void select(int j) {
+        use_set(lane_[0].b, j);
+        use_set(lane_[1].b, j);
+        if (ds_->on() && lane_[0].b.taps[j]) ds_->use_tap(lane_[0].b.taps[j], chunk_);
+    }
+    void use_set0() { select(0); }
+
+    // A pair of chunks (set 0 and set 1, rows[j] rows at pos[j], tokens tok[j]) queued in one order on the host: each
+    // chunk's embedding first, then every segment's visits for chunk 0 and then chunk 1, so each card's stream keeps
+    // chunk n before n + 1. The tokens go through tok_host_ slot (k + j) % 4 (the previous pair's slots may still be read).
+    bool queue_pair(const int32_t* tok[2], const int rows[2], const int64_t pos[2], int k, std::string& err) {
+        for (auto& row : tap_pend_) for (bool& p : row) p = false;
+        for (int j = 0; j < 2; ++j) {
+            int32_t* dst = tok_host_ + (size_t) ((k + j) % 4) * chunk_;
+            std::memcpy(dst, tok[j], (size_t) rows[j] * 4);
+            select(j);
+            if (!begin_chunk(dst, nullptr, rows[j], pos[j], err)) return false;
+        }
+        for (size_t gi = 0; gi < segs_.size(); ++gi)
+            for (int j = 0; j < 2; ++j) {
+                select(j);
+                if (!stage(gi, j, rows[j], pos[j], true, err)) return false;
+            }
+        return finish_chunk(err);
+    }
+
     // One chunk of `rows` rows at pos0..: the embedding, the visits, the caches.
     bool chunk(const int32_t* tokens, const float* emb, int rows, int64_t pos0, std::string& err) {
         if (!begin_chunk(tokens, emb, rows, pos0, err)) return false;
         for (size_t gi = 0; gi < segs_.size(); ++gi)
-            if (!stage(gi, rows, pos0, err)) return false;
+            if (!stage(gi, 0, rows, pos0, false, err)) return false;
         return finish_chunk(err);
     }
 
@@ -1384,10 +1481,12 @@ private:
     int32_t* arena_peer_dev_ = nullptr;   // second card: the take-aware peer table, uploaded for an interior take
     float* hand_ = nullptr;       // the layer split: page-locked slots of a chunk's rows crossing between the cards
     size_t hand_stride_ = 0;      // one chunk set's crossing floats in hand_
-    int32_t* tok_host_ = nullptr; // page-locked: one chunk's tokens per set, for the pipeline's staged uploads (unused yet)
+    int32_t* tok_host_ = nullptr; // page-locked: a chunk's tokens (4 slots under two sets, k % 4), for the pair's uploads
     int sets_ = 1;                // chunk buffer sets per card: 2 under --split-pipeline on two cards
     int tap_slot0_ = 0;           // the first drafter tap's slot
     cudaEvent_t done_[2] = {};
+    cudaEvent_t tap_ev_[2][kDsTargets] = {};   // card 1: set j's tap t crossed (two sets only)
+    bool tap_pend_[2][kDsTargets] = {};        // set j's tap t sent and not yet received on card 0
     int32_t* routed_ids_ = nullptr;   // page-locked: a short chunk's pairs' expert ids, as the router chose them
     std::vector<uint8_t> routed_;     // [slot] whether a pair of the chunk routes to it
     std::vector<int> next_spill_;     // [step] the next step whose layer has RAM experts (-1: none)
