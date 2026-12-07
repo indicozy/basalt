@@ -308,6 +308,28 @@ public:
                 cudaFree(ms.rel);
                 ms.rel = nullptr;
             }
+        for (StripeSlot& ms : stripe_) {   // commit 5 (Change 2): the owner- and peer-side buffers of each slot
+            if (ms.card < 0) continue;
+            {
+                const core::OnDevice od(m_.card_device(1 - ms.card));
+                for (void* p : {(void*) ms.stage_o, (void*) ms.max_o, (void*) ms.hand_o}) if (p) cudaFree(p);
+            }
+            {
+                const core::OnDevice pd(m_.card_device(ms.card));
+                for (void* p : {(void*) ms.q_p, (void*) ms.r_p, (void*) ms.sink_p, (void*) ms.stage_p, (void*) ms.max_p,
+                                (void*) ms.hand_p})
+                    if (p) cudaFree(p);
+            }
+            if (ms.pin) cudaFreeHost(ms.pin);
+            for (cudaEvent_t e : {ms.ev1, ms.ev2, ms.ev3})
+                if (e) cudaEventDestroy(e);
+        }
+        for (int c = 0; c < 2; ++c)
+            if (stripe_scr_[c]) {
+                cudaSetDevice(m_.card_device(c));
+                cudaFree(stripe_scr_[c]);
+            }
+        stripe_log_windows();
         if (stripe_stage_) cudaFreeHost(stripe_stage_);
         for (auto [d, p] : bufs_) {
             cudaSetDevice(d);
@@ -500,8 +522,31 @@ public:
                       cudaMemcpy(ms.rel, h.data(), rel_bytes, cudaMemcpyHostToDevice) == cudaSuccess;
             }
             if (sok && cudaHostAlloc((void**) &stripe_stage_, kStripeStage, cudaHostAllocDefault) != cudaSuccess) sok = false;
+            // commit 5 (Change 2): the owner-side and peer-side buffers, events and pinned hop block of each mirrored layer,
+            // and one peer scan scratch per card
+            const auto dev = [&](auto*& p, size_t bytes) { return cudaMalloc((void**) &p, bytes) == cudaSuccess; };
+            for (size_t s = 0; sok && s < stripe_.size(); ++s) {
+                StripeSlot& ms = stripe_[s];
+                if (ms.card < 0) continue;
+                {
+                    const core::OnDevice od(m_.card_device(1 - ms.card));
+                    sok = dev(ms.stage_o, kStripeStageB) && dev(ms.max_o, kStripeHeadRows * 4) &&
+                          dev(ms.hand_o, kStripeHeadRows * kStripeHandFloats * 4) &&
+                          cudaEventCreateWithFlags(&ms.ev1, cudaEventDisableTiming) == cudaSuccess &&
+                          cudaEventCreateWithFlags(&ms.ev2, cudaEventDisableTiming) == cudaSuccess;
+                }
+                if (!sok) break;
+                const core::OnDevice pd(m_.card_device(ms.card));
+                sok = (stripe_scr_[ms.card] ||
+                       cudaMalloc(&stripe_scr_[ms.card], attention_decode_scratch(kDecodeRows, ctx)) == cudaSuccess) &&
+                      dev(ms.q_p, kStripeHeadRows * kHeadDim * 4) && dev(ms.r_p, kStripeHeadRows * kRel * 4) &&
+                      dev(ms.sink_p, kStripeHeadRows * 4) && dev(ms.stage_p, kStripeStageB) &&
+                      dev(ms.max_p, kStripeHeadRows * 4) && dev(ms.hand_p, kStripeHeadRows * kStripeHandFloats * 4) &&
+                      cudaEventCreateWithFlags(&ms.ev3, cudaEventDisableTiming) == cudaSuccess &&
+                      cudaHostAlloc((void**) &ms.pin, kStripePinB, cudaHostAllocDefault) == cudaSuccess;
+            }
             if (!sok) {
-                basalt::log::warn("basalt inkling2", "kv-stripe: ignored (the rel_table copy or the staging block failed)");
+                basalt::log::warn("basalt inkling2", "kv-stripe: ignored (the rel_table copy, the staging or the peer buffers failed)");
                 stripe_on_ = false;   // the destructor gives back what was copied
             } else {
                 basalt::log::info("basalt inkling2", "kv-stripe: on, min keys %lld, mirror cap %llu MiB a card (not in the plan)",
@@ -1240,6 +1285,9 @@ public:
             }
         }
         stripe_mask_ = stripe_live_;   // read AFTER the loop: a fill may drop a card
+        // 5: the striped slots' watermark goes past this window: its rows are written through to the mirror (step 7)
+        for (StripeSlot& ms : stripe_)
+            if (ms.card >= 0 && (stripe_mask_ >> ms.card & 1)) ms.hi = stripe_p0_ + rows;
         return kv_stripe::stripe_key_bits(stripe_live_, true);
     }
     // 4.7: copy the peer keys of [lo, hi) of slot s from the owner's cache to the mirror on the peer card.
@@ -1799,6 +1847,13 @@ public:
     }
 
     // ---- the KV pool (model/adapter.hpp)
+    // 5: the session's window counts so far (kv_back runs every window, so they are per session, not per request):
+    // logged every 1024 windows and at tear-down.
+    void stripe_log_windows() {
+        if (stripe_on_ && (stripe_windows_ | owner_windows_))
+            basalt::log::info("basalt inkling2", "kv-stripe: windows striped=%lld owner-only=%lld", (long long) stripe_windows_,
+                              (long long) owner_windows_);
+    }
     model::Result kv_back(int64_t positions) override {
         if (m_.wedged()) return wedged();
         if (positions > m_.context()) return {model::Status::Refused, "inkling2: positions past the context"};
@@ -2109,7 +2164,61 @@ private:
                 aa.min_full_keys = stripe_min_full(rows, full_keys);   // the value stripe_window's depth test uses
             }
         }
-        attention_window(ap, aa, rows, c.ring ? (int64_t) g_.window : full_keys, x.att_scr_, k.stream);
+        if (stripe_mask_ != 0 && (size_t) v.slot < stripe_.size() && striped(stripe_[(size_t) v.slot])) {
+            // Change 4 (commit 5): the striped visit. Owner = this layer's card (k), peer = the slot's mirror card (p).
+            // Host call order is the spec's table; every copy is cudaMemcpyAsync into the slot's fixed pin offsets.
+            // A striped slot is a full, NVFP4 window (c.ring false, window 0, no segments): full_keys is the max_keys.
+            StripeSlot& slot = stripe_[(size_t) v.slot];
+            Lane& p = lane_[(size_t) slot.card];
+            uint8_t* pin = slot.pin;
+            constexpr size_t kPinR = 196608, kPinSink = 221184, kPinKv = 222720, kPinMax = 243200, kPinHand = 244736;
+            const size_t qB = (size_t) rows * kHeads * kHeadDim * 4, rB = (size_t) rows * kHeads * kRel * 4;
+            const size_t sB = (size_t) rows * kHeads * 4, hB = (size_t) rows * kHeads * kStripeHandFloats * 4;
+            AttnArgs ao = aa;                                  // the owner: slices 32..63, its own stripe_hand
+            ao.slice_lo = 32, ao.slice_n = 32, ao.stripe_hand = slot.hand_o;
+            AttnArgs ap2 = aa;                                 // the peer: slices 0..31 of its mirror, compact, no gate, no q8
+            ap2.q = slot.q_p, ap2.r = slot.r_p, ap2.sink = slot.sink_p, ap2.rel_table = slot.rel;
+            ap2.pos = p.x->pos_d_, ap2.k_cache = slot.k, ap2.v_cache = slot.v;
+            ap2.cap = kv_stripe::stripe_cells(m_.context());
+            ap2.compact = true, ap2.slice_lo = 0, ap2.slice_n = 32;
+            ap2.stripe_max = slot.max_p, ap2.stripe_hand = slot.hand_p;
+            ap2.gate = nullptr, ap2.q8 = nullptr;
+            const int64_t keys = full_keys;
+            const auto d2h = cudaMemcpyDeviceToHost, h2d = cudaMemcpyHostToDevice;
+            cudaSetDevice(k.device);
+            decode_prepare(ap, rows, k.stream);                                              // 1
+            stripe_gather(aa, rows, slot.stage_o, k.stream);                                 // 2
+            cudaMemcpyAsync(pin, aa.q, qB, d2h, k.stream);                                   // 3 hop 1 out
+            cudaMemcpyAsync(pin + kPinR, aa.r, rB, d2h, k.stream);
+            cudaMemcpyAsync(pin + kPinSink, aa.sink, sB, d2h, k.stream);
+            cudaMemcpyAsync(pin + kPinKv, slot.stage_o, kStripeStageB, d2h, k.stream);
+            cudaEventRecord(slot.ev1, k.stream);                                             // 4
+            cudaSetDevice(p.device);                                                         // 5
+            cudaStreamWaitEvent(p.stream, slot.ev1, 0);
+            cudaMemcpyAsync(slot.q_p, pin, qB, h2d, p.stream);                               // 6 hop 1 in
+            cudaMemcpyAsync(slot.r_p, pin + kPinR, rB, h2d, p.stream);
+            cudaMemcpyAsync(slot.sink_p, pin + kPinSink, sB, h2d, p.stream);
+            cudaMemcpyAsync(slot.stage_p, pin + kPinKv, kStripeStageB, h2d, p.stream);
+            stripe_scatter(ap2, rows, slot.stage_p, p.stream);                               // 7 write-through
+            attention_stripe_scan(ap2, rows, keys, stripe_scr_[slot.card], p.stream);        // 8 peer scan
+            cudaSetDevice(k.device);                                                         // 9 owner scan (parallel)
+            attention_stripe_scan(ao, rows, keys, x.att_scr_, k.stream);
+            attention_stripe_max(ao, rows, keys, x.att_scr_, slot.max_o, k.stream);          // 10
+            cudaMemcpyAsync(pin + kPinMax, slot.max_o, sB, d2h, k.stream);                   // 11 hop 2 out
+            cudaEventRecord(slot.ev2, k.stream);
+            cudaSetDevice(p.device);                                                         // 12 hop 2 in
+            cudaStreamWaitEvent(p.stream, slot.ev2, 0);
+            cudaMemcpyAsync(slot.max_p, pin + kPinMax, sB, h2d, p.stream);
+            attention_stripe_prefix(ap2, rows, keys, stripe_scr_[slot.card], p.stream);      // 13
+            cudaMemcpyAsync(pin + kPinHand, slot.hand_p, hB, d2h, p.stream);                 // 14 hop 3 out
+            cudaEventRecord(slot.ev3, p.stream);
+            cudaSetDevice(k.device);                                                         // 15 hop 3 in
+            cudaStreamWaitEvent(k.stream, slot.ev3, 0);
+            cudaMemcpyAsync(slot.hand_o, pin + kPinHand, hB, h2d, k.stream);
+            attention_stripe_finish(ao, rows, keys, x.att_scr_, nullptr, k.stream);          // 16 (out null: as attention_window)
+        } else {
+            attention_window(ap, aa, rows, c.ring ? (int64_t) g_.window : full_keys, x.att_scr_, k.stream);
+        }
         if (has_prev_guess && defer_guess) launch_guess_prefetch();
         bk::native_q8_planes_mmvq(w.out, x.xo_, x.o_, kOutRows, E, rows, k.stream);
         // a wider window: the experts this visit took in the window before into L2 on the side stream, while the glue
@@ -2351,6 +2460,17 @@ private:
     bool layers(int rows, int head, int64_t full_keys, std::string& err, bool graphed = true) {
         if (!drop_stale_read_ahead(err)) return false;
         const uint64_t stripe_bits = stripe_window(rows, full_keys);   // 4.7: before both branches (the direct path reads stripe_mask_)
+        if (stripe_on_) {   // 5: the request's counters (the log line is printed at the request's end)
+            if (stripe_mask_ != 0) {
+                if (stripe_windows_ == 0)
+                    basalt::log::info("basalt inkling2", "kv-stripe: first striped window, %lld keys, mask %u", (long long) full_keys,
+                                      (unsigned) stripe_mask_);
+                ++stripe_windows_;
+            } else {
+                ++owner_windows_;
+            }
+            if (((stripe_windows_ + owner_windows_) & 1023) == 0) stripe_log_windows();
+        }
         if (!graphed) {
             window_cold_ = true;
             body(rows, head, full_keys);
@@ -2818,6 +2938,8 @@ private:
     uint8_t stripe_mask_ = 0;             // the effective mask: the live bits when this window may stripe, else 0
                                           // (set by stripe_window; commit 5 reads it in run_layer)
     int64_t stripe_p0_ = -1;              // first position of the staged window, -1 when it is not a plain decode window
+    int64_t stripe_windows_ = 0;          // 5: this session's windows that ran striped / owner-only (stripe_on_ only)
+    int64_t owner_windows_ = 0;
     struct StripeSlot {                   // one per visit slot; card < 0: this slot has no mirror. The ONLY definition:
                                           // commit 5 adds fields to this struct, it does not define a second one.
         int card = -1;                    // the PEER card (1 - owner) that holds this slot's mirror
@@ -2826,10 +2948,30 @@ private:
         uint8_t* v = nullptr;
         float* rel = nullptr;             // a copy of the layer's rel_table on the peer card
         int64_t hi = 0;                   // watermark: mirror cell compact(key) == owner cell for every peer key < hi
+        // commit 5 (Change 2): on the owner card (1 - card)
+        uint8_t* stage_o = nullptr;       // kStripeStageB bytes
+        float* max_o = nullptr;           // kStripeHeadRows floats
+        float* hand_o = nullptr;          // kStripeHeadRows * kStripeHandFloats floats
+        // on the peer card (card)
+        float* q_p = nullptr;             // kStripeHeadRows * kHeadDim floats
+        float* r_p = nullptr;             // kStripeHeadRows * kRel floats
+        float* sink_p = nullptr;          // kStripeHeadRows floats
+        uint8_t* stage_p = nullptr;       // kStripeStageB bytes
+        float* max_p = nullptr;           // kStripeHeadRows floats
+        float* hand_p = nullptr;          // kStripeHeadRows * kStripeHandFloats floats
+        uint8_t* pin = nullptr;           // pinned host block for the three hops, kStripePinB bytes
+        cudaEvent_t ev1{}, ev2{}, ev3{};  // cudaEventDisableTiming; ev1, ev2 on the owner card, ev3 on the peer
     };
     std::vector<StripeSlot> stripe_;      // by visit slot, same size as vc_
     uint8_t* stripe_stage_ = nullptr;     // pinned host block for the fill, kStripeStage bytes
     static constexpr size_t kStripeStage = (size_t) 32 << 20;
+    // commit 5 (Change 2): the peer scan scratch, one per card (the card of the peer side), shared by the slots it serves
+    void* stripe_scr_[2] = {};
+    static constexpr size_t kStripeHeadRows = (size_t) kDecodeRows * kHeads;
+    static constexpr size_t kStripeStageB = (size_t) 2 * kDecodeRows * kKvHeads * kKvNvfp4RowBytes;   // 20480
+    static constexpr size_t kStripePinB = 444416;   // q 0, r 196608, sink 221184, kv 222720, max 243200, hand 244736
+    // commit 5 (Change 3): the one predicate of the striped branch. stripe_window folded every other condition into the mask.
+    bool striped(const StripeSlot& s) const { return s.card >= 0 && ((stripe_mask_ >> s.card) & 1); }
     bool holding_ = false;        // the slot holds a conversation, counted in InklingModel::slots_holding
     uint64_t graph_room_ = 0;     // its window graphs' bytes counted in the room while it does (the slots past the first)
     int32_t *pick_ = nullptr, *pick_h_ = nullptr, *io_h_ = nullptr;

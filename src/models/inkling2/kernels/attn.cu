@@ -13,6 +13,7 @@
 #include "basalt/kernels/q8_1_finite.hpp"
 #include "basalt/log.hpp"
 #include "basalt/models/inkling2/kernels.hpp"
+#include "basalt/models/inkling2/kv_stripe.hpp"
 #include "window_plan.hpp"
 #include "attn_mma.cuh"
 #include "prep.cuh"
@@ -1850,6 +1851,33 @@ int launch_splits(int64_t max_keys, int slices) {
     return (int) std::min<int64_t>(slices, std::max<int64_t>(kWindowMmaSplits, (max_keys + 63) / 64));
 }
 
+// Striped KV rows (commit 5, Change 1): block (r, h) moves one 80-byte head row, thread t = byte t. `stage` holds the K
+// rows of all (r, h) first and the V rows at kStripeVOff. Both kernels read the positions from device memory.
+constexpr int kStripeVOff = kDecodeRows * kKvHeads * kKvNvfp4RowBytes;   // 10240
+__global__ void __launch_bounds__(kKvNvfp4RowBytes) attn_stripe_gather_kernel(const int* __restrict__ pos,
+                                                                              const uint8_t* __restrict__ k,
+                                                                              const uint8_t* __restrict__ v,
+                                                                              uint8_t* __restrict__ stage) {
+    const int r = blockIdx.x, h = blockIdx.y, t = threadIdx.x;
+    const size_t src = (size_t) pos[r] * kKvHeads * kKvNvfp4RowBytes + (size_t) h * kKvNvfp4RowBytes + t;
+    const size_t dst = (size_t) (r * kKvHeads + h) * kKvNvfp4RowBytes + t;
+    stage[dst] = k[src];
+    stage[kStripeVOff + dst] = v[src];
+}
+__global__ void __launch_bounds__(kKvNvfp4RowBytes) attn_stripe_scatter_kernel(const int* __restrict__ pos,
+                                                                               const uint8_t* __restrict__ stage,
+                                                                               uint8_t* __restrict__ mk,
+                                                                               uint8_t* __restrict__ mv) {
+    const int r = blockIdx.x, h = blockIdx.y, t = threadIdx.x;
+    const int64_t key = pos[r];
+    if (!kv_stripe::stripe_peer(key)) return;   // only the even pages live on the peer card
+    const size_t dst = (size_t) kv_stripe::stripe_compact(key) * kKvHeads * kKvNvfp4RowBytes +
+                       (size_t) h * kKvNvfp4RowBytes + t;
+    const size_t src = (size_t) (r * kKvHeads + h) * kKvNvfp4RowBytes + t;
+    mk[dst] = stage[src];
+    mv[dst] = stage[kStripeVOff + src];
+}
+
 }  // namespace
 
 int opt_in_device() {
@@ -2392,6 +2420,26 @@ void attention_stripe_finish(const AttnArgs& a, int rows, int64_t max_keys, cons
     bk::launch_pdl(attn_combine_kernel, dim3((unsigned) rows, kHeads * (kHeadDim / 32)), dim3(32), 0, s, a, z, z,
                    part_ml, part_acc, out);
     check("attention_stripe_finish");
+}
+
+static void stripe_rows_check(const AttnArgs& a, int rows, const uint8_t* stage, const char* who) {
+    if (!a.nvfp4 || a.fp8 || a.int8 || rows < 1 || rows > kDecodeRows || a.pos == nullptr || a.k_cache == nullptr ||
+        a.v_cache == nullptr || stage == nullptr)
+        throw std::invalid_argument(std::string("inkling2: ") + who + " needs NVFP4 rows, pos, k/v cache and stage");
+}
+
+void stripe_gather(const AttnArgs& a, int rows, uint8_t* stage, void* stream) {
+    stripe_rows_check(a, rows, stage, "stripe_gather");
+    attn_stripe_gather_kernel<<<dim3((unsigned) rows, kKvHeads), kKvNvfp4RowBytes, 0, (cudaStream_t) stream>>>(
+        a.pos, static_cast<const uint8_t*>(a.k_cache), static_cast<const uint8_t*>(a.v_cache), stage);
+    check("stripe_gather");
+}
+
+void stripe_scatter(const AttnArgs& a, int rows, const uint8_t* stage, void* stream) {
+    stripe_rows_check(a, rows, stage, "stripe_scatter");
+    attn_stripe_scatter_kernel<<<dim3((unsigned) rows, kKvHeads), kKvNvfp4RowBytes, 0, (cudaStream_t) stream>>>(
+        a.pos, stage, static_cast<uint8_t*>(const_cast<void*>(a.k_cache)), static_cast<uint8_t*>(const_cast<void*>(a.v_cache)));
+    check("stripe_scatter");
 }
 
 bool attention_decode_int8_test(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, float* out, void* stream,

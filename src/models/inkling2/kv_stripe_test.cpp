@@ -163,6 +163,17 @@ static_assert(stripe_compact(2047) == 2047, "compact");
 static_assert(stripe_compact(4096) == 2048, "compact");
 static_assert(!stripe_peer(2048), "peer");
 static_assert(stripe_peer(4096), "peer");
+// The scatter kernel's index math (attn.cu attn_stripe_scatter_kernel) is the same expression as these helpers:
+// the peer keys are the even pages (bit 11 clear), and a peer key's mirror cell drops bit 12 and keeps bits 0-10.
+bool scatter_index_ok() {
+    for (int64_t key = 0; key < (int64_t) 1 << 20; ++key) {
+        const bool peer = ((key >> 11) & 1) == 0;
+        const int64_t cell = ((key >> 12) << 11) | (key & 2047);
+        if (stripe_peer(key) != peer) return false;
+        if (peer && stripe_compact(key) != cell) return false;
+    }
+    return true;
+}
 }  // namespace
 
 int main() {
@@ -190,6 +201,12 @@ int main() {
         std::printf("kv_stripe helpers: ok\n");
     } else {
         std::printf("kv_stripe helpers: FAIL\n");
+        ++failures;
+    }
+    if (scatter_index_ok()) {
+        std::printf("scatter index math: ok\n");
+    } else {
+        std::printf("scatter index math: FAIL\n");
         ++failures;
     }
     return failures == 0 ? 0 : 1;

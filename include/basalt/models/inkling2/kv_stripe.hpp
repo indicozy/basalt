@@ -8,12 +8,19 @@
 namespace basalt::models::inkling2 {
 namespace kv_stripe {
 
+// The index math below is also called from the device (attn.cu's stripe scatter kernel): __host__ __device__ under nvcc.
+#ifdef __CUDACC__
+#define KV_STRIPE_HD __host__ __device__
+#else
+#define KV_STRIPE_HD
+#endif
+
 constexpr int kStripeSlices = 32;            ///< the peer scans slices [0, 32), the owner [32, 64)
 constexpr int64_t kStripeMinKeys = 4096;     ///< below this a row does not have all 64 slices: never stripe
 /// True when the peer's mirror holds `key`: bit 11 clear (the even 2048-key pages).
-constexpr bool stripe_peer(int64_t key) { return ((key >> 11) & 1) == 0; }
+KV_STRIPE_HD constexpr bool stripe_peer(int64_t key) { return ((key >> 11) & 1) == 0; }
 /// The mirror cell of a peer key. Same expression as the `a.compact` remap in attn.cu.
-constexpr int64_t stripe_compact(int64_t key) { return ((key >> 12) << 11) | (key & 2047); }
+KV_STRIPE_HD constexpr int64_t stripe_compact(int64_t key) { return ((key >> 12) << 11) | (key & 2047); }
 /// Mirror cells that cover a context of `ctx` keys.
 constexpr int64_t stripe_cells(int64_t ctx) { return ((ctx + 4095) >> 12) << 11; }
 /// Peer keys among [0, n): the mirror cells a cache of depth n uses.

@@ -189,6 +189,12 @@ void attention_stripe_prefix(const AttnArgs& a, int rows, int64_t max_keys, cons
 /// Owner: continues a.stripe_hand over slices [a.slice_lo, 64) of `scratch` and finishes as attention_decode does
 /// (divide, a.gate, `out` when set, a.q8 when set).
 void attention_stripe_finish(const AttnArgs& a, int rows, int64_t max_keys, const void* scratch, float* out, void* stream);
+/// Striped rows, NVFP4 only: stage[] (2 * kDecodeRows * kKvHeads * kKvNvfp4RowBytes bytes) gets the rows of a.pos[0..rows)
+/// from a.k_cache / a.v_cache: K rows first, V rows at kDecodeRows * kKvHeads * kKvNvfp4RowBytes. stripe_scatter writes
+/// the even-page rows of those positions into the mirror a.k_cache / a.v_cache at their compact cells. Positions are read
+/// from device memory.
+void stripe_gather(const AttnArgs& a, int rows, uint8_t* stage, void* stream);
+void stripe_scatter(const AttnArgs& a, int rows, const uint8_t* stage, void* stream);
 
 /// Initialize the INT8 MMA plans and the INT8 slice count for the current device during model load.
 void attention_decode_int8_init();
