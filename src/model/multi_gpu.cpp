@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <limits>
 
 namespace basalt::model {
@@ -37,15 +38,13 @@ std::string card_name(const GpuCards::Card& c) {
 }
 
 // The byte-share cut left a card short of room. `first` becomes the cut that fits whose boundaries sit nearest it. Every
-// card still holds at least one layer. False when no cut fits (`first` is left as it was).
-bool nearest_fit(int L, size_t n, const std::vector<uint64_t>& below, const std::vector<uint64_t>& fixed,
-                 const std::vector<uint64_t>& room, const std::vector<int>& prefer, std::vector<int>& first) {
+// card still holds at least one layer. `fits(card, a, e)` says whether card `card` holds layers [a, e) within its room.
+// False when no cut fits (`first` is left as it was).
+bool nearest_fit(int L, size_t n, const std::function<bool(size_t, int, int)>& fits, const std::vector<int>& prefer,
+                 std::vector<int>& first) {
     const int64_t INF = std::numeric_limits<int64_t>::max() / 4;
     std::vector<std::vector<int64_t>> dp(n + 1, std::vector<int64_t>((size_t) L + 1, INF));
     std::vector<std::vector<int>> prev(n + 1, std::vector<int>((size_t) L + 1, -1));
-    auto fits = [&](size_t card, int a, int e) {
-        return fixed[card] + below[(size_t) e] - below[(size_t) a] <= room[card];
-    };
     for (int end = 1; end <= L - (int) n + 1; ++end)
         if (fits(0, 0, end)) dp[1][(size_t) end] = 0;
     for (size_t k = 2; k <= n; ++k) {
@@ -183,19 +182,80 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
                     rm[i] = room(i);
                 }
                 std::vector<int> moved = cut.first;
-                if (nearest_fit(L, n, below, fx, rm, cut.first, moved)) cut.first = std::move(moved);
+                auto fits = [&](size_t card, int a, int e) { return fx[card] + below[(size_t) e] - below[(size_t) a] <= rm[card]; };
+                if (nearest_fit(L, n, fits, cut.first, moved)) cut.first = std::move(moved);
             }
         }
     }
-    for (size_t i = 0; i < n; ++i) {
-        const int e = i + 1 < n ? cut.first[i + 1] : L;
-        cut.need.push_back(fixed(i) + below[(size_t) e] - below[(size_t) cut.first[i]]);
+    // the bytes of card i under `first`, with `bel` the prefix sums of its layers' bytes and `fix` its fixed bytes
+    auto part = [&](const std::vector<int>& first, size_t i, const std::vector<uint64_t>& bel, uint64_t fix) {
+        const int e = i + 1 < n ? first[i + 1] : L;
+        return fix + bel[(size_t) e] - bel[(size_t) first[i]];
+    };
+    // A card over its room on its full bytes may still fit on its floor, when its experts may spill to RAM. The floor
+    // test takes the cut chosen above; when it does not fit, the nearest cut whose floors fit, as above.
+    std::vector<uint64_t> fbelow, ffix;
+    bool over = false;
+    for (size_t i = 0; i < n; ++i) over = over || part(cut.first, i, below, fixed(i)) > room(i);
+    if (over && !s.floor.empty()) {
+        if (s.floor.size() != (size_t) L) {
+            cut.error = "gpu-mode split: " + std::to_string(s.floor.size()) + " floors for " + std::to_string(L) + " layers";
+            return cut;
+        }
+        fbelow.assign((size_t) L + 1, 0);
+        for (int l = 0; l < L; ++l) fbelow[(size_t) l + 1] = fbelow[(size_t) l] + s.floor[(size_t) l];
+        for (size_t i = 0; i < n; ++i) ffix.push_back(fixed(i) + (i < s.floor_fixed.size() ? s.floor_fixed[i] : 0));
+        // A card passes its floor test when its full bytes fit its room (no spill, no staging) or its floor and staging do.
+        auto card_fits = [&](size_t i, int a, int e) {
+            const uint64_t full = fixed(i) + below[(size_t) e] - below[(size_t) a];
+            const uint64_t floor = ffix[i] + fbelow[(size_t) e] - fbelow[(size_t) a];
+            return std::min(full, floor) <= room(i);
+        };
+        auto floor_fits = [&](const std::vector<int>& first) {
+            for (size_t i = 0; i < n; ++i)
+                if (!card_fits(i, first[i], i + 1 < n ? first[i + 1] : L)) return false;
+            return true;
+        };
+        // The cut b is compared with its neighbours b - 1 and b + 1, when they fit by floor. Each cut counts the bytes
+        // over room on both cards, on their full bytes; the least total wins. On a tie, the cut with less over the
+        // second card wins, so the overflow falls on the first card (the user lists it first).
+        if (n == 2 && c.diag_cut == 0 && sh.from != "gpu-share" && floor_fits(cut.first)) {
+            const int b = cut.first[1];
+            auto over_of = [&](int x, size_t i) {
+                const uint64_t need = i == 0 ? fixed(0) + below[(size_t) x] : fixed(1) + below[(size_t) L] - below[(size_t) x];
+                return need > room(i) ? need - room(i) : (uint64_t) 0;
+            };
+            int best = b;
+            uint64_t best_total = over_of(b, 0) + over_of(b, 1), best_over1 = over_of(b, 1);
+            for (int x : {b - 1, b + 1}) {
+                if (x < 1 || x >= L || !floor_fits({0, x})) continue;
+                const uint64_t total = over_of(x, 0) + over_of(x, 1), over1 = over_of(x, 1);
+                if (total < best_total || (total == best_total && over1 < best_over1)) {
+                    best = x;
+                    best_total = total;
+                    best_over1 = over1;
+                }
+            }
+            cut.first[1] = best;
+        }
+        if (!floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
+            std::vector<int> moved = cut.first;
+            if (nearest_fit(L, n, card_fits, cut.first, moved)) cut.first = std::move(moved);
+        }
     }
+    for (size_t i = 0; i < n; ++i) cut.need.push_back(part(cut.first, i, below, fixed(i)));
+    cut.spills.assign(n, 0);
     for (size_t i = 0; i < n; ++i)
         if (cut.need[i] > room(i)) {
+            if (!fbelow.empty() && part(cut.first, i, fbelow, ffix[i]) <= room(i)) {
+                cut.spills[i] = 1;
+                continue;
+            }
+            // with floors, the part is refused when its floor does not fit: the refusal prints that floor
+            const uint64_t need = fbelow.empty() ? cut.need[i] : part(cut.first, i, fbelow, ffix[i]);
             cut.error = "gpu-mode split: " + c.cards[i].label + " takes " + cut_layers(cut, i, L) +
                         (c.diag_cut > 0 ? " at --diag-gpu-cut " + std::to_string(c.diag_cut) : " at share " + share_text(sh.of[i])) +
-                        " and needs " + gib(cut.need[i]) + ", " + gib(room(i)) +
+                        " and needs " + (fbelow.empty() ? "" : "at least ") + gib(need) + ", " + gib(room(i)) +
                         " free; lower its gpu-share, max-context or parallel";
             return cut;
         }
