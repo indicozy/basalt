@@ -55,6 +55,7 @@ constexpr int kTypeMxfp8 = 46;
 constexpr int kOut = kHeads * kHeadDim;    // the attention output's width
 constexpr uint64_t kMmqSpare = 32ull << 20;   // MMQ's stream-k fixup pool
 constexpr int kRoutedRows = 1024;          // a chunk of at most this many rows stages only the RAM experts it routes to
+static_assert(kRoutedRows >= 16, "the routed-rows bound must hold at least a small chunk");
 constexpr size_t kBesideSteps = 4;         // a chunk read beside decode windows takes the step budget every this many visits
 
 // One allocation carved into the chunk's buffers; with no base it only counts, so the sizing and the allocation agree.
@@ -89,15 +90,21 @@ struct Bufs {
     void *k_stage = nullptr, *v_stage = nullptr;
     float* tap = nullptr;        // DSpark prompt tap [4][chunk][E], carved inside the lane's arena (before ident)
     int32_t *pos = nullptr, *tokd = nullptr, *ident = nullptr, *dbounds = nullptr;
-    // the chunk sets (--split-pipeline: two): set j's role, tap, pos and dbounds. The fields above are the set in use (use_set).
-    float* roles[2][kBufs] = {};
-    float* taps[2] = {};
-    int32_t* poss[2] = {};
-    int32_t* dbs[2] = {};
+    // the chunk sets (--split-pipeline: two; rolling adds set 2, the head set): set j's role, tap, pos and dbounds. The fields
+    // above are the set in use (use_set). Rolling: tap_slot[i][t] is tap ring i of tap t (ring 0 is the tap block itself).
+    float* roles[3][kBufs] = {};
+    float* taps[2] = {};         // not carved under rolling (the rings replace them)
+    int32_t* poss[3] = {};
+    int32_t* dbs[3] = {};
+    float* tap_slot[3][4] = {};
+    int tap_ring[4] = {1, 1, 1, 1};
 };
 
 // dbl: the roles (bit i = Buf i) the second set carries a copy of; the others share set 0's buffer (live_roles).
-void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false, int sets = 1, uint8_t dbl = 0) {
+// roll: the rolling plan (walk.hpp roll_plan) of --split-pipeline=rolling: the tap rings, the head set and set 2's buffers,
+// all taken after the paired layout; null (the default) keeps the paired layout exactly.
+void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false, int sets = 1, uint8_t dbl = 0,
+           const RollPlan* roll = nullptr) {
     const size_t E = (size_t) g.n_embd, R = (size_t) chunk, P = R * (size_t) g.n_used;
     for (float*& p : b.role) p = c.take<float>(R * E);
     b.resid = c.take<float>(R * E);
@@ -162,16 +169,38 @@ void carve(Carve& c, Bufs& b, const Geometry& g, int chunk, bool has_tap = false
     b.dbs[0] = b.dbounds;
     if (sets == 2) {
         for (int i = 0; i < kBufs; ++i) b.roles[1][i] = (dbl >> i & 1) ? c.take<float>(R * E) : b.roles[0][i];
-        b.taps[1] = has_tap ? c.take<float>(4 * R * E) : nullptr;
+        b.taps[1] = has_tap && !roll ? c.take<float>(4 * R * E) : nullptr;
         b.poss[1] = c.take<int32_t>(R);
         b.dbs[1] = c.take<int32_t>(2);
+    }
+    if (roll) {
+        // the tap rings: ring 0 of tap t is the tap block's t-th slot, the other rings are carved here
+        for (int t = 0; t < 4; ++t) {
+            b.tap_ring[t] = roll->tap_ring[t];
+            for (int i = 0; i < 3; ++i) b.tap_slot[i][t] = nullptr;
+            b.tap_slot[0][t] = has_tap ? b.tap + (size_t) t * R * E : nullptr;
+            for (int i = 1; i < b.tap_ring[t]; ++i) b.tap_slot[i][t] = has_tap ? c.take<float>(R * E) : nullptr;
+        }
+        // the head set (set 2): the roles card 0 does not keep twice (ascending, dead during the head) first, then new buffers
+        std::vector<float*> free_roles;
+        for (int r = 0; r < kBufs; ++r)
+            if (!((dbl >> r) & 1)) free_roles.push_back(b.roles[0][r]);
+        for (int i = 0; i < kBufs; ++i) b.roles[2][i] = nullptr;
+        size_t next = 0;
+        for (Buf h : roll->head) {
+            float* p = next < free_roles.size() ? free_roles[next] : c.take<float>(R * E);
+            ++next;
+            b.roles[2][(int) h] = p;
+        }
+        b.poss[2] = c.take<int32_t>(R);
+        b.dbs[2] = c.take<int32_t>(2);
     }
 }
 
 // Makes chunk set j the one the chunk's code reads (role, tap, pos, dbounds).
 inline void use_set(Bufs& b, int j) {
     for (int i = 0; i < kBufs; ++i) b.role[i] = b.roles[j][i];
-    b.tap = b.taps[j];
+    if (j < 2) b.tap = b.taps[j];   // set 2 (the head set) has no tap: the rings are bound by select_roll
     b.pos = b.poss[j];
     b.dbounds = b.dbs[j];
 }
@@ -239,6 +268,13 @@ public:
         }
         if (sets_ == 2)   // the roles each card keeps a second copy of across its stage gap (walk.hpp live_roles)
             for (int c = 0; c < 2; ++c) dbl_[c] = live_roles(walk_, segs_, c);
+        if (sets_ == 2 && basalt::core::diagnostics().split_pipeline == 2) {   // rolling: the drafter's tap visits, none without one
+            std::vector<int> targets;
+            if (m_.dspark()) targets = m_.pack().dspark.present ? m_.pack().dspark.targets : m_.pack().dflash2.targets;
+            roll_plan_ = roll_plan(g_, walk_, segs_, dbl_[0], dbl_[1], targets);
+            roll_ = roll_plan_.ok;
+            if (!roll_) basalt::log::info("basalt inkling2", "prompt pipeline: rolling is not possible for this layer split, the paired order runs");
+        }
         for (cudaEvent_t& e : done_)
             if (cudaEventCreateWithFlags(&e, cudaEventDisableTiming) != cudaSuccess) {
                 err = "cannot create the prompt path's events";
@@ -260,8 +296,12 @@ public:
                 err = "cannot create the prompt path's events";
                 return false;
             }
-            if (sets_ == 2 && i == 1) {   // the tap crossing's per-set events, recorded on card 1
-                for (int j = 0; j < 2; ++j)
+            if (roll_ && cudaEventCreateWithFlags(&lane_[i].hand[2], cudaEventDisableTiming) != cudaSuccess) {
+                err = "cannot create the prompt path's events";
+                return false;
+            }
+            if (sets_ == 2 && i == 1) {   // the tap crossing's per-set events, recorded on card 1 (set 2 under rolling)
+                for (int j = 0; j < (roll_ ? 3 : 2); ++j)
                     for (cudaEvent_t& e : tap_ev_[j])
                         if (cudaEventCreateWithFlags(&e, cudaEventDisableTiming) != cudaSuccess) {
                             err = "cannot create the prompt path's events";
@@ -310,9 +350,10 @@ public:
         if (m_.cards() > 1) {   // the crossings' page-locked slots, then one per drafter tap
             size_t pulls = 0;
             for (const Segment& sg : segs_) pulls = std::max(pulls, sg.pull.size());
+            if (roll_) pulls = std::max(pulls, roll_plan_.head.size());   // the head set's crossing
             tap_slot0_ = (int) pulls;
             hand_stride_ = (pulls + kDsTargets) * (size_t) chunk_ * g_.n_embd;   // one set's floats
-            const size_t bytes = (size_t) sets_ * hand_stride_ * 4;
+            const size_t bytes = (size_t) (roll_ ? 3 : sets_) * hand_stride_ * 4;
             if (cudaHostAlloc((void**) &hand_, bytes, cudaHostAllocPortable) != cudaSuccess) {
                 cudaGetLastError();
                 err = "cannot pin " + std::to_string(bytes >> 20) + " MiB for the layer split's prompt hand-offs";
@@ -325,7 +366,11 @@ public:
                 err = "cannot pin the prompt path's token slots";
                 return false;
             }
-            if (sets_ == 2)
+            if (roll_)   // step 6: the rolling extras
+                basalt::log::info("basalt inkling2", "prompt pipeline: rolling, tap rings %d/%d/%d/%d, head set +%d buffers, pinned host %.1f MiB",
+                                  roll_plan_.tap_ring[0], roll_plan_.tap_ring[1], roll_plan_.tap_ring[2], roll_plan_.tap_ring[3],
+                                  roll_plan_.head_new, (double) (bytes + tok_bytes) / (double) (1 << 20));
+            else if (sets_ == 2)
                 basalt::log::info("basalt inkling2", "prompt pipeline: pinned host %.1f MiB (hand-offs and token slots, 2 chunk sets)",
                                   (double) (bytes + tok_bytes) / (double) (1 << 20));
         }
@@ -457,7 +502,8 @@ public:
     void carve_lane() {
         Carve c;
         c.base = static_cast<uint8_t*>(lane().mem);
-        carve(c, b(), g_, chunk_, cur_ == 0 && m_.dspark() != nullptr, sets_, sets_ == 2 ? dbl_[cur_] : 0);
+        carve(c, b(), g_, chunk_, cur_ == 0 && m_.dspark() != nullptr, sets_, sets_ == 2 ? dbl_[cur_] : 0,
+              roll_ && cur_ == 0 ? &roll_plan_ : nullptr);
         mmq::iota(b().ident, (int64_t) chunk_ * g_.n_used, strm());
         // the sorted entries past the ones a chunk fills (pairs another card computes are left out) read as row 0 of expert 0
         const size_t pair_bytes = (size_t) chunk_ * g_.n_used * 4;
@@ -538,7 +584,7 @@ public:
     bool init_lane(std::string& err) {
         const bool has_tap = cur_ == 0 && m_.dspark() != nullptr;
         Carve c;
-        carve(c, b(), g_, chunk_, has_tap, sets_, sets_ == 2 ? dbl_[cur_] : 0);
+        carve(c, b(), g_, chunk_, has_tap, sets_, sets_ == 2 ? dbl_[cur_] : 0, roll_ && cur_ == 0 ? &roll_plan_ : nullptr);
         if (sets_ == 2) {   // the second chunk set's share of the lane's arena (--split-pipeline)
             Carve one;
             Bufs b1;
@@ -972,11 +1018,31 @@ private:
 
     // The chunk set j is the one queued on (both cards); the drafter's tap of set j follows it on card 0.
     void select(int j) {
+        if (roll_) {
+            select_roll(j);
+            return;
+        }
         use_set(lane_[0].b, j);
         use_set(lane_[1].b, j);
         if (ds_->on() && lane_[0].b.taps[j]) ds_->use_tap(lane_[0].b.taps[j], chunk_);
     }
-    void use_set0() { select(0); }
+    // Rolling: chunk c's set (c % 2) on both cards, and each drafter tap bound to its ring slot c % tap_ring[t] on card 0.
+    void select_roll(int c) {
+        const int j = c % 2;
+        use_set(lane_[0].b, j);
+        use_set(lane_[1].b, j);
+        if (ds_->on()) {
+            float* s[kDsTargets];
+            for (int t = 0; t < kDsTargets; ++t) s[t] = lane_[0].b.tap_slot[c % lane_[0].b.tap_ring[t]][t];
+            ds_->use_tap_slots(s, chunk_);
+        }
+    }
+    // The sequential chunk's set 0 with its block tap (commit() reads the block form only).
+    void use_set0() {
+        use_set(lane_[0].b, 0);
+        use_set(lane_[1].b, 0);
+        if (ds_->on() && lane_[0].b.taps[0]) ds_->use_tap(lane_[0].b.taps[0], chunk_);
+    }
 
     // A pair of chunks (set 0 and set 1, rows[j] rows at pos[j], tokens tok[j]) queued in one order on the host: each
     // chunk's embedding first, then every segment's visits for chunk 0 and then chunk 1, so each card's stream keeps
@@ -1492,6 +1558,8 @@ private:
     size_t hand_stride_ = 0;      // one chunk set's crossing floats in hand_
     int32_t* tok_host_ = nullptr; // page-locked: a chunk's tokens (4 slots under two sets, k % 4), for the pair's uploads
     int sets_ = 1;                // chunk buffer sets per card: 2 under --split-pipeline on two cards
+    bool roll_ = false;           // --split-pipeline=rolling took effect: card 0's tap rings, the head set (set 2), roll_plan_
+    RollPlan roll_plan_;
     int tap_slot0_ = 0;           // the first drafter tap's slot
     cudaEvent_t done_[2] = {};
     cudaEvent_t tap_ev_[3][kDsTargets] = {};   // card 1: set j's tap t crossed (two sets only)
