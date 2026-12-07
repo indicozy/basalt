@@ -10,7 +10,9 @@
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
 
+#include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 namespace basalt::models::inkling2 {
@@ -605,6 +607,15 @@ __global__ void softcap_kernel(float* __restrict__ x, int n, int64_t ld, float c
     }
 }
 
+// Item blockIdx.y's bytes, 16 at a time, the block's share grid-striding over them (the bytes are a multiple of 16).
+__global__ void copy_gather_kernel(GatherBatch b, size_t bytes) {
+    const size_t pieces = bytes / 16;
+    const uint4* src = (const uint4*) b.src[blockIdx.y];
+    uint4* dst = (uint4*) b.dst[blockIdx.y];
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < pieces; i += (size_t) gridDim.x * blockDim.x)
+        dst[i] = src[i];
+}
+
 }  // namespace
 
 void attnres_mix(const MixStates& st, const float* queries, int n_q, int rows, float eps, float* out, int64_t out_stride,
@@ -1004,6 +1015,13 @@ void softcap(float* x, int rows, int n, int64_t ld, float cap, void* stream) {
     if (rows <= 0 || n <= 0 || cap <= 0.f) return;
     bk::launch_pdl(softcap_kernel, dim3(256, (unsigned) rows), dim3(256), 0, (cudaStream_t) stream, x, n, ld, cap);
     check("softcap");
+}
+
+cudaError_t copy_gather(const GatherBatch& b, size_t bytes, cudaStream_t st) {
+    assert(bytes % 16 == 0 && b.n >= 0 && b.n <= kGatherBatchMax);
+    for (int i = 0; i < b.n; ++i) assert(((uintptr_t) b.src[i] & 15) == 0 && ((uintptr_t) b.dst[i] & 15) == 0);
+    if (b.n > 0 && bytes > 0) copy_gather_kernel<<<dim3(64, (unsigned) b.n), 256, 0, st>>>(b, bytes);
+    return cudaGetLastError();
 }
 
 }  // namespace basalt::models::inkling2

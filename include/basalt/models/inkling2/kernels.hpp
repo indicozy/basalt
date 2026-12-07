@@ -11,12 +11,22 @@
 #include "basalt/kernels/iq_kernels.hpp"
 #include "basalt/kernels/window_segs.hpp"
 
+#include <cuda_runtime_api.h>
+
 #include <cstddef>
 #include <cstdint>
 
 namespace basalt::models::inkling2 {
 
 constexpr int kWidth = 2304;        ///< the hidden width the kernels are built for
+constexpr int kGatherBatchMax = 240;   ///< copies in one copy_gather launch (GatherBatch's arrays)
+
+/// Up to kGatherBatchMax equal-size device copies, passed by value to copy_gather's kernel.
+struct GatherBatch {
+    const void* src[kGatherBatchMax];
+    void* dst[kGatherBatchMax];
+    int n = 0;
+};
 constexpr int kHeads = 24;          ///< query heads
 constexpr int kKvHeads = 8;         ///< key/value heads
 constexpr int kHeadDim = 128;
@@ -416,5 +426,9 @@ void experts_finish(const ExpertCall& e, const MoeFinish& f, int rows, void* str
 
 /// x = cap * tanh(x / cap) over rows of n values (row stride ld).
 void softcap(float* x, int rows, int n, int64_t ld, float cap, void* stream);
+
+/// Copies `bytes` bytes (a multiple of 16) from b.src[i] to b.dst[i] for i < b.n in one launch: grid dim3(64, b.n), each
+/// block grid-striding its item's 16-byte pieces. Sources and destinations are 16-byte aligned device memory, n <= 240.
+cudaError_t copy_gather(const GatherBatch& b, size_t bytes, cudaStream_t st);
 
 }  // namespace basalt::models::inkling2

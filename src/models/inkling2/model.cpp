@@ -1765,22 +1765,49 @@ bool InklingModel::stage(int l, const uint8_t* want, void* stream, bool with_pee
                 has[(size_t) (s - keep)] = card[(size_t) (s - keep)] != nullptr;
             }
     const cudaStream_t st = (cudaStream_t) stream;
+    const uint64_t stride = w.expert_stride;
+    const auto aligned16 = [](const void* p) { return ((uintptr_t) p & 15) == 0; };
+    // Card copies wait in one copy_gather batch: it goes when full, before an op whose bytes reach the batch's span (lo..hi),
+    // and at the end. stage_plan's ops run in slot order, so this keeps every write in the order the plan gives.
+    GatherBatch batch;
+    uint8_t* lo = nullptr;
+    uint8_t* hi = nullptr;
+    const auto flush = [&]() {
+        if (batch.n == 0) return true;
+        const cudaError_t e = copy_gather(batch, (size_t) stride, st);
+        batch.n = 0;
+        return e == cudaSuccess;
+    };
     for (const StageOp& op : stage_plan(n, has.data(), want ? want + keep : nullptr, keep > 0)) {
-        uint8_t* dst = w.experts + (uint64_t) (keep + op.slot) * w.expert_stride;
+        uint8_t* dst = w.experts + (uint64_t) (keep + op.slot) * stride;
+        if (op.kind == StageOp::Card && stride % 16 == 0 && aligned16(card[(size_t) op.slot]) && aligned16(dst)) {
+            if (batch.n == kGatherBatchMax && !flush()) return false;
+            if (batch.n == 0) lo = dst;
+            batch.src[batch.n] = card[(size_t) op.slot];
+            batch.dst[batch.n++] = dst;
+            hi = dst + stride;
+            if (tally) ++tally->copies;
+            continue;
+        }
+        const uint64_t len = op.kind == StageOp::Guard ? kSlotGuard : op.kind == StageOp::Card ? stride : (uint64_t) op.n * stride;
+        if (batch.n > 0 && dst < hi && dst + len > lo && !flush()) return false;
         const cudaError_t e =
             op.kind == StageOp::Guard ? cudaMemsetAsync(dst, 0, kSlotGuard, st)
             : op.kind == StageOp::Card
-                ? cudaMemcpyAsync(dst, card[(size_t) op.slot], w.expert_stride, cudaMemcpyDeviceToDevice, st)
-                : cudaMemcpyAsync(dst, w.spill_host + (uint64_t) op.slot * w.expert_stride, (size_t) op.n * w.expert_stride,
+                ? cudaMemcpyAsync(dst, card[(size_t) op.slot], stride, cudaMemcpyDeviceToDevice, st)
+                : cudaMemcpyAsync(dst, w.spill_host + (uint64_t) op.slot * stride, (size_t) op.n * stride,
                                   cudaMemcpyHostToDevice, st);
-        if (e != cudaSuccess) return false;
+        if (e != cudaSuccess) {
+            flush();
+            return false;
+        }
         if (tally && op.kind == StageOp::Card) ++tally->copies;
         if (tally && op.kind == StageOp::Ram) {
             tally->ram += op.n;
-            tally->ram_bytes += (int64_t) op.n * (int64_t) w.expert_stride;
+            tally->ram_bytes += (int64_t) op.n * (int64_t) stride;
         }
     }
-    return true;
+    return flush();
 }
 
 bool InklingModel::demote(uint64_t bytes, uint64_t& freed, int c) {
