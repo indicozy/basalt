@@ -278,6 +278,9 @@ struct DecodeStages {
     std::vector<DecodeMark> marks;          // this window's events; dst_clear destroys them
     cudaEvent_t win_b[2] = {nullptr, nullptr}, win_e[2] = {nullptr, nullptr};
     int64_t windows = 0, keys = 0;          // windows and keys (pos + rows) since the last flush
+    int64_t rows = 0;                       // rows (tokens) since the last flush
+    double wall_by_rows[2][17] = {};        // ms since the last flush, per card and rows in the window (clamped to 16)
+    int64_t n_by_rows[17] = {};             // windows since the last flush, per rows in the window (clamped to 16)
     double sum[2][kDstKinds] = {};          // ms since the last flush, per card and kind
     double wall[2] = {}, idle[2] = {};      // ms since the last flush, per card
 };
@@ -769,14 +772,16 @@ public:
         }
     }
     // after the window's end_call: reads the events (synced here) and adds the window to the group
-    void dst_account(int64_t keys) {
+    void dst_account(int64_t keys, int rows) {
         if (!dst_.on) return;
+        const int r = std::min(rows, 16);
         for (int c = 0; c < 2; ++c) {
             if (!dst_card(c) || !dst_.win_b[c] || !dst_.win_e[c]) continue;
             cudaEventSynchronize(dst_.win_e[c]);
             float wall = 0.0f;
             cudaEventElapsedTime(&wall, dst_.win_b[c], dst_.win_e[c]);
             dst_.wall[c] += wall;
+            dst_.wall_by_rows[c][r] += wall;
             std::vector<std::pair<float, float>> iv;   // the stages' intervals on this card, for the idle time
             for (const DecodeMark& m : dst_.marks) {
                 if (m.card != c || !m.e) continue;
@@ -797,6 +802,8 @@ public:
             dst_.idle[c] += std::max(0.0, (double) wall - busy);
         }
         dst_.windows++;
+        dst_.n_by_rows[r]++;
+        dst_.rows += rows;
         dst_.keys += keys;
         if (dst_.windows >= 64) dst_flush();
     }
@@ -828,16 +835,28 @@ public:
                 const double* s = dst_.sum[c];
                 basalt::log::info("basalt inkling2",
                                   "decode stages cuda%d: attn %.2f moe %.2f moe_cpu %.2f hop %.2f head %.2f draft %.2f verify %.2f idle %.2f "
-                                  "(window %.2f ms, %lld windows, keys %lldk)",
+                                  "(window %.2f ms, %lld windows, keys %lldk, rows %.2f)",
                                   lane_[c].device, s[kDstAttn] / n, (s[kDstMoe] - s[kDstMoeCpu]) / n, s[kDstMoeCpu] / n, s[kDstHop] / n,
                                   s[kDstHead] / n, s[kDstDraft] / n, s[kDstVerify] / n, dst_.idle[c] / n, dst_.wall[c] / n,
-                                  (long long) dst_.windows, (long long) (dst_.keys / dst_.windows / 1000));
+                                  (long long) dst_.windows, (long long) (dst_.keys / dst_.windows / 1000), (double) dst_.rows / n);
+                std::string by;
+                for (int R = 0; R <= 16; ++R) {
+                    if (dst_.n_by_rows[R] <= 0) continue;
+                    char piece[64];
+                    std::snprintf(piece, sizeof piece, " %d:%.2fms/%lld", R, dst_.wall_by_rows[c][R] / (double) dst_.n_by_rows[R],
+                                  (long long) dst_.n_by_rows[R]);
+                    by += piece;
+                }
+                basalt::log::info("basalt inkling2", "decode stages cuda%d by rows:%s", lane_[c].device, by.c_str());
             }
         }
         dst_clear();
         dst_.windows = 0;
         dst_.keys = 0;
+        dst_.rows = 0;
         std::memset(dst_.sum, 0, sizeof dst_.sum);
+        std::memset(dst_.wall_by_rows, 0, sizeof dst_.wall_by_rows);
+        std::memset(dst_.n_by_rows, 0, sizeof dst_.n_by_rows);
         dst_.wall[0] = dst_.wall[1] = dst_.idle[0] = dst_.idle[1] = 0.0;
     }
 
@@ -906,7 +925,7 @@ public:
         }
         dst_window(false);
         if (const model::Result done = end_call("the window failed"); !done.ok()) return done;
-        dst_account((int64_t) r.pos + r.n_tokens);
+        dst_account((int64_t) r.pos + r.n_tokens, r.n_tokens);
         stale_ = false;
         if (heat_tally_ && !m_.submit_loan(r.pos + kLoanLagRows)) return wedged();
         return {};
