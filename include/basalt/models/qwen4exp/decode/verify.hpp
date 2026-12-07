@@ -114,6 +114,7 @@ class Verifier {
 public:
     void dst_begin();   // --diag-stage-timing: stamps each stage's GPU clock at the window's start
     void dst_report(int64_t every);   // --diag-stage-timing: prints every `every` windows (1 = a new request), then resets
+    void dst_break();   // --diag-stage-timing: the next window does not continue the last one; drop the pending cycle
     /// Called before a batch window's graphs are captured (they take device memory): the engine makes `bytes` of room above
     /// its reserve, as the elastic KV does, or says why not. Null: no room is made.
     std::function<bool(uint64_t bytes, std::string& err)> graph_room;

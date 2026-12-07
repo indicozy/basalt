@@ -371,13 +371,17 @@ void Verifier::dst_begin() {
     }
 }
 
+void Verifier::dst_break() {
+    if (!dst_on_) return;
+    for (Verifier* v = this; v; v = v->next_) {
+        v->dst_pend_ok_ = false;
+        v->dst_prev_begin_ = 0;
+    }
+}
+
 void Verifier::dst_report(int64_t every) {
     if (!dst_on_) return;
-    if (every == 1)   // a new request: the last window's cycle would span the idle gap and the prompt read, drop it
-        for (Verifier* v = this; v; v = v->next_) {
-            v->dst_pend_ok_ = false;
-            v->dst_prev_begin_ = 0;
-        }
+    if (every == 1) dst_break();   // a new request: the last window's cycle would span the idle gap and the prompt read, drop it
     if (dst_n_ < every || dst_n_ == 0) return;
     for (Verifier* v = this; v; v = v->next_) {
         v->dst_print();

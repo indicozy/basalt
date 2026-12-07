@@ -138,6 +138,7 @@ Result QfnEngine::solo_window(int b, const basalt::model::DecodeRequest& r) {
             if (!solo_early_ && solo_early_err_.empty()) solo_early_err_ = "dflash2: the early commit failed";
         });
     }
+    if (r.pos != solo_pos_ + solo_kept_) ver.dst_break();
     ver.dst_begin();
     const bool ran = ver.run(r.n_tokens, r.tokens, r.pos, win_pool_fn, win_pool_user, solo_out, e);
     ver.set_taps_hook(nullptr);
