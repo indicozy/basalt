@@ -819,14 +819,18 @@ private:
             t0 += unit;
             k += pair ? 2 : 1;
         }
-        bool synced = true;   // both cards' streams (a pair's last work may sit on either)
-        for (int i = lanes() - 1; i >= 0; --i) {
-            if (!lane_[i].stream) continue;
-            cudaSetDevice(lane_[i].device);
-            if (cudaStreamSynchronize(lane_[i].stream) != cudaSuccess) synced = false;
+        if (sets_ == 2) {   // both cards' streams (a pair's last work may sit on either)
+            bool synced = true;
+            for (int i = lanes() - 1; i >= 0; --i) {
+                if (!lane_[i].stream) continue;
+                cudaSetDevice(lane_[i].device);
+                if (cudaStreamSynchronize(lane_[i].stream) != cudaSuccess) synced = false;
+            }
+            cudaSetDevice(lane_[cur_].device);
+            if (!synced) return {model::Status::Error, "inkling2: the prompt failed"};
+        } else if (cudaStreamSynchronize(strm()) != cudaSuccess) {
+            return {model::Status::Error, "inkling2: the prompt failed"};
         }
-        cudaSetDevice(lane_[cur_].device);
-        if (!synced) return {model::Status::Error, "inkling2: the prompt failed"};
         // a stopped read may leave the next chunk's copies queued (staging_read)
         if (lane_[0].copy && cudaStreamSynchronize(lane_[0].copy) != cudaSuccess)
             return {model::Status::Error, "inkling2: the prompt staging failed"};
