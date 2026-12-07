@@ -293,6 +293,47 @@ int main() {
         CHECK(with.spills == std::vector<uint8_t>({0, 0}));
     }
     {
+        // --split-pipeline: 24 layers of 1 GiB, layers 6-17 visited three times and the rest once, full-attention layers 5, 11,
+        // 17 and 23 (full visits = visits there). Free VRAM 46:54 GiB: the byte rule's cut is 11. Work (visits + full visits):
+        // cut 11 gives 22:34, cut 12 gives 28:28, cut 13 gives 31:25, so the time rule picks 12. Without full_cost the byte cut stays.
+        SplitSpec s;
+        s.layer.assign(24, GiB);
+        s.fixed = {0, 0};
+        s.room = {30 * GiB, 30 * GiB};
+        s.floor.assign(24, GiB / 2);
+        s.visits.assign(24, 1);
+        s.full_visits.assign(24, 0);
+        for (int l = 6; l < 18; ++l) s.visits[(size_t) l] = 3;
+        for (int l : {5, 11, 17, 23}) s.full_visits[(size_t) l] = s.visits[(size_t) l];
+        GpuCards c = two(GpuMode::Split, 46 * GiB, 54 * GiB);
+        const SplitCut bytes = split_cut(c, s);
+        CHECK(bytes.error.empty() && bytes.first == std::vector<int>({0, 11}));
+        s.full_cost = 1.0;
+        const SplitCut cut = split_cut(c, s);
+        CHECK(cut.error.empty() && cut.first == std::vector<int>({0, 12}));
+        CHECK(cut.spills == std::vector<uint8_t>({0, 0}));
+    }
+    {
+        // the same table with card 0's room at 5.75 GiB: the floor (half a GiB a layer) fits cuts 1 to 11 only, so the time rule
+        // takes 11 (22:34) over 12 (28:28). Card 0 holds 11 GiB on full bytes and spills to RAM.
+        SplitSpec s;
+        s.layer.assign(24, GiB);
+        s.fixed = {0, 0};
+        s.room = {23 * GiB / 4, 30 * GiB};
+        s.floor.assign(24, GiB / 2);
+        s.visits.assign(24, 1);
+        s.full_visits.assign(24, 0);
+        for (int l = 6; l < 18; ++l) s.visits[(size_t) l] = 3;
+        for (int l : {5, 11, 17, 23}) s.full_visits[(size_t) l] = s.visits[(size_t) l];
+        s.full_cost = 1.0;
+        GpuCards c = two(GpuMode::Split, 46 * GiB, 54 * GiB);
+        const SplitCut cut = split_cut(c, s);
+        CHECK(cut.error.empty() && cut.first == std::vector<int>({0, 11}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+        s.visits.pop_back();
+        CHECK(!split_cut(c, s).error.empty());
+    }
+    {
         // (f) no cut fits in full, and both cuts fit by floor (the share's cut 3, neighbour 4). Over room on both cards,
         // full bytes: cut 3 is 5 + 5 = 10 (card 0 has 30 against 25, card 1 has 30 against 25); cut 4 is 15 + 0 (card 0
         // has 40 against 25, card 1 has 20). The least total wins, so the share's cut stays: 10 bytes go to RAM, not 15,

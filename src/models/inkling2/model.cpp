@@ -1039,9 +1039,14 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
         const uint64_t visit_bytes = (uint64_t) visits[(size_t) l] * (kv + visit_rest);
         s.layer.push_back(experts + dense + visit_bytes);
         s.floor.push_back(dense + visit_bytes);   // the experts may spill to RAM; the rest cannot leave the card
+        s.visits.push_back(visits[(size_t) l]);
+        s.full_visits.push_back(g.swa[(size_t) l] ? 0 : visits[(size_t) l]);
         staging = std::max(staging, experts + kSlotGuard);
     }
     s.floor_fixed = {staging, staging};   // a spilling card stages one layer's experts beside its floor
+    // --split-pipeline: the cards' prompt work, a full-attention visit weighing two plain ones (L = 1.0; any L > 0 gives the same
+    // cut for Inkling 2 Mini). Off, the cut is the byte rule's.
+    s.full_cost = basalt::core::diagnostics().split_pipeline ? 1.0 : 0.0;
     const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1);   // a slot's own beyond its caches (no layer on card 1)
     // the drafter (DSpark, as the load sizes it on card 0): its per-slot rings, its full layers' cells in the pool (once with the pool)
     const bool drafter = req.spec >= 2;

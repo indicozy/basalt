@@ -58,6 +58,8 @@ struct SplitSpec {
     std::vector<uint64_t> room;         ///< per card: the bytes it has for the model, past its reserves
     std::vector<uint64_t> floor;        ///< per layer: the bytes that cannot leave the card (empty: no layer may spill)
     std::vector<uint64_t> floor_fixed;  ///< per card: added to `fixed` in the floor test only (the staging)
+    std::vector<int> visits, full_visits;  ///< per layer: its visits, and its full-attention visits (empty: byte rule only)
+    double full_cost = 0;               ///< --split-pipeline: a full-attention visit's weight over a plain visit (0: byte rule only)
 };
 
 struct SplitCut {
@@ -76,6 +78,9 @@ struct SplitCut {
 /// neighbours b - 1 and b + 1 (those whose floors fit) are compared by the bytes over room on both cards, on full bytes:
 /// the least total wins, and on a tie the cut with less over the second card, so the overflow falls on the first card.
 /// `gpu-share` and --diag-gpu-cut keep their cut. A card whose part fails its floor is refused with the floor's bytes.
+/// With `SplitSpec::full_cost` > 0 and two cards, the cut is the one among those whose floors fit that balances the work of
+/// the cards: a layer's work is its visits plus full_cost times its full visits. The least work on the busier card wins, and
+/// a tie goes to the cut nearest the byte rule's cut.
 SplitCut split_cut(const GpuCards& c, const SplitSpec& s);
 
 /// "layers 0-29" of card `i` of a cut over `n_layers`.

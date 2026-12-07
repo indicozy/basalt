@@ -1,6 +1,8 @@
 // src/model/multi_gpu.cpp - see include/basalt/model/multi_gpu.hpp.
 #include "basalt/model/multi_gpu.hpp"
 
+#include "basalt/log.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -197,7 +199,9 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
     std::vector<uint64_t> fbelow, ffix;
     bool over = false;
     for (size_t i = 0; i < n; ++i) over = over || part(cut.first, i, below, fixed(i)) > room(i);
-    if (over && !s.floor.empty()) {
+    // --split-pipeline (full_cost > 0): the time rule chooses the cut, also when the byte cut fits on full bytes
+    const bool timed = s.full_cost > 0 && n == 2 && c.diag_cut == 0 && sh.from != "gpu-share";
+    if ((over || timed) && !s.floor.empty()) {
         if (s.floor.size() != (size_t) L) {
             cut.error = "gpu-mode split: " + std::to_string(s.floor.size()) + " floors for " + std::to_string(L) + " layers";
             return cut;
@@ -210,10 +214,39 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
                 if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
             return true;
         };
-        // The cut b is compared with its neighbours b - 1 and b + 1, when they fit by floor. Each cut counts the bytes
-        // over room on both cards, on their full bytes; the least total wins. On a tie, the cut with less over the
-        // second card wins, so the overflow falls on the first card (the user lists it first).
-        if (n == 2 && c.diag_cut == 0 && sh.from != "gpu-share" && floor_fits(cut.first)) {
+        if (timed) {
+            if (s.visits.size() != (size_t) L || s.full_visits.size() != (size_t) L) {
+                cut.error = "gpu-mode split: " + std::to_string(s.visits.size()) + " visits for " + std::to_string(L) + " layers";
+                return cut;
+            }
+            // a layer's work: its visits, a full-attention visit counting full_cost more; the cut whose busier card has the
+            // least work among the cuts whose floors fit. A tie goes to the cut nearest the byte rule's cut.
+            auto work = [&](int a, int e) {
+                double w = 0;
+                for (int l = a; l < e; ++l) w += s.visits[(size_t) l] + s.full_cost * s.full_visits[(size_t) l];
+                return w;
+            };
+            const int b0 = cut.first[1];
+            int best = -1;
+            double best_w = 0;
+            for (int x = 1; x < L; ++x) {
+                if (!floor_fits({0, x})) continue;
+                const double w = std::max(work(0, x), work(x, L));
+                if (best < 0 || w < best_w || (w == best_w && std::abs(x - b0) < std::abs(best - b0))) {
+                    best = x;
+                    best_w = w;
+                }
+            }
+            if (best > 0) {
+                if (best != b0)
+                    basalt::log::info("basalt", "split: pipeline cut %d (work %.1f:%.1f) instead of %d", best, work(0, best),
+                                      work(best, L), b0);
+                cut.first[1] = best;
+            }
+        } else if (over && n == 2 && c.diag_cut == 0 && sh.from != "gpu-share" && floor_fits(cut.first)) {
+            // The cut b is compared with its neighbours b - 1 and b + 1, when they fit by floor. Each cut counts the bytes
+            // over room on both cards, on their full bytes; the least total wins. On a tie, the cut with less over the
+            // second card wins, so the overflow falls on the first card (the user lists it first).
             const int b = cut.first[1];
             auto over_of = [&](int x, size_t i) {
                 const uint64_t need = i == 0 ? fixed(0) + below[(size_t) x] : fixed(1) + below[(size_t) L] - below[(size_t) x];
@@ -232,7 +265,7 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
             }
             cut.first[1] = best;
         }
-        if (!floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
+        if (over && !floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
             std::vector<uint64_t> rm(n);
             for (size_t i = 0; i < n; ++i) rm[i] = room(i);
             std::vector<int> moved = cut.first;
