@@ -714,7 +714,7 @@ public:
             return false;
         }
         if (!dspark_.init(m_.dspark(), g_, m_.context(), call_rows, sh_->tap, m_.flags().diag_dump,   // DSPARK HOOKS
-                          m_.cache_int8(), err))
+                          m_.draft_int8(), m_.draft_shadow(), err))
             return false;
         count_backed();
         // without the pool the caches back the whole context at start, held; with it nothing until a conversation comes

@@ -116,6 +116,9 @@ struct CommonOptions {
     /// of the drafter's drafts, where the draft policy expects it to pay (basalt/spec/draft_policy.hpp).  Read by the models
     /// that take --suffix-draft; 0 = the drafter only.
     int suffix_draft = 3;
+    /// `--draft-kv int8`: the DSpark drafter's full-layer caches are int8 in the kernels, with an fp16 shadow for the
+    /// accounting (dspark.hpp Shadow). `fp16` (default) keeps them fp16. Ignored with --kv int8 and dflash2 packs.
+    bool draft_kv_int8 = false;
     /// --reproducible: the decisions that otherwise follow measured times (the draft policy's window costs, the batch
     /// rounds' arms, the adaptive tier's steps, the prompt split's cut, the link speed the expert split plans with) use
     /// fixed costs, so greedy requests replayed one at a time repeat their text and expert placement.  For benchmarks.

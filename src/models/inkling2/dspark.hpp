@@ -157,7 +157,7 @@ public:
     /// nothing at start, growing with the target's (ensure).
     /// `int8`: the full layers' K and V by the int8 cache's quantization rule (with --kv int8), in the drafter's own dense layout; the rings stay fp16.
     bool init(const DsparkWeights* w, const Geometry& g, int64_t context, int tap_rows, float* tap, const std::string& dump,
-              bool int8, std::string& err);
+              bool int8, bool shadow, std::string& err);
     bool on() const { return w_ != nullptr || df2_ != nullptr; }
     bool dumping() const { return dump_ != nullptr; }
     /// The tap slot visit `visit` fills with its input rows, or -1.
@@ -221,6 +221,8 @@ public:
     /// The last ensure failed only because the device lacked the memory.
     bool out_of_memory() const;
     uint64_t backing_bytes() const;
+    /// The physical int8 (or fp16) arrays' backed bytes; backing_bytes() reports the shadow's when shadow_ is on.
+    uint64_t backing_phys() const;
     bool save_cells(std::vector<core::ConversationKv>& kv, int64_t positions, void* stream) const;
     /// Restores from kv[at..]; `at` moves past what it read. False when kv holds no drafter cells of that shape.
     bool restore_cells(const std::vector<core::ConversationKv>& kv, size_t& at, int64_t positions, void* stream);
@@ -250,6 +252,28 @@ private:
     std::vector<std::unique_ptr<core::ElasticArray>> full_;   ///< the full layers' K and V (int8: codes and scales)
     std::vector<uint64_t> full_cell_;       ///< the bytes a cell takes in each of full_'s arrays
     bool int8_ = false;
+    /// --draft-kv int8: the full layers are int8 in the kernels, but every size the session reads is the fp16 shadow's.
+    bool shadow_ = false;
+    /// Arithmetic copy of ElasticArray (elastic_array.cpp) for one fp16 cache: reserved bytes, granule, bytes backed,
+    /// and the extents (offset, bytes) of each growth. Same rounding as the physical array, so the counts match.
+    struct Shadow {
+        uint64_t reserved = 0, gran = 0, backed = 0;
+        std::vector<std::pair<uint64_t, uint64_t>> ext;
+        uint64_t growth(uint64_t bytes) const {
+            if (bytes <= backed || bytes > reserved || gran == 0) return 0;
+            return std::min(reserved, (bytes + gran - 1) / gran * gran) - backed;
+        }
+        void ensure(uint64_t bytes) {
+            const uint64_t g = growth(bytes);
+            ext.push_back({backed, g});
+            backed += g;
+        }
+        void trim(uint64_t bytes) {
+            while (!ext.empty() && ext.back().first >= bytes) ext.pop_back();
+            backed = ext.empty() ? 0 : ext.back().first + ext.back().second;
+        }
+    };
+    std::vector<Shadow> sh_full_;           ///< 2 per full layer (K, V), cells of 2048 B
     int64_t backed_cells_ = 0;              ///< cells every full layer's cache backs
     std::vector<int> slot_;                 ///< by visit
     int tap_rows_ = 0;

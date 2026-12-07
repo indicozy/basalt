@@ -11,6 +11,7 @@
 
 #include "basalt/core/diag.hpp"
 #include "basalt/core/model_file.hpp"
+#include "basalt/core/vmm.hpp"
 #include "basalt/kernels/dense_ops.hpp"
 #include "basalt/kernels/gqa_attn.hpp"
 #include "basalt/kernels/native_mmvq.hpp"
@@ -497,7 +498,7 @@ void* DsparkHook::dev(size_t bytes, bool& ok) {
 }
 
 bool DsparkHook::init(const DsparkWeights* w, const Geometry& g, int64_t context, int tap_rows, float* tap, const std::string& dump,
-                      bool int8, std::string& err) {
+                      bool int8, bool shadow, std::string& err) {
     if (!w) return true;
     if (w->df2) {
         context_ = context;
@@ -573,6 +574,25 @@ bool DsparkHook::init(const DsparkWeights* w, const Geometry& g, int64_t context
             c.k = (uint16_t*) buf[0];
             c.v = (uint16_t*) buf[1];
         }
+    }
+    // --draft-kv int8: an fp16 shadow of each full cache (K and V per layer) backs every count; the int8 arrays follow it
+    shadow_ = shadow && int8 && !full_.empty();
+    if (shadow_ && full_[0]->backed() == full_[0]->capacity()) {
+        shadow_ = false;
+        basalt::log::warn("basalt inkling2", "--draft-kv int8 off: without VMM nothing is elastic; the fp16 plan covers int8");
+    }
+    sh_full_.clear();
+    if (shadow_) {
+        const uint64_t gran = core::vmm::granularity();
+        const uint64_t bytes = (uint64_t) full_cells(context) * 2048;
+        Shadow proto;
+        proto.gran = gran;
+        proto.reserved = gran ? (bytes + gran - 1) / gran * gran : 0;
+        for (int l = 0; l < d.n_layers; ++l)
+            if (!d.swa[(size_t) l]) {
+                sh_full_.push_back(proto);
+                sh_full_.push_back(proto);
+            }
     }
     count_backed();
     x_ = scr->x;
@@ -1094,6 +1114,10 @@ int64_t DsparkHook::backed_cells() const {
 
 void DsparkHook::count_backed() {
     backed_cells_ = full_cells(context_);
+    if (shadow_) {
+        for (const Shadow& sh : sh_full_) backed_cells_ = std::min<int64_t>(backed_cells_, (int64_t) (sh.backed / 2048));
+        return;
+    }
     for (size_t i = 0; i < full_.size(); ++i)
         backed_cells_ = std::min<int64_t>(backed_cells_, (int64_t) (full_[i]->backed() / full_cell_[i]));
 }
@@ -1103,6 +1127,10 @@ uint64_t DsparkHook::grow_bytes(int64_t target, int64_t positions) const {
     positions = target;
     uint64_t n = 0;
     const uint64_t cells = (uint64_t) std::min(full_cells(context_), full_cells(positions));
+    if (shadow_) {
+        for (const Shadow& sh : sh_full_) n += sh.growth(cells * 2048);
+        return n;
+    }
     for (size_t i = 0; i < full_.size(); ++i) n += full_[i]->growth(cells * full_cell_[i]);
     return n;
 }
@@ -1112,6 +1140,20 @@ bool DsparkHook::ensure(int64_t target, int64_t positions, std::string& err) {
     positions = target;
     if (full_.empty() || full_cells(positions) <= backed_cells_) return true;
     const uint64_t cells = (uint64_t) std::min(full_cells(context_), full_cells(positions));
+    if (shadow_) {
+        const std::vector<Shadow> saved = sh_full_;
+        for (Shadow& sh : sh_full_) sh.ensure(cells * 2048);
+        uint64_t s = sh_full_.empty() ? 0 : UINT64_MAX;
+        for (const Shadow& sh : sh_full_) s = std::min<uint64_t>(s, sh.backed / 2048);
+        for (size_t i = 0; i < full_.size(); ++i)
+            if (!full_[i]->ensure(s * full_cell_[i], 0, err)) {
+                sh_full_ = saved;   // the pool bytes go back, as with the fp16 caches
+                err = "the drafter's caches cannot grow to " + std::to_string(positions) + " positions: " + err;
+                return false;
+            }
+        count_backed();
+        return true;
+    }
     for (size_t i = 0; i < full_.size(); ++i)
         if (!full_[i]->ensure(cells * full_cell_[i], 0, err)) {
             err = "the drafter's caches cannot grow to " + std::to_string(positions) + " positions: " + err;
@@ -1135,6 +1177,15 @@ bool DsparkHook::out_of_memory() const {
 }
 uint64_t DsparkHook::backing_bytes() const {
     uint64_t n = df2_ ? df2_->backing_bytes() : 0;
+    if (shadow_) {
+        for (const Shadow& sh : sh_full_) n += sh.backed;
+        return n;
+    }
+    return n + backing_phys();
+}
+
+uint64_t DsparkHook::backing_phys() const {
+    uint64_t n = 0;
     for (const auto& a : full_) n += a->backed();
     return n;
 }
@@ -1145,6 +1196,14 @@ void DsparkHook::trim(int64_t positions) {
         return;
     }
     const uint64_t cells = positions > 0 ? (uint64_t) full_cells(positions) : 0;   // none once the conversation left
+    if (shadow_) {
+        for (Shadow& sh : sh_full_) sh.trim(cells * 2048);
+        uint64_t s = sh_full_.empty() ? 0 : UINT64_MAX;
+        for (const Shadow& sh : sh_full_) s = std::min<uint64_t>(s, sh.backed / 2048);
+        for (size_t i = 0; i < full_.size(); ++i) full_[i]->trim(s * full_cell_[i]);
+        count_backed();
+        return;
+    }
     for (size_t i = 0; i < full_.size(); ++i) full_[i]->trim(cells * full_cell_[i]);
     count_backed();
 }
@@ -1545,6 +1604,13 @@ bool dspark_parse_flag(const std::string& a, model::FlagArgs& args, program::Com
         o.spec_given = true;
     } else if (a == "--suffix-draft") {
         o.suffix_draft = std::atoi(args.next("--suffix-draft"));
+    } else if (a == "--draft-kv") {
+        const std::string v = args.next("--draft-kv");
+        if (v != "fp16" && v != "int8") {
+            basalt::log::warn("basalt inkling2", "--draft-kv takes fp16 or int8, not '%s'", v.c_str());
+            return false;
+        }
+        o.draft_kv_int8 = v == "int8";
     } else if (a == "--draft-log") {
         core::diagnostics().draft_log = args.next("--draft-log");
     } else if (a == "--draft-vocab") {
@@ -1566,6 +1632,10 @@ void dspark_finish_flags(program::CommonOptions& o) {
     if (o.spec >= 2 && !present) {
         basalt::log::warn("basalt inkling2", "--spec %d off: the pack has no drafter", o.spec);
         o.spec = 0;
+    }
+    if (o.draft_kv_int8 && kv != nullptr && kv->get("inkling2.dflash2.block_count") != nullptr) {
+        basalt::log::warn("basalt inkling2", "--draft-kv int8 off: the dflash2 drafter has no int8 cells");
+        o.draft_kv_int8 = false;
     }
 }
 
