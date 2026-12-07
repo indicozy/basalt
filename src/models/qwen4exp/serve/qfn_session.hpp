@@ -135,6 +135,7 @@ private:
     int r0_ = 0, rows_ = 0, kept_ = 0;
     int64_t pos0_ = 0;
     bool own_ = false;
+    int chain_ = 0;   ///< the window chain (QfnEngine::chain) its last batch window ran on: every hook after the window reads this one
     // the drafter's side: the draft-length rule, the share of drafts accepted and the windows since it last drafted (who
     // takes a draft chain when not every slot can), the drafts it made and their probabilities
     basalt::core::DraftCumAdapt cum_{e_.draft_table()};
