@@ -453,7 +453,8 @@ public:
         vc_.assign((size_t) max_slot + 1, VisitCache{});
         slot_card_.assign(vc_.size(), 0);
         stripe_on_ = false;
-        stripe_check_ = core::exp_flag("kv_stripe_check") > 0;   // 4.8: read once here
+        stripe_check_ = core::exp_flag("kv_stripe_check") > 0;
+        stripe_take_ = core::exp_flag("kv_stripe_take", 1.0) > 0;   // default on (measured: 500K decode +14.5% vs +8.3%; =0 keeps expert copies first)
         if (core::diagnostics().split_kv_decode) {   // --split-kv-decode: the stripe is on only when every condition holds
             const char* why = m_.cards() != 2 ? "one card" : !m_.cache_nvfp4() ? "the cache is not nvfp4"
                             : !m_.flags().kv_pool ? "--kv-pool off" : m_.sessions() != 1 ? "more than one slot" : nullptr;
@@ -878,6 +879,7 @@ public:
         if (r.beside && (piece(r.pos, r.n_tokens) != r.n_tokens || !staged))
             return {model::Status::Error, "inkling2: a read beside the windows is one prompt-path piece of the grid"};
         if (heat_tally_) settle_window(r.pos);
+        stripe_rearm_due_ = stripe_on_;   // 4.5: the next kv_back re-arms a dropped mirror once
         if (!restart_positions(r.pos + std::max(r.n_tokens, r.total_tokens), r.pos)) return wedged();
         if (std::string e; !ensure_positions(r.pos + r.n_tokens, e)) return grow_failed(e);
         // a request's start: the copies follow the lookups so far (a staged read takes the loan's memory back first)
@@ -1219,7 +1221,7 @@ public:
             const core::OnDevice on(m_.card_device(c));
             mirror_[c].trim(0, mirror_pool_[c]);   // trim() synchronises the device first: every stream on it
         }
-        m_.account(-(int64_t) b, c);
+        m_.account((int64_t) mirror_[c].backing() - (int64_t) b, c);   // what trim() really gave back
         std::string layers;
         for (const StripeSlot& ms : stripe_)
             if (ms.card == c) layers += (layers.empty() ? "" : ",") + std::to_string(ms.layer);
@@ -1233,6 +1235,12 @@ public:
             if (mirror_[c].empty() || ((stripe_dropped_ >> c) & 1)) continue;
             const uint64_t need = mirror_[c].growth(cells);
             const uint64_t keep = m_.held_free(m_.elastic_keep());
+            if (stripe_take_ && need > 0 && kv_stripe::stripe_should_drop(m_.room(c), need, keep)) {
+                const int64_t before = m_.card_copies();
+                (void) give_back(need + keep, [&] { return m_.room(c); }, [&] { return m_.promoted(c); },
+                                 [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed, c); });
+                if (m_.card_copies() != before) m_.log_copy_change("kv-stripe mirror grow", before, need);
+            }
             if (need > 0 && kv_stripe::stripe_should_drop(m_.room(c), need, keep)) {
                 stripe_drop(c, positions, m_.room(c), need + keep);
                 continue;
@@ -1245,7 +1253,11 @@ public:
                 ok = mirror_[c].back(cells, mirror_pool_[c], nullptr, refused, e, keep);
             }
             m_.account((int64_t) mirror_[c].backing() - (int64_t) b0, c);   // the mirror's OWN delta, also when !ok
-            if (!ok) { stripe_drop(c, positions, m_.room(c), need + keep); continue; }
+            if (!ok) {
+                if (mirror_[c].out_of_memory()) m_.sync_room(c);   // the card had less than the count said
+                stripe_drop(c, positions, m_.room(c), need + keep);
+                continue;
+            }
             stripe_live_ |= (uint8_t) (1u << c);
             if ((b0 >> 27) != (mirror_[c].backing() >> 27))
                 basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d backed %llu MiB (free %llu MiB)", c,
@@ -1462,7 +1474,7 @@ public:
                 m_.log_copy_change(((ok ? "cache grow to " : "cache grow failed for ") + std::to_string(target) + " positions at " +
                                     std::to_string(at)).c_str(), before, grow);
         };
-        if (stripe_on_)   // 4.4 step 1: the mirrors go before the copies do
+        if (stripe_on_ && !stripe_take_)   // 4.4 step 1: the mirrors go before the copies do
             for (int c = 0; c < 2; ++c)
                 if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.room(c), grow_c[c], keep_free))
                     stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free);
@@ -1517,7 +1529,7 @@ public:
             grow_c[0] = grow_on(0, target, positions) + graph_room;   // and the retry needs only what it left
             grow_c[1] = m_.cards() > 1 ? grow_on(1, target, positions) : 0;
             grow = grow_c[0] + grow_c[1];
-            if (stripe_on_)   // 4.4 step 1b: the same test after the re-read
+            if (stripe_on_)   // 4.4 step 1b: the same test after the re-read (take mode too: the mirror gives way last)
                 for (int c = 0; c < 2; ++c)
                     if (mirror_[c].backing() > 0 && kv_stripe::stripe_should_drop(m_.room(c), grow_c[c], keep_free))
                         stripe_drop(c, positions, m_.room(c), grow_c[c] + keep_free);
@@ -1857,7 +1869,10 @@ public:
     model::Result kv_back(int64_t positions) override {
         if (m_.wedged()) return wedged();
         if (positions > m_.context()) return {model::Status::Refused, "inkling2: positions past the context"};
-        stripe_rearm();   // 4.5: once per admission (serve's pool_back); a no-op unless a mirror was dropped
+        if (stripe_rearm_due_) {   // 4.5: once per request (set by its prompt read); kv_back itself runs every window
+            stripe_rearm_due_ = false;
+            stripe_rearm();
+        }
         if (std::string e; !ensure_positions(positions, e)) return grow_failed(e);
         return {};
     }
@@ -2928,6 +2943,8 @@ private:
     int64_t backed_ = 0;
     // --split-kv-decode: mirror_[c] lives on card c and holds the even pages of the full layers that card 1 - c owns.
     bool stripe_on_ = false;              // the flag is on and every condition of 4.3 holds
+    bool stripe_rearm_due_ = false;       // a prompt read ran: the next kv_back re-arms a dropped mirror once
+    bool stripe_take_ = true;             // the mirror may send expert copies back to RAM for room (--exp kv_stripe_take=0: never)
     bool stripe_check_ = false;           // 4.8: --exp kv_stripe_check=1 (read once at set-up): stripe_check after each big fill
     bool stripe_rel_synced_ = false;      // the peer rel_table copies were taken after the load's uploads finished
     core::SharedKvPool mirror_pool_[2];   // a private budget: the model's KV pool (m_.kv_pool) is not touched

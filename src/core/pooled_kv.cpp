@@ -1,4 +1,5 @@
 // src/core/pooled_kv.cpp - a session's per-position caches backed from a model's KV pool (pooled_kv.hpp).
+#include <vector>
 #include "basalt/core/pooled_kv.hpp"
 #include "basalt/core/device_copy.hpp"
 
@@ -84,10 +85,17 @@ bool PooledKv::back(int64_t positions, SharedKvPool& shared, void* stream, bool&
     }
     uint64_t got = 0;
     bool ok = true;
+    std::vector<uint64_t> before(arrays_.size(), 0);
     for (size_t i = 0; i < arrays_.size() && ok; ++i) {
-        const uint64_t before = arrays_[i]->backed();
+        before[i] = arrays_[i]->backed();
         ok = arrays_[i]->ensure(want_bytes(cell_[i], fixed_[i], positions, arrays_[i]->capacity()), keep_free, err, stream);
-        got += arrays_[i]->backed() - before;
+        got += arrays_[i]->backed() - before[i];
+    }
+    if (!ok) {   // a failed back leaves nothing behind: the arrays it grew go back to what they mapped before
+        for (size_t i = 0; i < arrays_.size(); ++i)
+            if (arrays_[i]->backed() > before[i]) arrays_[i]->trim(before[i]);
+        got = 0;
+        for (size_t i = 0; i < arrays_.size(); ++i) got += arrays_[i]->backed() > before[i] ? arrays_[i]->backed() - before[i] : 0;
     }
     if (got + extra < grow) shared.pool.give(grow - got - extra);
     if (!ok) {
