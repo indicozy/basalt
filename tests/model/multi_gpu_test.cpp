@@ -334,7 +334,8 @@ int main() {
         s.fixed_one = {0, 0};
         const SplitCut one = split_cut(c, s);
         CHECK(one.error.empty() && one.first == std::vector<int>({0, 12}));
-        CHECK(one.spills == std::vector<uint8_t>({0, 0}));
+        // the load's sizes (card 0 fixed 1 GiB) put cut 12 at 13 GiB on card 0: it spills to its floor (7 GiB), card 1 does not
+        CHECK(one.spills == std::vector<uint8_t>({1, 0}));
         s.bytes_one.pop_back();
         CHECK(!split_cut(c, s).error.empty());
     }

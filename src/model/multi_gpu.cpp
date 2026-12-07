@@ -198,7 +198,7 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
     // A card over its room on its full bytes may still fit on its floor, when its experts may spill to RAM. The floor
     // test takes the cut chosen above; when it does not fit, the nearest cut whose floors fit, as above.
     std::vector<uint64_t> fbelow, ffix;
-    // the time rule's sizes (--split-pipeline), set in the floor block; the parts below use them (equal to the load's when unset)
+    // the time rule's sizes (--split-pipeline), set in the floor block; only its candidate tests and log use them (equal to the load's when unset)
     std::vector<uint64_t> tbelow, tfbelow, tfixed, tffix;
     bool over = false;
     for (size_t i = 0; i < n; ++i) over = over || part(cut.first, i, below, fixed(i)) > room(i);
@@ -345,24 +345,17 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
             if (nearest_fit(L, n, fbelow, ffix, rm, cut.first, moved)) cut.first = std::move(moved);
         }
     }
-    // the parts as the time rule sized them (one session's bytes when given; the load's otherwise, as the byte rule)
-    if (tbelow.empty()) {
-        tbelow = below;
-        tfbelow = fbelow;
-        tfixed.resize(n);
-        for (size_t i = 0; i < n; ++i) tfixed[i] = fixed(i);
-        tffix = ffix;
-    }
-    for (size_t i = 0; i < n; ++i) cut.need.push_back(part(cut.first, i, tbelow, tfixed[i]));
+    // the cut's need and spills use the load's sizes (the bytes the load runs), not the time rule's one-session sizes
+    for (size_t i = 0; i < n; ++i) cut.need.push_back(part(cut.first, i, below, fixed(i)));
     cut.spills.assign(n, 0);
     for (size_t i = 0; i < n; ++i)
         if (cut.need[i] > room(i)) {
-            if (!tfbelow.empty() && part(cut.first, i, tfbelow, tffix[i]) <= room(i)) {
+            if (!fbelow.empty() && part(cut.first, i, fbelow, ffix[i]) <= room(i)) {
                 cut.spills[i] = 1;
                 continue;
             }
             // with floors, the part is refused when its floor does not fit: the refusal prints that floor
-            const uint64_t need = tfbelow.empty() ? cut.need[i] : part(cut.first, i, tfbelow, tffix[i]);
+            const uint64_t need = fbelow.empty() ? cut.need[i] : part(cut.first, i, fbelow, ffix[i]);
             cut.error = "gpu-mode split: " + c.cards[i].label + " takes " + cut_layers(cut, i, L) +
                         (c.diag_cut > 0 ? " at --diag-gpu-cut " + std::to_string(c.diag_cut) : " at share " + share_text(sh.of[i])) +
                         " and needs " + (fbelow.empty() ? "" : "at least ") + gib(need) + ", " + gib(room(i)) +
