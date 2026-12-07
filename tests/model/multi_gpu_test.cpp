@@ -314,8 +314,9 @@ int main() {
         CHECK(cut.spills == std::vector<uint8_t>({0, 0}));
     }
     {
-        // the same table with card 0's room at 5.75 GiB: the floor (half a GiB a layer) fits cuts 1 to 11 only, so the time rule
-        // takes 11 (22:34) over 12 (28:28). Card 0 holds 11 GiB on full bytes and spills to RAM.
+        // the same table with card 0's room at 5.75 GiB: tier 1 (fits on full bytes) is cuts 1 to 5 only, card 0 holding x GiB.
+        // Among them the least work is cut 5 (card 0 5, card 1 51 of the 56 visits), so the time rule takes 5 and nothing
+        // spills. Cut 11 (22:34), which spilled before, is no longer taken: a cut that fits beats a faster one that spills.
         SplitSpec s;
         s.layer.assign(24, GiB);
         s.fixed = {0, 0};
@@ -328,10 +329,48 @@ int main() {
         s.full_cost = 1.0;
         GpuCards c = two(GpuMode::Split, 46 * GiB, 54 * GiB);
         const SplitCut cut = split_cut(c, s);
-        CHECK(cut.error.empty() && cut.first == std::vector<int>({0, 11}));
-        CHECK(cut.spills == std::vector<uint8_t>({1, 0}));
+        CHECK(cut.error.empty() && cut.first == std::vector<int>({0, 5}));
+        CHECK(cut.spills == std::vector<uint8_t>({0, 0}));
         s.visits.pop_back();
         CHECK(!split_cut(c, s).error.empty());
+    }
+    {
+        // tier 1 beats the balance: card 0 has 11 GiB, so the byte cut 11 holds 11 GiB on card 0 and 13 on card 1 (room 30), with
+        // no spill. The balanced cut 12 (28:28) would spill card 0 (12 against 11), so it is not a tier-1 cut and the time rule
+        // takes 11 (22:34). Without tier 1 it would take 12 and spill.
+        SplitSpec s;
+        s.layer.assign(24, GiB);
+        s.fixed = {0, 0};
+        s.room = {11 * GiB, 30 * GiB};
+        s.floor.assign(24, GiB / 2);
+        s.visits.assign(24, 1);
+        s.full_visits.assign(24, 0);
+        for (int l = 6; l < 18; ++l) s.visits[(size_t) l] = 3;
+        for (int l : {5, 11, 17, 23}) s.full_visits[(size_t) l] = s.visits[(size_t) l];
+        s.full_cost = 1.0;
+        GpuCards c = two(GpuMode::Split, 46 * GiB, 54 * GiB);
+        const SplitCut cut = split_cut(c, s);
+        CHECK(cut.error.empty() && cut.first == std::vector<int>({0, 11}));
+        CHECK(cut.spills == std::vector<uint8_t>({0, 0}));
+    }
+    {
+        // tier 2: card 0 has 5.75 GiB and card 1 has 6.5 GiB, so no cut fits on full bytes (cuts 1 to 5 leave card 1 over, 18 and
+        // up leave card 0 over). By floor (half a GiB a layer) only cut 11 fits (card 0 5.5 of 5.75, card 1 6.5 of 6.5). It is taken
+        // and both cards spill: 11 GiB against 5.75 on card 0, 13 GiB against 6.5 on card 1.
+        SplitSpec s;
+        s.layer.assign(24, GiB);
+        s.fixed = {0, 0};
+        s.room = {23 * GiB / 4, 13 * GiB / 2};
+        s.floor.assign(24, GiB / 2);
+        s.visits.assign(24, 1);
+        s.full_visits.assign(24, 0);
+        for (int l = 6; l < 18; ++l) s.visits[(size_t) l] = 3;
+        for (int l : {5, 11, 17, 23}) s.full_visits[(size_t) l] = s.visits[(size_t) l];
+        s.full_cost = 1.0;
+        GpuCards c = two(GpuMode::Split, 46 * GiB, 54 * GiB);
+        const SplitCut cut = split_cut(c, s);
+        CHECK(cut.error.empty() && cut.first == std::vector<int>({0, 11}));
+        CHECK(cut.spills == std::vector<uint8_t>({1, 1}));
     }
     {
         // (f) no cut fits in full, and both cuts fit by floor (the share's cut 3, neighbour 4). Over room on both cards,

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
+#include <string>
 
 namespace basalt::model {
 
@@ -201,6 +202,8 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
     for (size_t i = 0; i < n; ++i) over = over || part(cut.first, i, below, fixed(i)) > room(i);
     // --split-pipeline (full_cost > 0): the time rule chooses the cut, also when the byte cut fits on full bytes
     const bool timed = s.full_cost > 0 && n == 2 && c.diag_cut == 0 && sh.from != "gpu-share";
+    if (timed && s.floor.empty())
+        basalt::log::info("basalt", "split: pipeline cut choice: skipped, no floors (byte cut %d)", cut.first[1]);
     if ((over || timed) && !s.floor.empty()) {
         if (s.floor.size() != (size_t) L) {
             cut.error = "gpu-mode split: " + std::to_string(s.floor.size()) + " floors for " + std::to_string(L) + " layers";
@@ -214,34 +217,78 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
                 if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
             return true;
         };
+        // every card fits on its full bytes: no expert spills to RAM
+        auto full_fits = [&](const std::vector<int>& first) {
+            for (size_t i = 0; i < n; ++i)
+                if (part(first, i, below, fixed(i)) > room(i)) return false;
+            return true;
+        };
+        // the time rule's floor test: a card staged for its floor only when it is over room on full bytes (a card that fits
+        // on full bytes spills nothing, so its staging is not needed)
+        auto staged_floor_fits = [&](const std::vector<int>& first) {
+            for (size_t i = 0; i < n; ++i) {
+                if (part(first, i, below, fixed(i)) <= room(i)) continue;
+                if (part(first, i, fbelow, ffix[i]) > room(i)) return false;
+            }
+            return true;
+        };
+        bool timed_pick = false;
         if (timed) {
             if (s.visits.size() != (size_t) L || s.full_visits.size() != (size_t) L) {
                 cut.error = "gpu-mode split: " + std::to_string(s.visits.size()) + " visits for " + std::to_string(L) + " layers";
                 return cut;
             }
-            // a layer's work: its visits, a full-attention visit counting full_cost more; the cut whose busier card has the
-            // least work among the cuts whose floors fit. A tie goes to the cut nearest the byte rule's cut.
+            // a layer's work: its visits, a full-attention visit counting full_cost more
             auto work = [&](int a, int e) {
                 double w = 0;
                 for (int l = a; l < e; ++l) w += s.visits[(size_t) l] + s.full_cost * s.full_visits[(size_t) l];
                 return w;
             };
             const int b0 = cut.first[1];
-            int best = -1;
-            double best_w = 0;
+            // the cut whose busier card has the least work among the cuts that fit (`full`: on full bytes, else by floor).
+            // A tie goes to the cut nearest the byte rule's cut. Returns -1 when no cut fits.
+            auto pick = [&](bool full) {
+                int best = -1;
+                double best_w = 0;
+                for (int x = 1; x < L; ++x) {
+                    if (!(full ? full_fits({0, x}) : staged_floor_fits({0, x}))) continue;
+                    const double w = std::max(work(0, x), work(x, L));
+                    if (best < 0 || w < best_w || (w == best_w && std::abs(x - b0) < std::abs(best - b0))) {
+                        best = x;
+                        best_w = w;
+                    }
+                }
+                return best;
+            };
+            // tier 1: the cuts where no card spills. Tier 2, only when tier 1 is empty: the cuts whose floors fit (they spill).
+            const int tier1 = pick(true);
+            const int tier = tier1 > 0 ? 1 : 2;
+            const int best = tier1 > 0 ? tier1 : pick(false);
+            // one line per load: each cut's fit (F full bytes, f floor only, - neither) and its work, then the cards' room and fixed
+            std::string cands, cards;
+            char buf[96];
             for (int x = 1; x < L; ++x) {
-                if (!floor_fits({0, x})) continue;
-                const double w = std::max(work(0, x), work(x, L));
-                if (best < 0 || w < best_w || (w == best_w && std::abs(x - b0) < std::abs(best - b0))) {
-                    best = x;
-                    best_w = w;
+                const char* flag = full_fits({0, x}) ? "F" : staged_floor_fits({0, x}) ? "f" : "-";
+                std::snprintf(buf, sizeof buf, " %d:%s", x, flag);
+                cands += buf;
+                if (flag[0] != '-') {
+                    std::snprintf(buf, sizeof buf, " %.0f:%.0f", work(0, x), work(x, L));
+                    cands += buf;
                 }
             }
+            for (size_t i = 0; i < n; ++i) {
+                std::snprintf(buf, sizeof buf, " card%zu room %.0f MiB fixed %.0f MiB;", i, (double) room(i) / 1048576.0,
+                              (double) fixed(i) / 1048576.0);
+                cards += buf;
+            }
+            basalt::log::info("basalt", "split: pipeline cut choice: byte cut %d, tier %d, pipeline cut %d, candidates%s;%s", b0,
+                              best > 0 ? tier : 0, best > 0 ? best : b0, cands.c_str(), cards.c_str());
             if (best > 0) {
                 if (best != b0)
-                    basalt::log::info("basalt", "split: pipeline cut %d (work %.1f:%.1f) instead of %d", best, work(0, best),
-                                      work(best, L), b0);
+                    basalt::log::info("basalt", "split: pipeline cut %d (work %.1f:%.1f, tier %d) instead of %d", best, work(0, best),
+                                      work(best, L), tier, b0);
                 cut.first[1] = best;
+                timed_pick = true;
             }
         } else if (over && n == 2 && c.diag_cut == 0 && sh.from != "gpu-share" && floor_fits(cut.first)) {
             // The cut b is compared with its neighbours b - 1 and b + 1, when they fit by floor. Each cut counts the bytes
@@ -265,7 +312,7 @@ SplitCut split_cut(const GpuCards& c, const SplitSpec& s) {
             }
             cut.first[1] = best;
         }
-        if (over && !floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
+        if (!timed_pick && over && !floor_fits(cut.first) && c.diag_cut == 0 && sh.from != "gpu-share") {
             std::vector<uint64_t> rm(n);
             for (size_t i = 0; i < n; ++i) rm[i] = room(i);
             std::vector<int> moved = cut.first;

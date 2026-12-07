@@ -115,7 +115,7 @@ uint8_t live_roles(const Walk& w, const std::vector<Segment>& segs, int card) {
             const Step& s = w.steps[si];
             read(gi, s.hid);
             for (int i = 0; i < s.n_blocks; ++i) read(gi, s.blocks[i]);
-            if (sg.mix_msgs[si - sg.s0]) {
+            if (s.msgs) {   // every step that mixes messages reads the bank, as layer() does
                 read(gi, s.bank[0]);
                 read(gi, s.bank[1]);
             }
