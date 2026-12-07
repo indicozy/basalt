@@ -13,6 +13,7 @@
 #include "basalt/kernels/native_mmvq.hpp"
 #include "basalt/kernels/router.hpp"
 #include "basalt/models/inkling2/kernels.hpp"
+#include "basalt/models/inkling2/kv_stripe.hpp"
 
 #include <cuda_fp16.h>
 #include <cuda_fp8.h>
@@ -1235,11 +1236,11 @@ void test_stripe_partials() {
     const size_t cb = (size_t) kKvHeads * kv_bytes(kNvfp4);   // one NVFP4 cell: kKvHeads rows
     for (const int N : Ns) {
         const std::vector<uint8_t> kc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 0.6f), vc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 1.0f);
-        const size_t cells = (size_t) (((N + 4095) >> 12) << 11);
+        const size_t cells = (size_t) kv_stripe::stripe_cells(N);
         std::vector<uint8_t> mk(cells * cb, 0xa5), mv(cells * cb, 0xa5);
         for (int key = 0; key < N; ++key) {
-            if ((key >> 11) & 1) continue;
-            const size_t dst = (size_t) (((key >> 12) << 11) | (key & 2047));
+            if (!kv_stripe::stripe_peer(key)) continue;
+            const size_t dst = (size_t) kv_stripe::stripe_compact(key);
             std::memcpy(&mk[dst * cb], &kc[(size_t) key * cb], cb);
             std::memcpy(&mv[dst * cb], &vc[(size_t) key * cb], cb);
         }
@@ -1318,7 +1319,25 @@ void test_stripe_partials() {
                     g.min_full_keys = 4000;
                     attention_stripe_scan(g, R, N, scrO, nullptr);
                 } catch (const std::invalid_argument&) { g2 = true; }
-                const bool ok = g1 && g2;
+                bool g3 = false, g4 = false, g5 = false;
+                try {
+                    AttnArgs g = a;
+                    g.stripe_hand = outA;
+                    attention_decode(g, R, N, scrA, outA, nullptr);
+                } catch (const std::invalid_argument&) { g3 = true; }
+                try {
+                    AttnArgs g = ao;
+                    g.slice_lo = 32;
+                    attention_stripe_prefix(g, R, N, scrO, nullptr);
+                } catch (const std::invalid_argument&) { g4 = true; }
+                try {
+                    AttnArgs g = ao;
+                    g.slice_lo = 0;
+                    g.slice_n = 32;
+                    g.stripe_hand = outA;
+                    attention_stripe_finish(g, R, N, scrO, outA, nullptr);
+                } catch (const std::invalid_argument&) { g5 = true; }
+                const bool ok = g1 && g2 && g3 && g4 && g5;
                 std::printf("%-46s %s\n", "stripe_guard", ok ? "throws" : "FAIL");
                 failures += !ok;
             }
@@ -1326,6 +1345,115 @@ void test_stripe_partials() {
             cudaFree(dkc); cudaFree(dvc); cudaFree(scrA); cudaFree(outA); cudaFree(scrO);
         }
     }
+}
+
+// Two-card attention (kvd2): the owner scans slices 32..63, the peer 0..31 from the compact mirror; the owner's max goes
+// to the peer, the peer's prefix comes back as a hand, the owner's finish writes out and q8. Must equal attention_decode.
+bool run_stripe_attention(int N, int R, float sink_add, int peer, int nd, const char* what) {
+    constexpr int kSlices = 64, kPeerSlices = 32;
+    const size_t cb = (size_t) kKvHeads * kv_bytes(kNvfp4);
+    const std::vector<uint8_t> kc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 0.6f), vc = kv_rows(kNvfp4, (size_t) kKvHeads * N, 1.0f);
+    const size_t cells = (size_t) kv_stripe::stripe_cells(N);
+    std::vector<uint8_t> mk(cells * cb, 0xa5), mv(cells * cb, 0xa5);
+    for (int key = 0; key < N; ++key) {
+        if (!kv_stripe::stripe_peer(key)) continue;
+        const size_t dst = (size_t) kv_stripe::stripe_compact(key);
+        std::memcpy(&mk[dst * cb], &kc[(size_t) key * cb], cb);
+        std::memcpy(&mv[dst * cb], &vc[(size_t) key * cb], cb);
+    }
+    std::vector<int> pos(R);
+    for (int r = 0; r < R; ++r) pos[r] = N - R + r;
+    const std::vector<float> qh = randn((size_t) R * kHeads * kHeadDim), rh = randn((size_t) R * kHeads * kRel);
+    std::vector<float> sh = randn((size_t) R * kHeads), th = randn((size_t) kRel * kExtent, 0.3f);
+    for (float& v : sh) v += sink_add;
+    const std::vector<float> gate = randn((size_t) R * kHeads * kHeadDim);
+    const size_t scr_bytes = attention_decode_scratch(R, N), nf = scr_bytes / sizeof(float);
+    const size_t q8_bytes = (size_t) R * kHeads * kHeadDim / 32 * 36, out_n = (size_t) R * kHeads * kHeadDim;
+    const size_t hand_n = (size_t) R * kHeads * kStripeHandFloats, max_n = (size_t) R * kHeads;
+
+    // Reference: today's one-card launch, on card 0.
+    cudaSetDevice(0);
+    AttnArgs a;
+    a.q = dev(qh); a.r = dev(rh); a.sink = dev(sh); a.rel_table = dev(th); a.pos = dev(pos);
+    a.k_cache = dev(kc); a.v_cache = dev(vc); a.cap = N;
+    kv_set(kNvfp4, a);
+    a.window = 0; a.min_full_keys = N - R + 1;
+    a.gate = dev(gate); a.gate_ld = kHeads * kHeadDim;
+    uint8_t* q8A = zeros<uint8_t>(q8_bytes);
+    a.q8 = q8A;
+    void* scrA = zeros<uint8_t>(scr_bytes);
+    float* outA = zeros<float>(out_n);
+    attention_decode(a, R, N, scrA, outA, nullptr);
+
+    // Owner half (card 0): scan, then its max.
+    AttnArgs ao = a;
+    ao.gate = nullptr; ao.q8 = nullptr;
+    ao.slice_lo = kPeerSlices; ao.slice_n = kSlices - kPeerSlices; ao.compact = false;
+    void* scrO = zeros<uint8_t>(scr_bytes);
+    attention_stripe_scan(ao, R, N, scrO, nullptr);
+    float* dmax = zeros<float>(max_n);
+    attention_stripe_max(ao, R, N, scrO, dmax, nullptr);
+    cudaDeviceSynchronize();
+    const std::vector<float> omax = host(dmax, max_n);
+
+    // Peer half (card `peer`): scan, then prefix with the owner's max.
+    cudaSetDevice(peer);
+    float* pq = dev_on(peer, qh); float* pr = dev_on(peer, rh); float* ps = dev_on(peer, sh); float* pt = dev_on(peer, th);
+    int* pp = dev_on(peer, pos);
+    uint8_t* pmk = dev_on(peer, mk);
+    uint8_t* pmv = dev_on(peer, mv);
+    float* pmax = dev_on(peer, omax);
+    void* scrP = zeros<uint8_t>(scr_bytes);
+    float* phand = zeros<float>(hand_n);
+    AttnArgs ap = a;
+    ap.q = pq; ap.r = pr; ap.sink = ps; ap.rel_table = pt; ap.pos = pp;
+    ap.k_cache = pmk; ap.v_cache = pmv; ap.cap = (int64_t) cells; ap.compact = true;
+    ap.gate = nullptr; ap.q8 = nullptr;
+    ap.slice_lo = 0; ap.slice_n = kPeerSlices;
+    ap.stripe_max = pmax; ap.stripe_hand = phand;
+    attention_stripe_scan(ap, R, N, scrP, nullptr);
+    attention_stripe_prefix(ap, R, N, scrP, nullptr);
+    cudaDeviceSynchronize();
+    const std::vector<float> hh = host(phand, hand_n);
+    cudaFree(pq); cudaFree(pr); cudaFree(ps); cudaFree(pt); cudaFree(pp); cudaFree(pmk); cudaFree(pmv); cudaFree(pmax);
+    cudaFree(scrP); cudaFree(phand);
+
+    // Owner finish (card 0): continue the hand, divide, gate, q8.
+    cudaSetDevice(0);
+    float* ohand = dev(hh);
+    uint8_t* q8B = zeros<uint8_t>(q8_bytes);
+    float* outB = zeros<float>(out_n);
+    AttnArgs af = ao;
+    af.gate = a.gate; af.gate_ld = a.gate_ld; af.q8 = q8B; af.stripe_hand = ohand;
+    attention_stripe_finish(af, R, N, scrO, outB, nullptr);
+    cudaDeviceSynchronize();
+    const std::vector<float> fA = host(outA, out_n), fB = host(outB, out_n);
+    const std::vector<uint8_t> qA = host(q8A, q8_bytes), qB = host(q8B, q8_bytes);
+    const bool same = std::memcmp(fA.data(), fB.data(), out_n * sizeof(float)) == 0 && std::memcmp(qA.data(), qB.data(), q8_bytes) == 0;
+    char tag[128];
+    std::snprintf(tag, sizeof tag, "stripe_attention (%s, %d card(s))", what, nd >= 2 ? 2 : 1);
+    std::printf("%-46s %s\n", tag, same ? "bitwise = one card" : "FAIL");
+
+    cudaFree(const_cast<float*>(a.q)); cudaFree(const_cast<float*>(a.r)); cudaFree(const_cast<float*>(a.sink));
+    cudaFree(const_cast<float*>(a.rel_table)); cudaFree(const_cast<int32_t*>(a.pos)); cudaFree(const_cast<float*>(a.gate));
+    cudaFree(const_cast<void*>(a.k_cache)); cudaFree(const_cast<void*>(a.v_cache)); cudaFree(scrA); cudaFree(outA); cudaFree(q8A);
+    cudaFree(scrO); cudaFree(dmax); cudaFree(ohand); cudaFree(q8B); cudaFree(outB);
+    return same;
+}
+
+void test_stripe_attention() {
+    int nd = 0;
+    cudaGetDeviceCount(&nd);
+    const int peer = nd >= 2 ? 1 : 0;
+    const int Ns[] = {4112, 5000, 70000, 200000};
+    const int Rs[] = {1, 3, 8, 16};
+    for (const int N : Ns)
+        for (const int R : Rs) {
+            char what[64];
+            std::snprintf(what, sizeof what, "%d rows, %d keys", R, N);
+            failures += !run_stripe_attention(N, R, 0.f, peer, nd, what);
+        }
+    failures += !run_stripe_attention(70000, 3, 40.f, peer, nd, "sink max, 3 rows, 70000 keys");
 }
 
 void test_post_attn() {
@@ -2660,6 +2788,7 @@ int main(int argc, char** argv) {
     test_decode_prepare();
     test_attention_window();
     test_stripe_partials();
+    test_stripe_attention();
     test_post_attn();
     test_expert_prefetch();
     test_l2_fill();

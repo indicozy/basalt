@@ -561,7 +561,7 @@ attn_mma_kernel(AttnArgs a, int total_rows, int tiles_per_seg, int z, int z_stri
                 if (key >= lo_min && key <= p_max) {
                     uint32_t rkey = base_cell + (uint32_t) cell;
                     if (a.window > 0 && rkey >= cap32) rkey -= cap32;
-                    if (a.compact) rkey = ((rkey >> 12) << 11) | (rkey & 2047u);
+                    if (a.compact) rkey = ((rkey >> 12) << 11) | (rkey & 2047u);  // = stripe_compact(), kv_stripe.hpp
                     const size_t row_off = (size_t) rkey * kKvHeads * kRowBytes;
                     if constexpr (NVFP4) {
                         const int q = idx & 3;
@@ -1336,6 +1336,53 @@ __global__ void __launch_bounds__(kWarps * 32, Registers ? kRegisterResident : 2
     }
 }
 
+// Chain handoff (stripe): the owner's max over its slices; then the peer's prefix over slices [0, 32) with the owner's
+// max, which writes (mm, ll, aa[128]) per (row, head) for the owner's finish. Same fmaf and expf operands and order as
+// attn_combine_kernel's one-card chain.
+__global__ void __launch_bounds__(32) attn_stripe_max_kernel(AttnArgs a, int z, const float* __restrict__ part_ml,
+                                                             float* __restrict__ out_max) {
+    const int r = blockIdx.x, h = blockIdx.y, lane = threadIdx.x;
+    bk::pdl_wait();
+    bk::pdl_launch_dependents();
+    const size_t rh = (size_t) r * kHeads + h, base = rh * z;
+    float mlane = -INFINITY;
+    for (int s = a.slice_lo + lane; s < a.slice_lo + a.slice_n; s += 32) mlane = fmaxf(mlane, part_ml[(base + s) * 2]);
+    const float m = warp_max(mlane);
+    if (lane == 0) out_max[rh] = m;
+}
+
+__global__ void __launch_bounds__(32) attn_combine_prefix_kernel(AttnArgs a, int z, const float* __restrict__ part_ml,
+                                                                 const float* __restrict__ part_acc, float* __restrict__ hand) {
+    __shared__ float sm_f[kMaxSplits], sm_l[kMaxSplits];
+    const int r = blockIdx.x, h = blockIdx.y >> 2, wb = blockIdx.y & 3, lane = threadIdx.x;
+    const int d = wb * 32 + lane;
+    bk::pdl_wait();
+    bk::pdl_launch_dependents();
+    const size_t rh = (size_t) r * kHeads + h, base = rh * z;
+    const float t = a.sink[rh];
+    const int n = a.slice_n;                                   // slices 0..n-1 (slice_lo == 0, checked on the host)
+    float mlane = fmaxf(t, a.stripe_max[rh]);
+    for (int s = lane; s < n; s += 32) {
+        const float2 ml = *reinterpret_cast<const float2*>(part_ml + (base + s) * 2);
+        sm_f[s] = ml.x;
+        sm_l[s] = ml.y;
+        mlane = fmaxf(mlane, ml.x);
+    }
+    const float mm = warp_max(mlane);
+    __syncwarp();
+    for (int s = lane; s < n; s += 32) sm_f[s] = expf(sm_f[s] - mm);
+    __syncwarp();
+    float ll = expf(t - mm), aa = 0.f;
+    const float* pa = part_acc + base * kHeadDim + d;
+    for (int s = 0; s < n; ++s) {                               // strict s order
+        ll = fmaf(sm_l[s], sm_f[s], ll);
+        aa = fmaf(pa[s * kHeadDim], sm_f[s], aa);
+    }
+    float* hd = hand + rh * kStripeHandFloats;
+    if (wb == 0 && lane == 0) { hd[0] = mm; hd[1] = ll; }
+    hd[2 + d] = aa;
+}
+
 // A 32-thread warp block per (row, head, 32-channel Q8_1 block): merges the row's slices with the sink, gates, and
 // writes fp32 and/or q8_1 while keeping 96*rows blocks active across SMs with coalesced part_ml reads and 8-way MLP.
 __global__ void __launch_bounds__(32) attn_combine_kernel(AttnArgs a, int z, int mma_z, const float* __restrict__ part_ml,
@@ -1352,7 +1399,24 @@ __global__ void __launch_bounds__(32) attn_combine_kernel(AttnArgs a, int z, int
     const size_t base = ((size_t) r * kHeads + h) * z;
     const float t = a.sink[(size_t) r * kHeads + h];
     float mm = t, ll = 0.f, aa = 0.f;
-    if (mma_z > 0 && a.window > 0) {
+    if (a.stripe_hand != nullptr) {                         // owner finish: continue the peer's chain
+        const float* hd = a.stripe_hand + ((size_t) r * kHeads + h) * kStripeHandFloats;
+        mm = hd[0];
+        ll = hd[1];
+        aa = hd[2 + d];
+        const int s0 = a.slice_lo, s1 = a.slice_lo + a.slice_n;
+        for (int s = s0 + lane; s < s1; s += 32) {
+            const float2 ml = *reinterpret_cast<const float2*>(part_ml + (base + s) * 2);
+            sm_f[s] = expf(ml.x - mm);
+            sm_l[s] = ml.y;
+        }
+        __syncwarp();
+        const float* pa = part_acc + base * kHeadDim + d;
+        for (int s = s0; s < s1; ++s) {                     // strict s order
+            ll = fmaf(sm_l[s], sm_f[s], ll);
+            aa = fmaf(pa[s * kHeadDim], sm_f[s], aa);
+        }
+    } else if (mma_z > 0 && a.window > 0) {
         const int k0 = lo >> 6, k1 = p >> 6, cnt = k1 - k0 + 1;
         float mlane = t;
         for (int i = lane; i < cnt; i += 32) {
@@ -2144,7 +2208,7 @@ static bool launch_attention_decode(const AttnArgs& a, int rows, int64_t max_key
                                     Int8MmaPlanInfo* info = nullptr, Int8MmaShards shards = Int8MmaShards::Auto,
                                     int shard_count = 0) {
     if (rows <= 0) return true;
-    if (a.slice_n != 0 || a.slice_lo != 0 || a.compact)
+    if (a.slice_n != 0 || a.slice_lo != 0 || a.compact || a.stripe_max != nullptr || a.stripe_hand != nullptr)
         throw std::invalid_argument("inkling2: stripe arguments need attention_stripe_scan");
     cudaStream_t s = (cudaStream_t) stream;
     const int z = launch_splits(max_keys, a.int8 ? mma_device(opt_in_device()).slices : kMaxSplits);
@@ -2292,6 +2356,42 @@ void attention_stripe_scan(const AttnArgs& a, int rows, int64_t max_keys, void* 
     if (bm == 32) bk::launch_pdl(attn_mma_kernel<false, 32, 64, true>, grid, dim3(128), 0, s, a, rows, tiles, z, z, part_ml, part_acc);
     else bk::launch_pdl(attn_mma_kernel<false, 16, 64, true>, grid, dim3(128), 0, s, a, rows, tiles, z, z, part_ml, part_acc);
     check("attention_stripe_scan");
+}
+
+void attention_stripe_max(const AttnArgs& a, int rows, int64_t max_keys, const void* scratch, float* out_max, void* stream) {
+    stripe_check(a, rows, max_keys, "attention_stripe_max");
+    if (out_max == nullptr) throw std::invalid_argument("inkling2: attention_stripe_max needs out_max");
+    cudaStream_t s = (cudaStream_t) stream;
+    const int z = launch_splits(max_keys, kMaxSplits);
+    const float* part_ml = static_cast<const float*>(scratch);
+    bk::launch_pdl(attn_stripe_max_kernel, dim3((unsigned) rows, kHeads), dim3(32), 0, s, a, z, part_ml, out_max);
+    check("attention_stripe_max");
+}
+
+void attention_stripe_prefix(const AttnArgs& a, int rows, int64_t max_keys, const void* scratch, void* stream) {
+    stripe_check(a, rows, max_keys, "attention_stripe_prefix");
+    if (a.slice_lo != 0 || a.slice_n >= kMaxSplits || !a.stripe_max || !a.stripe_hand)
+        throw std::invalid_argument("inkling2: attention_stripe_prefix needs slice_lo 0, slice_n < 64, stripe_max, stripe_hand");
+    cudaStream_t s = (cudaStream_t) stream;
+    const int z = launch_splits(max_keys, kMaxSplits);
+    const float* part_ml = static_cast<const float*>(scratch);
+    const float* part_acc = part_ml + (size_t) rows * kHeads * z * 2;
+    bk::launch_pdl(attn_combine_prefix_kernel, dim3((unsigned) rows, kHeads * (kHeadDim / 32)), dim3(32), 0, s, a, z,
+                   part_ml, part_acc, a.stripe_hand);
+    check("attention_stripe_prefix");
+}
+
+void attention_stripe_finish(const AttnArgs& a, int rows, int64_t max_keys, const void* scratch, float* out, void* stream) {
+    stripe_check(a, rows, max_keys, "attention_stripe_finish");
+    if (a.slice_lo < 1 || a.slice_lo + a.slice_n != kMaxSplits || !a.stripe_hand)
+        throw std::invalid_argument("inkling2: attention_stripe_finish needs slice_lo 1+, slices to 64, stripe_hand");
+    cudaStream_t s = (cudaStream_t) stream;
+    const int z = launch_splits(max_keys, kMaxSplits);
+    const float* part_ml = static_cast<const float*>(scratch);
+    const float* part_acc = part_ml + (size_t) rows * kHeads * z * 2;
+    bk::launch_pdl(attn_combine_kernel, dim3((unsigned) rows, kHeads * (kHeadDim / 32)), dim3(32), 0, s, a, z, z,
+                   part_ml, part_acc, out);
+    check("attention_stripe_finish");
 }
 
 bool attention_decode_int8_test(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, float* out, void* stream,

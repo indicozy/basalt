@@ -47,6 +47,7 @@ constexpr int kBatchRows = 320;      ///< rows of a batched decode window across
 constexpr int kMaxPairs = 8 * kBatchRows;   ///< routed (row, expert) pairs of a visit at most
 constexpr int kConvRing = kDecodeRows + kConv - 1;   ///< positions a convolution ring keeps: a window's rows and the 3 before it
 constexpr int kMaxStreams = 4;      ///< loop controllers one call runs side by side
+constexpr int kStripeHandFloats = kHeadDim + 2;   ///< mm, ll, aa[kHeadDim] per (row, head)
 
 /// A layer's fused projection rows, in this order: q, r, gate, sink (read from the query input), k and the key
 /// convolution's per-token taps (from the key input), v and its taps (from the value input). A sliding-window layer has no
@@ -161,6 +162,8 @@ struct AttnArgs {
     int slice_lo = 0;                  ///< stripe: first slice this launch scans
     int slice_n = 0;                   ///< stripe: slices this launch scans; 0 = all (today's launch)
     bool compact = false;              ///< stripe: k_cache/v_cache hold only the even 2048-key pages, packed
+    const float* stripe_max = nullptr; ///< stripe, peer: the owner's max of m over its slices, [rows][kHeads]
+    float* stripe_hand = nullptr;      ///< stripe: [rows][kHeads][kStripeHandFloats]; the peer's prefix writes it, the owner's finish reads it
 };
 /// The kernels' shared-memory opt-ins are per device (a layer split runs them on two cards): the current device's index
 /// into their flags, below kOptInDevices.
@@ -179,6 +182,13 @@ void attention_decode(const AttnArgs& a, int rows, int64_t max_keys, void* scrat
 /// into `scratch` (attention_decode's layout, attention_decode_scratch(rows, max_keys) bytes) and does not merge.
 /// NVFP4 full caches only, 4096+ keys in every row (a.min_full_keys). Runs on the current device.
 void attention_stripe_scan(const AttnArgs& a, int rows, int64_t max_keys, void* scratch, void* stream);
+/// Owner: out_max[r * kHeads + h] = max of m over slices [a.slice_lo, a.slice_lo + a.slice_n) of `scratch`.
+void attention_stripe_max(const AttnArgs& a, int rows, int64_t max_keys, const void* scratch, float* out_max, void* stream);
+/// Peer: merges slices [0, a.slice_n) of `scratch` with a.sink and a.stripe_max into a.stripe_hand (no divide, no gate).
+void attention_stripe_prefix(const AttnArgs& a, int rows, int64_t max_keys, const void* scratch, void* stream);
+/// Owner: continues a.stripe_hand over slices [a.slice_lo, 64) of `scratch` and finishes as attention_decode does
+/// (divide, a.gate, `out` when set, a.q8 when set).
+void attention_stripe_finish(const AttnArgs& a, int rows, int64_t max_keys, const void* scratch, float* out, void* stream);
 
 /// Initialize the INT8 MMA plans and the INT8 slice count for the current device during model load.
 void attention_decode_int8_init();
