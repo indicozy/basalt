@@ -796,6 +796,20 @@ private:
         ref_set_[0] = ref_set_[1] = false;
         host_q_ms_ = host_w_ms_ = 0.0;
         host_slow_.clear();
+        if (stage_timing_) {   // each card's reference: queued first, synced, then the host clock is taken (the clocks then agree)
+            int dev0 = 0;
+            cudaGetDevice(&dev0);
+            for (int card = 0; card < 2 && card < lanes(); ++card) {
+                cudaEvent_t ref = nullptr;
+                if (!stage_mark(card, ref, err)) return {model::Status::Error, "inkling2: " + err};
+                const cudaError_t se = cudaEventSynchronize(ref);
+                if (se != cudaSuccess) return {model::Status::Error, std::string("inkling2: stage timing reference: ") + cudaGetErrorString(se)};
+                ref_ev_[card] = ref;
+                t_ref_host_[card] = std::chrono::steady_clock::now();
+                ref_set_[card] = true;
+            }
+            cudaSetDevice(dev0);
+        }
         read_host_t0_ = std::chrono::steady_clock::now();
         // --prompt-timing: one log line per chunk and a tally for the read. Flag-only syncs; none when off.
         const bool timing = basalt::core::diagnostics().prompt_timing;
@@ -1088,6 +1102,8 @@ private:
     // stream order): busy time, and the idle gap before each stage (its start minus the previous end, at least 0), per card
     // and per kind (the stage it precedes). Events are complete after the sync, so the elapsed times need no wait.
     void stage_report() {
+        int dev0 = 0;
+        cudaGetDevice(&dev0);   // the read's device: the loop switches to each card and must not leave one current
         for (int card = 0; card < 2 && card < lanes(); ++card) {
             cudaSetDevice(lane_[card].device);
             struct KindTally {
@@ -1130,15 +1146,17 @@ private:
                 t->busy += d;
             }
             if (!first) continue;   // this card queued no stage in the read
-            basalt::log::info("basalt inkling2", "stage timing card %d: span %.2f ms, busy %.2f ms (%.1f%%), idle %.2f ms", card, span,
-                              busy, span > 0 ? 100.0 * busy / span : 0.0, idle);
+            basalt::log::info("basalt inkling2",
+                              "stage timing card %d: span %.2f ms, busy %.2f ms (%.1f%%; busy includes cross-card waits), idle %.2f ms", card,
+                              span, busy, span > 0 ? 100.0 * busy / span : 0.0, idle);
             std::sort(kinds.begin(), kinds.end(), [](const KindTally& a, const KindTally& b) { return a.idle > b.idle; });
             for (const KindTally& k : kinds)
                 basalt::log::info("basalt inkling2",
-                                  "  card %d before %s: idle %.2f ms over %d stages (max %.2f ms), host late %.2f ms (max %.2f ms), busy %.2f ms, "
-                                  "mean %.3f ms", card, k.kind.c_str(), k.idle, k.stages, k.max_idle, k.late, k.max_late, k.busy,
-                                  k.busy / k.stages);
+                                  "  card %d before %s: idle (nothing queued) %.2f ms over %d stages (max %.2f ms), host late %.2f ms "
+                                  "(max %.2f ms), busy %.2f ms, mean %.3f ms", card, k.kind.c_str(), k.idle, k.stages, k.max_idle, k.late,
+                                  k.max_late, k.busy, k.busy / k.stages);
         }
+        cudaSetDevice(dev0);
         // the read's host phases: queueing (queue_round / queue_pair / chunk, and drain_heads), the done_ waits, the rest of the span
         const double span_host = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - read_host_t0_).count();
         std::string slow;
