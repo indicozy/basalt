@@ -793,6 +793,10 @@ private:
         stage_timing_ = basalt::core::diagnostics().stage_timing && lanes() > 1;
         stage_recs_.clear();
         stage_used_[0] = stage_used_[1] = 0;
+        ref_set_[0] = ref_set_[1] = false;
+        host_q_ms_ = host_w_ms_ = 0.0;
+        host_slow_.clear();
+        read_host_t0_ = std::chrono::steady_clock::now();
         // --prompt-timing: one log line per chunk and a tally for the read. Flag-only syncs; none when off.
         const bool timing = basalt::core::diagnostics().prompt_timing;
         int64_t lookups = 0, ram = 0, ram_bytes = 0, ahead = 0, ahead_bytes = 0;
@@ -829,20 +833,26 @@ private:
             const int rr[2] = {rows, rows1};
             const int64_t pp[2] = {pos + t0, pos + t0 + rows};
             if (roll_now) {
-                if (!queue_round(tk, rr, pp, k, err)) return {model::Status::Error, "inkling2: " + err};
+                if (!host_timed(stage_timing_, host_q_ms_, [&] { return queue_round(tk, rr, pp, k, err); }))
+                    return {model::Status::Error, "inkling2: " + err};
                 for (int j = 0; j < 2; ++j) hist.insert(hist.end(), tk[j], tk[j] + rr[j]);
             } else if (pair) {
-                if (!drain_heads(err)) return {model::Status::Error, "inkling2: " + err};
-                if (!queue_pair(tk, rr, pp, k, err)) return {model::Status::Error, "inkling2: " + err};
+                if (!host_timed(stage_timing_, host_q_ms_, [&] { return drain_heads(err); }))
+                    return {model::Status::Error, "inkling2: " + err};
+                if (!host_timed(stage_timing_, host_q_ms_, [&] { return queue_pair(tk, rr, pp, k, err); }))
+                    return {model::Status::Error, "inkling2: " + err};
                 for (int j = 0; j < 2; ++j) {   // in chunk order, once both chunks' heads are queued
                     ds_->note(pp[j], rr[j]);
                     hist.insert(hist.end(), tk[j], tk[j] + rr[j]);
                 }
             } else {
-                if (!drain_heads(err)) return {model::Status::Error, "inkling2: " + err};
+                if (!host_timed(stage_timing_, host_q_ms_, [&] { return drain_heads(err); }))
+                    return {model::Status::Error, "inkling2: " + err};
                 if (sets_ == 2) use_set0();
                 next_long_ = t0 + per < n && std::min(per, n - t0 - per) > kRoutedRows;
-                if (!chunk(tokens ? tokens + t0 : nullptr, emb ? emb + (size_t) t0 * g_.n_embd : nullptr, rows, pos + t0, err))
+                if (!host_timed(stage_timing_, host_q_ms_, [&] {
+                        return chunk(tokens ? tokens + t0 : nullptr, emb ? emb + (size_t) t0 * g_.n_embd : nullptr, rows, pos + t0, err);
+                    }))
                     return {model::Status::Error, "inkling2: " + err};
                 ds_->note(pos + t0, rows);
                 if (tokens) hist.insert(hist.end(), tokens + t0, tokens + t0 + rows);
@@ -855,13 +865,15 @@ private:
             // which does not change; done_ has two events, and done(u) is re-recorded only in round u+1, after this wait.
             // Other units keep the (u-1) wait, on what the round before them (or drain_heads) recorded.
             const bool wait = roll_now ? u >= 2 : u > 0;
-            if ((!roll_now && !ok(cudaEventRecord(done_[u % 2], strm()))) ||
-                (wait && !ok(cudaEventSynchronize(done_[(u - (roll_now ? 2 : 1)) % 2]))))
+            if (host_timed(stage_timing_, host_w_ms_, [&] {
+                    return (!roll_now && !ok(cudaEventRecord(done_[u % 2], strm()))) ||
+                           (wait && !ok(cudaEventSynchronize(done_[(u - (roll_now ? 2 : 1)) % 2])));
+                }))
                 return {model::Status::Error, std::string("inkling2: a prompt chunk's completion could not be waited for: ") +
                                                   cudaGetErrorString(fail_)};
             const auto t_wait = std::chrono::steady_clock::now();   // wait: the wait above returned, so round u-2 (rolling) or u-1 is done on the cards
             if (timing) {   // this unit's own event: its time, and the staging it queued (a rolling round has none: its time is queue time)
-                if (!roll_now && !ok(cudaEventSynchronize(done_[u % 2])))
+                if (host_timed(stage_timing_, host_w_ms_, [&] { return !roll_now && !ok(cudaEventSynchronize(done_[u % 2])); }))
                     return {model::Status::Error, std::string("inkling2: a prompt chunk's timing wait failed: ") + cudaGetErrorString(fail_)};
                 // a rolling round: the gap between consecutive round waits, i.e. round u-2's work on the cards (no sync added)
                 const double ms = roll_now ? (u > 2 ? std::chrono::duration<double, std::milli>(t_wait - t_wait_prev).count() : 0.0)
@@ -1005,8 +1017,9 @@ private:
     }
 
     // --diag-stage-timing: a timing event from the lane's pool (grown in blocks of 512, kept until the lane goes), recorded on
-    // the lane's stream. Recording is queued work only: no host sync.
-    bool stage_mark(int card, cudaEvent_t& e, std::string& err) {
+    // the lane's stream. Recording is queued work only: no host sync. A start event (host_q given) stores the host time of its
+    // queueing; the read's first start event on a card is that card's reference for the host times.
+    bool stage_mark(int card, cudaEvent_t& e, std::string& err, std::chrono::steady_clock::time_point* host_q = nullptr) {
         auto& pool = stage_pool_[card];
         cudaSetDevice(lane_[card].device);
         if (stage_used_[card] == pool.size()) {
@@ -1020,12 +1033,36 @@ private:
             }
         }
         e = pool[stage_used_[card]++];
+        if (host_q) *host_q = std::chrono::steady_clock::now();
         const cudaError_t r = cudaEventRecord(e, lane_[card].stream);
         if (r != cudaSuccess) {
             err = std::string("CUDA: ") + cudaGetErrorString(r);
             return false;
         }
+        if (host_q && !ref_set_[card]) {
+            ref_set_[card] = true;
+            ref_ev_[card] = e;
+            t_ref_host_[card] = *host_q;
+        }
         return true;
+    }
+
+    // --diag-stage-timing: runs f and adds its host time to acc. Off: f alone, no clock read.
+    template <class F>
+    static bool host_timed(bool on, double& acc, F&& f) {
+        if (!on) return f();
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool r = f();
+        acc += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        return r;
+    }
+
+    // --diag-stage-timing: keeps the read's three slowest single host calls (stage / Hd), from t0 to now.
+    void note_host_call(std::chrono::steady_clock::time_point t0, const char* kind, int c) {
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        host_slow_.push_back({ms, std::string(kind), c});
+        std::sort(host_slow_.begin(), host_slow_.end(), [](const HostCall& a, const HostCall& b) { return a.ms > b.ms; });
+        if (host_slow_.size() > 3) host_slow_.resize(3);
     }
 
     void stage_pool_free(int card) {   // the lane's timing events go with the lane
@@ -1039,14 +1076,17 @@ private:
     // Each stage with the flag on: its start and end events on its card's stream, and one record in queue order.
     bool stage(size_t gi, int c, int rows, int64_t pos0, bool pipe, int h, bool roll, std::string& err) {
         if (!stage_timing_) return stage_body(gi, c, rows, pos0, pipe, h, roll, err);
+        const auto t0 = std::chrono::steady_clock::now();
         const int card = segs_[gi].card;
         cudaEvent_t s = nullptr, e = nullptr;
-        if (!stage_mark(card, s, err)) return false;
+        std::chrono::steady_clock::time_point host_q;
+        if (!stage_mark(card, s, err, &host_q)) return false;
         const bool queued = stage_body(gi, c, rows, pos0, pipe, h, roll, err);
         if (!stage_mark(card, e, err)) return false;
         char kind[16];
         std::snprintf(kind, sizeof kind, "%c%zu", static_cast<char>('A' + card), gi);
-        stage_recs_.push_back({card, c, std::string(kind), s, e});
+        stage_recs_.push_back({card, c, std::string(kind), s, e, host_q});
+        note_host_call(t0, kind, c);
         return queued;
     }
 
@@ -1059,7 +1099,7 @@ private:
             struct KindTally {
                 std::string kind;
                 int stages = 0;
-                double idle = 0, max_idle = 0, busy = 0;
+                double idle = 0, max_idle = 0, late = 0, max_late = 0, busy = 0;
             };
             std::vector<KindTally> kinds;
             cudaEvent_t first = nullptr;
@@ -1069,9 +1109,12 @@ private:
                 if (r.card != card) continue;
                 if (!first) first = r.s;
                 float s_ms = 0.f, e_ms = 0.f;
-                cudaEventElapsedTime(&s_ms, first, r.s);
-                cudaEventElapsedTime(&e_ms, first, r.e);
+                cudaEventElapsedTime(&s_ms, ref_ev_[card], r.s);
+                cudaEventElapsedTime(&e_ms, ref_ev_[card], r.e);
                 const double gap = have_prev ? std::max(0.0, (double) s_ms - prev_end) : 0.0;
+                // the part of the gap before the host queued this stage: host times relative to the card's reference
+                const double q_ms = std::chrono::duration<double, std::milli>(r.host_q - t_ref_host_[card]).count();
+                const double late = have_prev ? std::max(0.0, std::min(gap, q_ms - prev_end)) : 0.0;
                 const double d = (double) e_ms - (double) s_ms;
                 busy += d;
                 idle += gap;
@@ -1088,6 +1131,8 @@ private:
                 ++t->stages;
                 t->idle += gap;
                 t->max_idle = std::max(t->max_idle, gap);
+                t->late += late;
+                t->max_late = std::max(t->max_late, late);
                 t->busy += d;
             }
             if (!first) continue;   // this card queued no stage in the read
@@ -1096,9 +1141,20 @@ private:
             std::sort(kinds.begin(), kinds.end(), [](const KindTally& a, const KindTally& b) { return a.idle > b.idle; });
             for (const KindTally& k : kinds)
                 basalt::log::info("basalt inkling2",
-                                  "  card %d before %s: idle %.2f ms over %d stages (max %.2f ms), busy %.2f ms, mean %.3f ms", card,
-                                  k.kind.c_str(), k.idle, k.stages, k.max_idle, k.busy, k.busy / k.stages);
+                                  "  card %d before %s: idle %.2f ms over %d stages (max %.2f ms), host late %.2f ms (max %.2f ms), busy %.2f ms, "
+                                  "mean %.3f ms", card, k.kind.c_str(), k.idle, k.stages, k.max_idle, k.late, k.max_late, k.busy,
+                                  k.busy / k.stages);
         }
+        // the read's host phases: queueing (queue_round / queue_pair / chunk, and drain_heads), the done_ waits, the rest of the span
+        const double span_host = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - read_host_t0_).count();
+        std::string slow;
+        for (const HostCall& h : host_slow_) {
+            char buf[80];
+            std::snprintf(buf, sizeof buf, "%s%s c%d %.2f ms", slow.empty() ? "" : ", ", h.kind.c_str(), h.c, h.ms);
+            slow += buf;
+        }
+        basalt::log::info("basalt inkling2", "stage timing host: queue %.2f ms, wait %.2f ms, other %.2f ms of span %.2f ms; slowest host calls: %s",
+                          host_q_ms_, host_w_ms_, span_host - host_q_ms_ - host_w_ms_, span_host, slow.c_str());
     }
 
     // one segment on one card; the layer split's crossings between
@@ -1166,11 +1222,14 @@ private:
     // taps of ring c % 3, then the head block.
     bool Hd(int c, int rows, int64_t pos0, std::string& err) {
         if (!stage_timing_) return Hd_body(c, rows, pos0, err);
+        const auto t0 = std::chrono::steady_clock::now();
         cudaEvent_t s = nullptr, e = nullptr;
-        if (!stage_mark(0, s, err)) return false;
+        std::chrono::steady_clock::time_point host_q;
+        if (!stage_mark(0, s, err, &host_q)) return false;
         const bool queued = Hd_body(c, rows, pos0, err);
         if (!stage_mark(0, e, err)) return false;
-        stage_recs_.push_back({0, c, std::string("Hd"), s, e});
+        stage_recs_.push_back({0, c, std::string("Hd"), s, e, host_q});
+        note_host_call(t0, "Hd", c);
         return queued;
     }
 
@@ -1845,9 +1904,21 @@ private:
         int c;
         std::string kind;   // "A<gi>" / "B<gi>" (segment gi on card 0 / 1), "Hd"
         cudaEvent_t s, e;
+        std::chrono::steady_clock::time_point host_q;   // the host time the start event was queued
+    };
+    struct HostCall {
+        double ms;
+        std::string kind;
+        int c;
     };
     bool stage_timing_ = false;
     std::vector<StageRec> stage_recs_;   // the read's records, in queue order
+    cudaEvent_t ref_ev_[2] = {};         // each card's reference event: its read's first start event
+    std::chrono::steady_clock::time_point t_ref_host_[2];   // the host time of ref_ev_
+    bool ref_set_[2] = {};
+    std::chrono::steady_clock::time_point read_host_t0_;   // the read's host start
+    double host_q_ms_ = 0.0, host_w_ms_ = 0.0;   // the read's host time queueing, and in the done_ waits
+    std::vector<HostCall> host_slow_;   // the read's three slowest single host calls
     std::vector<cudaEvent_t> stage_pool_[2];
     size_t stage_used_[2] = {};
     cudaError_t fail_ = cudaSuccess;  // the read's first failing call (ok)
