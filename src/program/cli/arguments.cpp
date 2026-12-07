@@ -197,6 +197,30 @@ std::optional<int> parse_options(int argc, char** argv, CommonOptions& o, const 
             }
             basalt::core::diagnostics().split_kv_decode_min_keys = n < 4096 ? 4096 : n;
         }
+        else if (a == "--exp" || a.rfind("--exp=", 0) == 0) {
+            // NAME=VALUE[,NAME=VALUE...]; a bare NAME means NAME=1
+            std::string list = a.size() > 6 && a[5] == '=' ? a.substr(6) : std::string();
+            if (a == "--exp") {
+                if (i + 1 >= argc) {
+                    basalt::log::error("basalt", "--exp needs NAME=VALUE");
+                    return 2;
+                }
+                list = argv[++i];
+            }
+            for (size_t at = 0; at < list.size();) {
+                size_t end = list.find(',', at);
+                if (end == std::string::npos) end = list.size();
+                const std::string kv = list.substr(at, end - at);
+                at = end + 1;
+                const size_t eq = kv.find('=');
+                if (kv.empty() || eq == 0) {
+                    basalt::log::error("basalt", "--exp needs NAME=VALUE");
+                    return 2;
+                }
+                if (eq == std::string::npos) basalt::core::diagnostics().exp[kv] = 1.0;
+                else basalt::core::diagnostics().exp[kv.substr(0, eq)] = std::atof(kv.c_str() + eq + 1);
+            }
+        }
         else if (a == "--trace-ring" || a.rfind("--trace-ring=", 0) == 0) {
             const bool eq = a.size() > 12 && a[12] == '=';   // the value after the =
             std::string v = eq ? a.substr(13) : std::string("10");   // bare --trace-ring: 10 s of history

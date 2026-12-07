@@ -19,5 +19,26 @@ constexpr int64_t stripe_cells(int64_t ctx) { return ((ctx + 4095) >> 12) << 11;
 /// Peer keys among [0, n): the mirror cells a cache of depth n uses.
 constexpr int64_t stripe_peer_keys(int64_t n) { return ((n >> 12) << 11) + ((n & 4095) < 2048 ? (n & 4095) : 2048); }
 
+// The mirror on a card goes when the normal grow would have to send expert copies back to RAM.
+inline bool stripe_should_drop(uint64_t room, uint64_t need, uint64_t keep_free) { return room < need + keep_free; }
+
+// The peer keys in [lo, hi) as runs: fn(first_key, count). A run stays inside one even page (2048 keys of every 4096),
+// so stripe_compact(first_key + i) == stripe_compact(first_key) + i for i < count.
+template <class F> inline void stripe_runs(int64_t lo, int64_t hi, F&& fn) {
+    if (lo < 0) lo = 0;
+    for (int64_t page = lo >> 12; (page << 12) < hi; ++page) {
+        const int64_t a = std::max(lo, page << 12), b = std::min(hi, (page << 12) + 2048);
+        if (a < b) fn(a, b - a);
+    }
+}
+
+// The watermark after a writer wrote owner positions from `a` on: nothing at or past `a` is known equal any more.
+inline int64_t stripe_clamp(int64_t mirror_hi, int64_t a) { return std::min(mirror_hi, std::max<int64_t>(a, 0)); }
+
+// The two key bits of a window's graph shape: the live mirrors when the window may stripe, else 0 (today's key).
+inline uint64_t stripe_key_bits(unsigned live_mask, bool window_may_stripe) {
+    return window_may_stripe ? (uint64_t) (live_mask & 3u) << 62 : 0;
+}
+
 }  // namespace kv_stripe
 }  // namespace basalt::models::inkling2

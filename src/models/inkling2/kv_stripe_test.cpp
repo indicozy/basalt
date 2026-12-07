@@ -2,10 +2,12 @@
 // [0, 32), owner finish over [32, 64)) gives the one-card bits, and the mirror page layout is dense and in key order.
 #include "basalt/models/inkling2/kv_stripe.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <random>
+#include <vector>
 
 using namespace basalt::models::inkling2::kv_stripe;
 
@@ -114,6 +116,49 @@ bool page_layout() {
     return ok;
 }
 
+// The 4.1 helpers: drop rule, peer runs (cover each key once, in order), watermark clamp, graph key bits.
+bool helpers_ok(std::mt19937& rng) {
+    bool ok = true;
+    if (stripe_should_drop(10, 4, 6)) ok = false;
+    if (!stripe_should_drop(9, 4, 6)) ok = false;
+    if (stripe_should_drop(0, 0, 0)) ok = false;
+
+    constexpr int64_t kMax = 300000;
+    auto runs_case = [&](int64_t lo, int64_t hi) {
+        std::vector<int> cover((size_t) kMax, 0);
+        bool good = true;
+        stripe_runs(lo, hi, [&](int64_t first, int64_t count) {
+            if (count <= 0 || first < lo || first + count > hi) good = false;
+            for (int64_t i = 0; i < count; ++i) {
+                const int64_t k = first + i;
+                if (k < 0 || k >= kMax) { good = false; continue; }
+                ++cover[(size_t) k];
+                if (stripe_compact(k) != stripe_compact(first) + i) good = false;
+                if (stripe_compact(k) >= stripe_cells(hi)) good = false;
+            }
+        });
+        for (int64_t k = std::max<int64_t>(lo, 0); k < hi; ++k)
+            if (cover[(size_t) k] != (stripe_peer(k) ? 1 : 0)) good = false;
+        return good;
+    };
+    const int64_t edges[][2] = {{0, 1}, {2047, 2049}, {2048, 4096}, {4095, 4097}, {0, kMax}};
+    for (const auto& e : edges)
+        if (!runs_case(e[0], e[1])) ok = false;
+    for (int i = 0; i < 2000; ++i) {
+        const int64_t a = (int64_t) (rng() % kMax), b = (int64_t) (rng() % kMax);
+        const int64_t lo = std::min(a, b), hi = std::max(a, b) + 1;
+        if (lo >= hi || hi > kMax) continue;
+        if (!runs_case(lo, hi)) ok = false;
+    }
+
+    if (stripe_clamp(100, 40) != 40 || stripe_clamp(100, 400) != 100 || stripe_clamp(100, -5) != 0) ok = false;
+
+    if (stripe_key_bits(3, false) != 0 || stripe_key_bits(0, true) != 0) ok = false;
+    if (stripe_key_bits(1, true) != (1ull << 62) || stripe_key_bits(2, true) != (1ull << 63)) ok = false;
+    if (stripe_key_bits(7, true) != (3ull << 62)) ok = false;
+    return ok;
+}
+
 static_assert(stripe_compact(2047) == 2047, "compact");
 static_assert(stripe_compact(4096) == 2048, "compact");
 static_assert(!stripe_peer(2048), "peer");
@@ -139,6 +184,12 @@ int main() {
         std::printf("page layout: ok\n");
     } else {
         std::printf("page layout: FAIL\n");
+        ++failures;
+    }
+    if (helpers_ok(rng)) {
+        std::printf("kv_stripe helpers: ok\n");
+    } else {
+        std::printf("kv_stripe helpers: FAIL\n");
         ++failures;
     }
     return failures == 0 ? 0 : 1;
