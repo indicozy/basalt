@@ -480,6 +480,7 @@ public:
                     mirror_cell = bytes / (size_t) c.cap;
                     size_t fa = 0, fb = 0, tt = 0;   // the reserve's own driver cost (page tables): counted with the static buffers
                     const bool fa_ok = cudaMemGetInfo(&fa, &tt) == cudaSuccess;
+                    // The reserve is sized for w = 2048 (32 slices), the largest share: a smaller share fits inside it.
                     ms.k = (uint8_t*) mirror_[peer].add(mirror_cell, kv_stripe::stripe_cells(ctx, 2048), e);
                     ms.v = ms.k ? (uint8_t*) mirror_[peer].add(mirror_cell, kv_stripe::stripe_cells(ctx, 2048), e) : nullptr;
                     if (fa_ok && cudaMemGetInfo(&fb, &tt) == cudaSuccess && fa > fb) stripe_reserve_cost_[peer] += (uint64_t) (fa - fb);
@@ -1299,10 +1300,12 @@ public:
         const uint64_t need = m_.copy_need(keep, c);
         if (need > m_.room(c)) stripe_drop(c, backed_, m_.room(c), need, why);
     }
+    // The width (keys per 4096-key page) of the mirror on card c: 64 slices of its share.
+    int64_t stripe_w(int c) const { return 64 * stripe_share_[c]; }
     // Back the mirrors up to stripe_cells(positions) from the room that is left. It never calls make_room.
     void stripe_grow(int64_t positions) {
-        const int64_t cells = kv_stripe::stripe_cells(positions, 2048);
         for (int c = 0; c < 2; ++c) {
+            const int64_t cells = kv_stripe::stripe_cells(positions, stripe_w(c));
             if (mirror_[c].empty() || ((stripe_dropped_ >> c) & 1)) {
                 if (!mirror_[c].empty() && positions != stripe_grow_seen_[c])
                     basalt::log::info("basalt inkling2", "kv-stripe: mirror cuda%d grow to %lld keys skipped (dropped this request)", c,
@@ -1398,7 +1401,9 @@ public:
         // 5: the striped slots' watermark goes past this window: its rows are written through to the mirror (step 7)
         for (StripeSlot& ms : stripe_)
             if (ms.card >= 0 && (stripe_mask_ >> ms.card & 1)) ms.hi = stripe_p0_ + rows;
-        return kv_stripe::stripe_key_bits(stripe_live_, true);
+        return kv_stripe::stripe_key_bits(stripe_live_, true) |
+               kv_stripe::stripe_share_bits(stripe_live_, (unsigned) kv_stripe::stripe_share_index(stripe_share_[0]),
+                                            (unsigned) kv_stripe::stripe_share_index(stripe_share_[1]));
     }
     // 4.7: copy the peer keys of [lo, hi) of slot s from the owner's cache to the mirror on the peer card.
     // False: a CUDA call failed and the mirror of that card was dropped.
@@ -1408,7 +1413,7 @@ public:
         const int peer = ms.card, owner = 1 - peer;
         const size_t cell = (size_t) kKvHeads * visit_row_bytes(false);
         std::vector<std::pair<int64_t, int64_t>> runs;
-        kv_stripe::stripe_runs(lo, hi, 2048, [&](int64_t k, int64_t n) { runs.emplace_back(k, n); });
+        kv_stripe::stripe_runs(lo, hi, stripe_w(peer), [&](int64_t k, int64_t n) { runs.emplace_back(k, n); });
         if (runs.empty()) return true;
         int entry = 0;
         (void) cudaGetDevice(&entry);
@@ -1445,7 +1450,7 @@ public:
                     e = cudaMemcpy(stripe_stage_, src[a] + (size_t) (key + i) * cell, (size_t) m * cell, cudaMemcpyDeviceToHost);
                     if (e != cudaSuccess) break;
                     cudaSetDevice(m_.card_device(peer));
-                    e = cudaMemcpy(dst[a] + (size_t) kv_stripe::stripe_compact(key + i, 2048) * cell, stripe_stage_, (size_t) m * cell,
+                    e = cudaMemcpy(dst[a] + (size_t) kv_stripe::stripe_compact(key + i, stripe_w(peer)) * cell, stripe_stage_, (size_t) m * cell,
                                    cudaMemcpyHostToDevice);
                     if (a == 0) copied += m;
                 }
@@ -1475,7 +1480,7 @@ public:
         const size_t cell = (size_t) kKvHeads * visit_row_bytes(false);
         const int64_t piece = (int64_t) (kStripeStage / cell);
         std::vector<std::pair<int64_t, int64_t>> runs;
-        kv_stripe::stripe_runs(0, end, 2048, [&](int64_t k, int64_t n) { runs.emplace_back(k, n); });
+        kv_stripe::stripe_runs(0, end, stripe_w(peer), [&](int64_t k, int64_t n) { runs.emplace_back(k, n); });
         int entry = 0;
         (void) cudaGetDevice(&entry);
         if (stream_) cudaStreamSynchronize(stream_);
@@ -1492,7 +1497,7 @@ public:
                     cudaError_t e = cudaMemcpy(h_own.data(), src[a] + (size_t) (key + i) * cell, (size_t) m * cell, cudaMemcpyDeviceToHost);
                     if (e == cudaSuccess) {
                         cudaSetDevice(m_.card_device(peer));
-                        e = cudaMemcpy(h_mir.data(), dst[a] + (size_t) kv_stripe::stripe_compact(key + i, 2048) * cell, (size_t) m * cell,
+                        e = cudaMemcpy(h_mir.data(), dst[a] + (size_t) kv_stripe::stripe_compact(key + i, stripe_w(peer)) * cell, (size_t) m * cell,
                                        cudaMemcpyDeviceToHost);
                     }
                     if (e != cudaSuccess) { bad = -1; break; }
@@ -1697,8 +1702,8 @@ public:
             m_.kv_pool(0).pool.give(d0 - d1);
         }
         if (stripe_on_) {   // 4.6: the mirrors go back with the cache
-            const int64_t cells = keep <= 0 ? 0 : kv_stripe::stripe_cells(backed_keep, 2048);
             for (int c = 0; c < 2; ++c) {
+                const int64_t cells = keep <= 0 ? 0 : kv_stripe::stripe_cells(backed_keep, stripe_w(c));
                 const uint64_t b = mirror_[c].backing();
                 if (b == 0) continue;
                 {
@@ -2300,13 +2305,14 @@ private:
             constexpr size_t kPinR = 196608, kPinSink = 221184, kPinKv = 222720, kPinMax = 243200, kPinHand = 244736;
             const size_t qB = (size_t) rows * kHeads * kHeadDim * 4, rB = (size_t) rows * kHeads * kRel * 4;
             const size_t sB = (size_t) rows * kHeads * 4, hB = (size_t) rows * kHeads * kStripeHandFloats * 4;
-            AttnArgs ao = aa;                                  // the owner: slices 32..63, its own stripe_hand
-            ao.slice_lo = 32, ao.slice_n = 32, ao.stripe_hand = slot.hand_o;
+            const int n = stripe_share_[slot.card];           // the peer's share of this mirror, in slices (32 = today)
+            AttnArgs ao = aa;                                  // the owner: slices n..63, its own stripe_hand
+            ao.slice_lo = n, ao.slice_n = 64 - n, ao.stripe_hand = slot.hand_o;
             AttnArgs ap2 = aa;                                 // the peer: slices 0..31 of its mirror, compact, no gate, no q8
             ap2.q = slot.q_p, ap2.r = slot.r_p, ap2.sink = slot.sink_p, ap2.rel_table = slot.rel;
             ap2.pos = p.x->pos_d_, ap2.k_cache = slot.k, ap2.v_cache = slot.v;
-            ap2.cap = kv_stripe::stripe_cells(m_.context(), 2048);
-            ap2.stripe_w = 2048, ap2.slice_lo = 0, ap2.slice_n = 32;   // w = 64 * 32
+            ap2.cap = kv_stripe::stripe_cells(m_.context(), 64 * n);
+            ap2.stripe_w = 64 * n, ap2.slice_lo = 0, ap2.slice_n = n;   // w = 64 * n
             ap2.stripe_max = slot.max_p, ap2.stripe_hand = slot.hand_p;
             ap2.gate = nullptr, ap2.q8 = nullptr;
             const int64_t keys = full_keys;
@@ -2602,6 +2608,7 @@ private:
             body(rows, head, full_keys);
             return true;
         }
+        if (full_keys >= (int64_t) 1 << 40) throw std::runtime_error("inkling2: graph key needs full_keys < 2^40 (share fields at bits 56-61)");
         const Shape key{cpu_, ((uint64_t) full_keys << 16) | ((uint64_t) head << 8) | (uint64_t) rows | stripe_bits};
         if (const core::CapturedGraph* g = graphs_.find(key)) {
             window_cold_ = false;
@@ -3063,6 +3070,7 @@ private:
     core::PooledKv mirror_[2];            // its own object: never pooled_[c], never inside backing_on() or grow_on()
     uint8_t stripe_live_ = 0;             // bit c: mirror_[c] is backed for every position below backed_
     uint8_t stripe_dropped_ = 0;          // bit c: dropped in this request; it stays dropped until the next request
+    int stripe_share_[2] = {32, 32};      // the peer's share of the mirror on card c, in slices (kv_stripe::kStripeShares); 32 = today
     uint8_t stripe_mask_ = 0;             // the effective mask: the live bits when this window may stripe, else 0
                                           // (set by stripe_window; commit 5 reads it in run_layer)
     int64_t stripe_p0_ = -1;              // first position of the staged window, -1 when it is not a plain decode window

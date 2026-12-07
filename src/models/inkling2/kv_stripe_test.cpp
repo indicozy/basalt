@@ -178,6 +178,21 @@ bool scatter_index_ok() {
 }
 
 // Every peer share in kStripeShares' range (w = 64 * n keys of each 4096-key page), up to a context of 3 * 4096 + 100 keys.
+// The graph key's share fields: each live card's share index at its own 3 bits, nothing for a card not live.
+bool share_bits_ok() {
+    bool ok = true;
+    for (int n : kStripeShares) ok = ok && stripe_share_index(n) >= 0 && kStripeShares[stripe_share_index(n)] == n;
+    ok = ok && stripe_share_index(31) == -1;
+    if (stripe_share_bits(0, 4, 3) != 0) ok = false;
+    if (stripe_share_bits(1, 4, 3) != (uint64_t) 4 << 56) ok = false;
+    if (stripe_share_bits(2, 4, 3) != (uint64_t) 3 << 59) ok = false;
+    if (stripe_share_bits(3, 4, 3) != (((uint64_t) 4 << 56) | ((uint64_t) 3 << 59))) ok = false;
+    if (stripe_share_bits(3, 8, 8) != 0) ok = false;   // 3 bits: 8 wraps to 0, nothing leaks into the next field
+    // The share fields stay clear of the live mask (62-63) and of the window bits below them.
+    if (stripe_share_bits(3, 7, 7) & (3ull << 62)) ok = false;
+    return ok;
+}
+
 bool width_shares_ok() {
     bool ok = true;
     constexpr int64_t kCtx = 3 * 4096 + 100;
@@ -269,6 +284,12 @@ int main() {
         std::printf("peer widths 8-32 slices: ok\n");
     } else {
         std::printf("peer widths 8-32 slices: FAIL\n");
+        ++failures;
+    }
+    if (share_bits_ok()) {
+        std::printf("graph key share bits: ok\n");
+    } else {
+        std::printf("graph key share bits: FAIL\n");
         ++failures;
     }
     return failures == 0 ? 0 : 1;

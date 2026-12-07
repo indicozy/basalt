@@ -49,5 +49,19 @@ inline uint64_t stripe_key_bits(unsigned live_mask, bool window_may_stripe) {
     return window_may_stripe ? (uint64_t) (live_mask & 3u) << 62 : 0;
 }
 
+/// The index of a peer share `n` (in slices) in kStripeShares, or -1 when it is not one of them.
+inline int stripe_share_index(int n) {
+    for (int i = 0; i < (int) (sizeof kStripeShares / sizeof kStripeShares[0]); ++i)
+        if (kStripeShares[i] == n) return i;
+    return -1;
+}
+
+/// The share indices of the live mirrors, 3 bits each: card 0 at bits 56-58, card 1 at bits 59-61 (0 for a card not live).
+inline uint64_t stripe_share_bits(unsigned live_mask, unsigned idx0, unsigned idx1) {
+    const uint64_t b0 = (live_mask & 1u) ? (uint64_t) (idx0 & 7u) << 56 : 0;
+    const uint64_t b1 = (live_mask & 2u) ? (uint64_t) (idx1 & 7u) << 59 : 0;
+    return b0 | b1;
+}
+
 }  // namespace kv_stripe
 }  // namespace basalt::models::inkling2
