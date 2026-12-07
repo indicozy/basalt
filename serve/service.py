@@ -5,6 +5,7 @@ import collections
 import contextlib
 import ctypes
 import inspect
+import os
 import subprocess
 import threading
 import time
@@ -64,6 +65,17 @@ REASONING_WRAP_UP = "\n\nI have thought about this long enough; time to give my 
 GREEDY_DROPS = ("presence_penalty", "frequency_penalty", "repetition_penalty", "penalty_last_n")  # defaults a greedy request skips
 ANSWER_ROOM_MIN_CAP = 32
 ANSWER_RESERVE_MIN = 512
+WRAPUP_PROBE = os.environ.get("BASALT_WRAPUP_PROBE") == "1"   # one stderr line per wrap-up with each step's time
+
+def wrapup_probe_line(marks, held: bool) -> str:
+    """The wrap-up probe line: each step's ms since the mark before it, and the total (BASALT_WRAPUP_PROBE=1)."""
+    parts, prev = [], marks[0][1]
+    for label, t in marks[1:]:
+        parts.append(f"{label} {1000 * (t - prev):.2f}")
+        prev = t
+    total = 1000 * (marks[-1][1] - marks[0][1])
+    return f"[server] wrapup-probe held={int(held)} total {total:.2f} ms | " + " | ".join(parts)
+
 WRAP_SOFT_MAX = 32          # tokens a budget wrap that stops the engine softly may keep past the budget
 QUOTE_CONTINUE_MAX = 8      # markers the answer may end on inside a quote that the reply goes on past
 QUEUE_BEAT_S = 10.0         # a request waiting for the single turn sends a keep-alive this often
@@ -1850,6 +1862,7 @@ class Service:
                     prompt, thought = ids, 0            # reasoning tokens so far
                     # answer now stops an engine that takes `stop_soon` at its own pace (see the pass below)
                     soft_stops = "stop_soon" in inspect.signature(self.engine.generate).parameters
+                    probe, probe_held = None, False     # BASALT_WRAPUP_PROBE: the wrap-up step marks
                     closed_early = False                # the thinking was already closed once
                     quoted, quoted_n, marker = False, 0, ""   # the answer ended inside a quote: its marker is text
                     pt_settled = False                  # the engine's PT line was applied to the total cap
@@ -1880,6 +1893,10 @@ class Service:
                         gen = self.engine.generate(prompt, cap, sampling, cancel, embeddings=emb,
                                                    session=session, **more) if emb \
                             else self.engine.generate(prompt, cap, sampling, cancel, session=session, **more)
+                        if probe is not None:
+                            probe.append(("gen", time.perf_counter()))
+                            print(wrapup_probe_line(probe, probe_held), flush=True)
+                            probe = None
                         n_pass0 = n
                         seg, wrap, leaving = [], False, False   # this pass's tokens; budget reached; consumer left
                         over = False                    # the budget was reached in a pass it does not cap: stopping soon
@@ -2129,6 +2146,7 @@ class Service:
                                 break
                             print("[server] the model ended while thinking, closing it for an answer", flush=True)
                         elif wrap:
+                            probe = [("start", time.perf_counter())] if WRAPUP_PROBE else None
                             budget = None
                             close = self.dialect.reasoning_close if looped or asked else \
                                 (self.dialect.reasoning_wrap_up or self.dialect.reasoning_close)
@@ -2145,6 +2163,8 @@ class Service:
                             force = None
                             if max_new - n - len(extra) < 1:
                                 break                   # no room to answer: "length"
+                            if probe is not None:
+                                probe.append(("fit", time.perf_counter()))
                             if asked:
                                 print(f"[server] answer now: closing the thinking after {thinking_n} tokens", flush=True)
                             elif looped:
@@ -2175,6 +2195,8 @@ class Service:
                             force = None
                             if max_new - n - len(extra) < 1:
                                 break                   # no room for the call: "length"
+                        if probe is not None:
+                            probe.append(("print", time.perf_counter()))
                         for t in extra:
                             n += 1
                             raw_ids.append(t)
@@ -2193,6 +2215,8 @@ class Service:
                         # header itself and refill the whole window with thought (issue #588).  Ban it for the rest of
                         # the turn.  Not for a batched engine (one bias map serves every slot of the batch) and not
                         # for an engine that reports a context without logit_bias (an older engine ignores it).
+                        if probe is not None:
+                            probe.append(("feed", time.perf_counter()))
                         if (ended_thinking or wrap) and self.dialect.reasoning_ban and not getattr(self.engine, "batch", 0):
                             einfo = getattr(self.engine, "info", None)
                             if not (isinstance(einfo, dict) and "context" in einfo and not einfo.get("logit_bias")):
@@ -2202,6 +2226,8 @@ class Service:
                                     for tid in ban_ids:
                                         bias[tid] = -100.0
                                     sampling = {**sampling, BIAS_KEY: bias}
+                        if probe is not None:
+                            probe.append(("ban", time.perf_counter()))
                         if live is not None:
                             live.state = "thinking" if (
                                 parser.state == "reasoning"
@@ -2211,8 +2237,15 @@ class Service:
                             break
                         if isinstance(prompt, PromptText) and prompt.n is None:
                             prompt.ids()                 # counted once here, as before; a held prompt is counted already
+                        if probe is not None:
+                            probe.append(("ids", time.perf_counter()))
                         base_len = len(prompt)
+                        if probe is not None:
+                            probe.append(("base_len", time.perf_counter()))
                         prompt = prompt + seg + extra
+                        probe_held = isinstance(prompt, Continued)
+                        if probe is not None:
+                            probe.append(("concat", time.perf_counter()))
                         # the engine takes no turn checkpoint inside the reply this prompt now carries
                         reply_at = base_len if reply_at is None else reply_at
                         sampling = {**(sampling or {}), REPLY_KEY: reply_at}
@@ -2227,6 +2260,8 @@ class Service:
                                 sampling = {**(sampling or {}), GPROMPT_KEY: gprompt0}
                             elif sampling and GPROMPT_KEY in sampling:
                                 sampling = {k: v for k, v in sampling.items() if k != GPROMPT_KEY}
+                        if probe is not None:
+                            probe.append(("sampling", time.perf_counter()))
                         quoted = False                  # one continuation per marker, not one per pass
                     if cancel.is_set():
                         finish = "cancel"
