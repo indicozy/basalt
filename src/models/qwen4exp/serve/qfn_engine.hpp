@@ -405,6 +405,16 @@ private:
     bool stage_alt_{};   ///< the staged batch windows alternate the two chains (staged call k runs chain k%2)
     /// The chain the next staged batch window takes (batch_reserve_stage0 and batch_forward_stage0 agree on it).
     int stage_chain() const { return stage_alt_ ? (int) (stage_calls_ & 1) : 0; }
+    // serve's two-group pipeline (qwen4_pipe_batch=1): the standing conditions as round_begin last found them, the pipelined
+    // jobs since that round_begin, and the counters of the `basalt batch:` line. The windows' thread owns all of them but
+    // bt_s1, which the stage-1 thread adds to and round_begin reads with nothing in flight.
+    static constexpr int kPipeUpkeepJobs = 256;
+    bool pipe_ok_{};
+    int pipe_why_{-1};
+    int pipe_since_upkeep_{};
+    double bt_s0{}, bt_s1{};
+    int64_t bt_pipe{};
+    int64_t bt_chain[2]{};
     std::vector<uint8_t> kv_wait{};
     /// One batch window's arguments, handed from slot_windows_s0 to slot_windows_s1.
     struct WinArgs {
