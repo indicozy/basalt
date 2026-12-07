@@ -249,6 +249,8 @@ public:
     /// does not end at the last layer writes its residual to `handoff_out` and has no head.  The hand-off holds,
     /// per token, the residual R (hc x n_embd), the last layer's pending write bo (n_embd) and inject (hc): the next
     /// stage folds that write into its first read exactly as the unsplit window does, so the split is bit-exact.
+    /// dm_init left the device-planned MoE tail off only because every expert is resident (see tail_resident_only_)
+    bool moe_tail_resident_only() const { return tail_resident_only_; }
     /// Both pointers must be device-visible (mapped pinned memory, portable when the stages are on two devices).
     /// Set before `init`.  Default: the whole model, no hand-off.
     void set_stage(int64_t layer_begin, int64_t layer_end, const float* handoff_in, float* handoff_out) {
@@ -617,6 +619,9 @@ private:
     int device_ = -1;                    ///< the device `init` ran on: run/commit switch to it (layer split)
     std::atomic<bool> released_{false};   // release_gpu_waits ran (maybe on the watchdog thread): no more windows
     bool all_resident_ = false;           ///< 100% of experts in [lb_, le_) resident in VRAM: zero-doorbell graph
+    /// dm_init left the device-planned MoE tail off only because all_resident_ is set, and the kernels cover every layer:
+    /// the stage's expert misses then (after the KV grows and evicts) run on the CPU, not over PCIe (serve/verify.cpp)
+    bool tail_resident_only_ = false;
     /// The zero-doorbell graph plans from the device residency table alone, so it is right only while every expert of
     /// the stage is in VRAM.  A prompt loan, a VRAM shrink or an adaptive swap marks some -1: the windows then run the
     /// doorbell graph (exec_nr_ / the batch key's top bit), its MoE tail planned on the device when the stage has one

@@ -76,8 +76,6 @@ int QfnEngine::init_verify() {
             }
             std::memset(hh, 0, hb);
         }
-        // With the split's elastic KV, an expert miss runs on the CPU pool, not over PCIe. --diag-fixed-experts keeps the bus.
-        const bool cpu_miss = kv_floor > 0 && !o.diag_fixed_experts;
         split_drive.base = &drive;
         split_drive.n = n_stages;
         for (int st = 0; st < n_stages; ++st) {
@@ -88,7 +86,7 @@ int QfnEngine::init_verify() {
             split_drive.end[st] = st + 1 < n_stages ? split_at[(size_t) st] : g.n_layers;
             split_drive.cache_base[st] = drive.d.cache_base;
             split_drive.cache_slot_off[st] = drive.d.cache_slot_off;
-            split_drive.pcie_num[st] = cpu_miss ? 0 : pcie_num_of(o.pcie_frac);
+            split_drive.pcie_num[st] = pcie_num_of(o.pcie_frac);
         }
         for (int st = 1; st < n_stages; ++st) {
             bool ok_s = false;
@@ -108,11 +106,17 @@ int QfnEngine::init_verify() {
                 ok_s = gs.ver.init(gs.wt, g, gs.ss, vs, gs.head.loaded() ? &gs.head : nullptr, basalt::models::qwen4exp::window_rows(o), err);
                 split_drive.cache_base[st] = gs.cache.device_slot(0);
                 split_drive.cache_slot_off[st] = gs.cache.slot_offsets();
-                split_drive.pcie_num[st] = cpu_miss ? 0 : pcie_num_of(gs.pcie_frac);
+                split_drive.pcie_num[st] = pcie_num_of(gs.pcie_frac);
             }
             if (!ok_s) {
                 basalt::log::error("basalt serve", "layer split, stage %d: %s", st + 1, err.c_str());
                 return 1;
+            }
+            // With the split's elastic KV every expert is resident at load, so this stage's tail is off for that reason
+            // alone; after the KV evicts, its misses run on the CPU pool, not over PCIe. --diag-fixed-experts keeps the bus.
+            if (kv_floor > 0 && !o.diag_fixed_experts && stage_ver(st).moe_tail_resident_only()) {
+                split_drive.pcie_num[st] = 0;
+                basalt::log::info("basalt serve", "layer split, stage %d: expert misses run on the CPU, not over PCIe", st + 1);
             }
         }
         for (int st = 0; st + 1 < n_stages; ++st) stage_ver(st).set_next(&stage_ver(st + 1), &split_drive);
@@ -156,7 +160,6 @@ int QfnEngine::init_verify() {
             plan_s += ", " + std::to_string(split_at[(size_t) st - 1]) + "-" + std::to_string(split_drive.end[st] - 1) +
                       " (CUDA" + std::to_string(split_same ? 0 : stages[(size_t) st - 1]->dev) + ")";
         basalt::log::info("basalt serve", "layer split: layers %s, one hand-off per window", plan_s.c_str());
-        if (cpu_miss) basalt::log::info("basalt serve", "split elastic KV: expert misses run on the CPU, not over PCIe");
     }
     ver.set_route_tail_skip(o.route.tail_skip);
     ver.set_route_prior(o.route.prior);
@@ -175,6 +178,11 @@ int QfnEngine::init_verify() {
         basalt::log::error("basalt serve", "dflash2: windows of %d rows, the drafter's taps hold %d", ver.max_t(),
                            dflash2.tap_rows(0));
         return 1;
+    }
+    if (n_stages > 1 && kv_floor > 0 && !o.diag_fixed_experts && ver.moe_tail_resident_only()) {   // stage 1 (CUDA0), as above
+        split_drive.pcie_num[0] = 0;
+        split_drive_b.pcie_num[0] = 0;
+        basalt::log::info("basalt serve", "layer split, stage 1: expert misses run on the CPU, not over PCIe");
     }
     if (df_on) {   // the windows and the prompt chunks write the block drafter's taps
         ver.set_dflash2_taps(dflash2.taps(0), dflash2.tap_ld(), dflash2.config().targets);

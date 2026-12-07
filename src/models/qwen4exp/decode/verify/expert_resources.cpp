@@ -74,6 +74,11 @@ bool Verifier::dm_init(std::string& err) {
         const auto& f = lay.fmt[(size_t) l];
         if (!dec_moe_layer_ok(f, peers || split)) why = "an expert format the kernels do not cover";
     }
+    // the tail would be built but for the residency: every layer's format is one the kernels cover (a separate loop: the
+    // one above is skipped once `why` is set)
+    bool covered = lay.native && hits_.h_res != nullptr && (int64_t) std::min(max_t_, rows) * ss_->k <= kDmCap;
+    for (int64_t l = 0; covered && l < g.n_layers; ++l) covered = dec_moe_layer_ok(lay.fmt[(size_t) l], peers);
+    tail_resident_only_ = all_resident_ && covered;
     if (why != nullptr) {
         if (fine) basalt::log::info("basalt verify", "the device-planned MoE tail is not needed: %s", why);
         else if (all_resident_ && lay.native) basalt::log::info("basalt verify", "the device-planned MoE tail is off: %s (every expert is resident)", why);
