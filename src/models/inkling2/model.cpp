@@ -200,8 +200,10 @@ InklingModel::~InklingModel() {
         core::vmm::unmap_only(r.va + r.own, r.bytes - r.own);
         core::vmm::release_range(r.va, r.bytes);
     }
-    for (auto& card : staging_)
-        for (unsigned long long h : card) core::vmm::release(h);
+    for (int c = 0; c < 2; ++c) {   // a card past cards() has no staging on a one-card load; its handles go back under card cards()-1
+        const OnCard on(*this, std::min(c, cards() - 1));
+        for (unsigned long long h : staging_[c]) core::vmm::release(h);
+    }
     if (spill_host_) cudaFreeHost(spill_host_);
     if (embd_host_) cudaFreeHost(embd_host_);
     if (fd_ >= 0) platform::close_fd(fd_);
@@ -554,6 +556,16 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         // profile's ranking (read when a card must spill or --expert-cache asks for one)
         const bool vmm = core::vmm::supported();
         const uint64_t vg = vmm ? core::vmm::granularity() : 0;
+        if (cut_ > 0 && vmm) {   // one granule for both cards: the pools and the experts' ranges are mapped with it on each card
+            uint64_t vg1 = 0;
+            {
+                const OnCard on(*this, 1);
+                vg1 = core::vmm::granularity();
+            }
+            if (vg1 != vg)
+                return fail("the two cards' VMM granularities differ (" + std::to_string(vg) + " and " + std::to_string(vg1) +
+                            " bytes), a layer split needs one");
+        }
         std::vector<uint64_t> stride;
         for (const LayerWeights& w : layers_) stride.push_back(w.expert_stride);
         uint64_t full = 0;
@@ -1613,7 +1625,7 @@ void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t t
 
 bool InklingModel::resize_reserve(uint64_t free_bytes) {
     const uint64_t want = std::max(spare_ ? spare_ : kCardSpare, free_bytes);
-    // a resize is an order to look at each card again; every card must meet the reserve, or nothing moves
+    // a resize is an order to look at each card again; no card moves unless every card can meet the reserve; if a later card cannot demote, the copies card 0 already moved stay
     uint64_t needed[2] = {};
     bool fits = true;
     for (int c = 0; c < cards(); ++c) {
@@ -1642,7 +1654,7 @@ bool InklingModel::resize_reserve(uint64_t free_bytes) {
                 log_copy_change((event + " failed").c_str(), before);
                 return false;
             }
-        } else if (!lent_) {
+        } else if (!lent_ && copies()) {
             promote(want, c);
             promoted_any = true;
         }

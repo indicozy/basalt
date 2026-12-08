@@ -1345,7 +1345,7 @@ public:
         if (at > 0 && !resume_trims(keep, backed_)) return true;
         if (!feed_heat()) return false;
         if (keep < backed_ && !trim_to(keep)) return false;
-        if (m_.promoted() < m_.spill().spilled && !m_.lent()) {
+        if (m_.copies() && m_.promoted() < m_.spill().spilled && !m_.lent()) {
             const int64_t before = m_.card_copies();
             const uint64_t grow = grow_bytes(keep, keep);   // the log's figure
             for (int c = 0; c < m_.cards(); ++c) m_.promote(m_.held_free(m_.elastic_keep()) + grow_on(c, keep, keep), c);
@@ -1506,8 +1506,13 @@ public:
         if (!m_.flags().kv_pool) return 0;   // the caches are held whole: an idle one frees nothing
         const int64_t target = std::min<int64_t>(m_.context(), (positions + kv_step() - 1) / kv_step() * kv_step());
         uint64_t want = 0;
-        for (int c = 0; c < m_.cards(); ++c)
+        for (int c = 0; c < m_.cards(); ++c) {
+            // a card with no RAM experts has nothing to copy: its room is not asked for
+            bool ram = false;
+            for (int l = 0; l < g_.n_layers && !ram; ++l) ram = m_.card_of(l) == c && m_.layer(l).n_spill > 0;
+            if (!ram) continue;
             want += m_.copy_room_wanted(m_.held_free(m_.elastic_keep()) + (target > backed_ ? grow_on(c, target, positions) : 0), c);
+        }
         return want;
     }
     // Caches gave room back (idle conversations left VRAM, a request's start trimmed its cells): the copies come back while
@@ -1537,7 +1542,7 @@ public:
         return {(int64_t) (sh.card + sh.peer), (int64_t) sh.all, 0, 0};
     }
     std::vector<CardExperts> experts_by_card() const override {
-        std::vector<CardExperts> out;   // each card its layers' (the layer split spills none)
+        std::vector<CardExperts> out;   // each card its layers' experts on the card at load (a spilled expert is not counted; copies are not added)
         for (int c = 0; c < m_.cards(); ++c) {
             CardExperts ce{m_.card_device(c), 0, 0};
             for (int l = 0; l < g_.n_layers; ++l)
