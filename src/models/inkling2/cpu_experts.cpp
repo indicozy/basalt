@@ -60,19 +60,26 @@ struct CpuExperts::Impl {
     core::PeerExperts* peer = nullptr;             // gpu-mode peer: the second card's share of a visit, beside the pool's
     std::vector<kernels::NativeExpertLayout> layout;   // [layer] its blobs, for the second card's kernels
     std::vector<int32_t> kind;                     // [kDecodeRows * k] a pair's computer: 2 the second card, else 0
-    cudaStream_t stream = nullptr;                 // the doorbell, beside the card's experts
-    cudaEvent_t ready = nullptr, done = nullptr;
+    // one entry per card (one on a single card): the card's device, its doorbell stream beside its experts, and events
+    int ndev = 1;
+    int dev[2] = {0, 0};
+    cudaStream_t stream[2] = {nullptr, nullptr};
+    cudaEvent_t ready[2] = {nullptr, nullptr}, done[2] = {nullptr, nullptr};
     // mapped: the bell, a visit's rows [kDecodeRows][kWidth] and choices [kDecodeRows][k], a pair's row
-    // [kDecodeRows * k][kWidth] from the pool; each with its device address
+    // [kDecodeRows * k][kWidth] from the pool; one host block each, with its device address on every card
     CpuBell* bell = nullptr;
-    CpuBell* bell_dev = nullptr;
-    uint32_t* seq = nullptr;   // the device-side counters: the ring's tickets, then the rows' publications
+    CpuBell* bell_dev[2] = {nullptr, nullptr};
+    // the counters: the ring's tickets, then the rows' publications. One card: device memory. A split: one host block
+    // both cards use, so the two cards share one sequence.
+    uint32_t* seq = nullptr;
+    bool seq_host = false;
+    uint32_t* seq_dev[2] = {nullptr, nullptr};
     float* input = nullptr;
-    float* input_dev = nullptr;
+    float* input_dev[2] = {nullptr, nullptr};
     int32_t* ids = nullptr;
-    int32_t* ids_dev = nullptr;
+    int32_t* ids_dev[2] = {nullptr, nullptr};
     float* out = nullptr;
-    float* out_dev = nullptr;
+    float* out_dev[2] = {nullptr, nullptr};
     alignas(64) std::array<std::array<uint8_t, cpu::kNativeActBytes>, kBatchRows> acts;
     std::vector<cpu::ExpertJobMulti> jobs;         // [kBatchRows * k]
     std::vector<int> job_of;                       // [n_expert]: the expert's job in this call, -1: none
@@ -100,7 +107,13 @@ struct CpuExperts::Impl {
                 g_owner = nullptr;
             }
         }
-        if (stream) cudaStreamSynchronize(stream);
+        int home = 0;
+        cudaGetDevice(&home);
+        for (int c = 0; c < ndev; ++c)
+            if (stream[c]) {
+                cudaSetDevice(dev[c]);
+                cudaStreamSynchronize(stream[c]);
+            }
         if (server.joinable()) {
             stop.store(true, std::memory_order_seq_cst);
             {
@@ -110,13 +123,25 @@ struct CpuExperts::Impl {
             server.join();
         }
         pool.reset();
-        if (seq) cudaFree(seq);
+        if (seq) {
+            cudaSetDevice(dev[0]);
+            if (seq_host) cudaFreeHost(seq);
+            else cudaFree(seq);
+        }
         for (void* q : {(void*) bell, (void*) input, (void*) ids, (void*) out})
             if (q) cudaFreeHost(q);
-        if (ready) cudaEventDestroy(ready);
-        if (done) cudaEventDestroy(done);
-        if (stream) cudaStreamDestroy(stream);
+        for (int c = 0; c < ndev; ++c) {
+            if (!ready[c] && !done[c] && !stream[c]) continue;
+            cudaSetDevice(dev[c]);
+            if (ready[c]) cudaEventDestroy(ready[c]);
+            if (done[c]) cudaEventDestroy(done[c]);
+            if (stream[c]) cudaStreamDestroy(stream[c]);
+        }
+        cudaSetDevice(home);
     }
+
+    // The card a layer's experts are on: its rows, choices and merge run on that card's stream.
+    int card(int l) const { return model->card_of(l); }
 
     // The second card cannot finish a share: nothing may read the rows it owes, so the sticky abort word releases every
     // merge (the calls in flight are discarded, as when the engine ends).
@@ -288,19 +313,44 @@ std::unique_ptr<CpuExperts> CpuExperts::make(const InklingModel& m, std::string&
     p.jobs.resize((size_t) kBatchRows * g.n_used);
     p.job_of.assign((size_t) g.n_expert, -1);
     const size_t pairs = (size_t) kBatchRows * g.n_used;
-    if (cudaStreamCreateWithFlags(&p.stream, cudaStreamNonBlocking) != cudaSuccess ||
-        cudaEventCreateWithFlags(&p.ready, cudaEventDisableTiming) != cudaSuccess ||
-        cudaEventCreateWithFlags(&p.done, cudaEventDisableTiming) != cudaSuccess ||
-        cudaHostAlloc((void**) &p.bell, sizeof(CpuBell), cudaHostAllocMapped) != cudaSuccess ||
-        cudaHostGetDevicePointer((void**) &p.bell_dev, p.bell, 0) != cudaSuccess ||
-        cudaHostAlloc((void**) &p.input, (size_t) kBatchRows * kWidth * 4, cudaHostAllocMapped | cudaHostAllocPortable) != cudaSuccess ||
-        cudaHostGetDevicePointer((void**) &p.input_dev, p.input, 0) != cudaSuccess ||
-        cudaHostAlloc((void**) &p.ids, pairs * 4, cudaHostAllocMapped | cudaHostAllocPortable) != cudaSuccess ||
-        cudaHostGetDevicePointer((void**) &p.ids_dev, p.ids, 0) != cudaSuccess ||
-        cudaHostAlloc((void**) &p.out, pairs * kWidth * 4, cudaHostAllocMapped | cudaHostAllocPortable) != cudaSuccess ||
-        cudaHostGetDevicePointer((void**) &p.out_dev, p.out, 0) != cudaSuccess ||
-        cudaMalloc(&p.seq, 2 * sizeof(*p.seq)) != cudaSuccess ||
-        cudaMemsetAsync(p.seq, 0, 2 * sizeof(*p.seq), p.stream) != cudaSuccess) {
+    // Host blocks are portable, so every card maps the same memory; the per-card streams, events and device addresses
+    // are made on each card's device, and the device the caller had is restored.
+    p.ndev = m.cards();
+    for (int c = 0; c < p.ndev; ++c) p.dev[c] = m.card_device(c);
+    p.seq_host = p.ndev > 1;
+    int home = 0;
+    cudaGetDevice(&home);
+    const unsigned mapped = cudaHostAllocMapped | cudaHostAllocPortable;
+    const unsigned bell_flags = p.ndev > 1 ? mapped : cudaHostAllocMapped;   // one card: the bell as main allocates it
+    bool ok = cudaSetDevice(p.dev[0]) == cudaSuccess &&
+              cudaHostAlloc((void**) &p.bell, sizeof(CpuBell), bell_flags) == cudaSuccess &&
+              cudaHostAlloc((void**) &p.input, (size_t) kBatchRows * kWidth * 4, mapped) == cudaSuccess &&
+              cudaHostAlloc((void**) &p.ids, pairs * 4, mapped) == cudaSuccess &&
+              cudaHostAlloc((void**) &p.out, pairs * kWidth * 4, mapped) == cudaSuccess;
+    if (ok && p.seq_host) {
+        ok = cudaHostAlloc((void**) &p.seq, 2 * sizeof(*p.seq), mapped) == cudaSuccess;
+        if (ok) p.seq[0] = p.seq[1] = 0;
+    }
+    for (int c = 0; ok && c < p.ndev; ++c) {
+        ok = cudaSetDevice(p.dev[c]) == cudaSuccess &&
+             cudaStreamCreateWithFlags(&p.stream[c], cudaStreamNonBlocking) == cudaSuccess &&
+             cudaEventCreateWithFlags(&p.ready[c], cudaEventDisableTiming) == cudaSuccess &&
+             cudaEventCreateWithFlags(&p.done[c], cudaEventDisableTiming) == cudaSuccess &&
+             cudaHostGetDevicePointer((void**) &p.bell_dev[c], p.bell, 0) == cudaSuccess &&
+             cudaHostGetDevicePointer((void**) &p.input_dev[c], p.input, 0) == cudaSuccess &&
+             cudaHostGetDevicePointer((void**) &p.ids_dev[c], p.ids, 0) == cudaSuccess &&
+             cudaHostGetDevicePointer((void**) &p.out_dev[c], p.out, 0) == cudaSuccess;
+        if (!ok) break;
+        if (p.seq_host) {
+            ok = cudaHostGetDevicePointer((void**) &p.seq_dev[c], p.seq, 0) == cudaSuccess;
+        } else {   // one card: the counters stay in its memory, as before
+            ok = cudaMalloc(&p.seq, 2 * sizeof(*p.seq)) == cudaSuccess &&
+                 cudaMemsetAsync(p.seq, 0, 2 * sizeof(*p.seq), p.stream[c]) == cudaSuccess;
+            p.seq_dev[c] = p.seq;
+        }
+    }
+    const bool restored = cudaSetDevice(home) == cudaSuccess;
+    if (!ok || !restored) {
         cudaGetLastError();
         err = "cannot set up the CPU experts' buffers";
         return nullptr;
@@ -323,24 +373,28 @@ std::unique_ptr<CpuExperts> CpuExperts::make(const InklingModel& m, std::string&
 
 void CpuExperts::rows(int l, int rows, const float* input, cudaStream_t stream) {
     Impl& p = *impl_;
-    must(cudaEventRecord(p.ready, stream), "fork");
-    must(cudaStreamWaitEvent(p.stream, p.ready, 0), "fork wait");
-    moe_cpu_rows(input, rows, l, p.input_dev, p.bell_dev, p.seq, p.stream);
+    const int c = p.card(l);
+    must(cudaEventRecord(p.ready[c], stream), "fork");
+    must(cudaStreamWaitEvent(p.stream[c], p.ready[c], 0), "fork wait");
+    moe_cpu_rows(input, rows, l, p.input_dev[c], p.bell_dev[c], p.seq_dev[c], p.stream[c], p.ndev > 1);
 }
 
 void CpuExperts::start(int l, int rows, const int32_t* ids, cudaStream_t stream) {
     Impl& p = *impl_;
+    const int c = p.card(l);
     // the ring runs on the visit's stream, after the rows' publication and before the card's experts: those fill every
     // SM, so a ring beside them would wait for their last blocks and the CPU would start late
-    must(cudaEventRecord(p.done, p.stream), "join");
-    must(cudaStreamWaitEvent(stream, p.done, 0), "join wait");
-    moe_cpu_ring(ids, rows, p.k, p.model->layer(l).blob_table, l, p.ids_dev, p.bell_dev, p.seq, stream);
+    must(cudaEventRecord(p.done[c], p.stream[c]), "join");
+    must(cudaStreamWaitEvent(stream, p.done[c], 0), "join wait");
+    moe_cpu_ring(ids, rows, p.k, p.model->layer(l).blob_table, l, p.ids_dev[c], p.bell_dev[c], p.seq_dev[c], stream, p.ndev > 1);
 }
 
 void CpuExperts::finish(int l, int rows, const int32_t* ids, float* out, uint32_t* tally, cudaStream_t stream) {
     Impl& p = *impl_;
+    const int c = p.card(l);
     // the ring ran on this stream (start), so it has advanced `seq` before the merge reads it
-    moe_cpu_merge(ids, rows, p.k, p.model->layer(l).blob_table, p.out_dev, out, tally, stream, p.bell_dev, p.seq);
+    moe_cpu_merge(ids, rows, p.k, p.model->layer(l).blob_table, p.out_dev[c], out, tally, stream, p.bell_dev[c], p.seq_dev[c],
+                  p.ndev > 1);
 }
 
 bool CpuExperts::enter() { return impl_->gate.enter(); }

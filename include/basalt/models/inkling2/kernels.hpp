@@ -230,21 +230,22 @@ struct CpuBell {
 /// a wait for the host's acknowledgement of the one before, its `rows` MLP input rows `x` into x_m, then `rows_shape`
 /// (the ring's encoding of `layer` and `rows`) and `rows` raised to that number. Nothing when abort is seen.
 /// rows <= kBatchRows.
-void moe_cpu_rows(const float* x, int rows, int layer, float* x_m, CpuBell* bell, uint32_t* seq, void* stream);
+/// `sys`: the sequence words are shared by two cards (system-scope accesses); one card passes false.
+void moe_cpu_rows(const float* x, int rows, int layer, float* x_m, CpuBell* bell, uint32_t* seq, void* stream, bool sys = false);
 
 /// `seq`: two device words, initialized to zero: seq[0] the ring's tickets, seq[1] moe_cpu_rows' publications. Each visit
 /// with a RAM pair advances seq[0], even after an abort. A live RAM visit publishes its choices to ids_m, its ticket and
 /// its rows' publication (seq[1]; its moe_cpu_rows comes first on the stream) before raising `ring` with `layer` and
 /// `rows`. A visit with no RAM pair touches neither seq[0] nor mapped host memory. rows <= kDecodeRows, rows * k <= 1024.
 void moe_cpu_ring(const int32_t* ids, int rows, int k, const unsigned long long* blobs, int layer, int32_t* ids_m, CpuBell* bell,
-                  uint32_t* seq, void* stream);
+                  uint32_t* seq, void* stream, bool sys = false);
 
 /// The CPU's rows of a window's experts (cpu_experts.hpp): pair p = r * k + slot whose expert is not on the card (blobs[e]
 /// 0) takes row p of `cpu` (mapped host memory, the pool's output) into row p of `output`, and adds its lookup to tally[e]
 /// when `tally` is set; the card's pairs are left as they are. With `bell` set, wait for its completion ticket to match the
 /// visit's `seq`, or take nothing if abort is seen first. Visits sharing a sequence run ring and merge in order.
 void moe_cpu_merge(const int32_t* ids, int rows, int k, const unsigned long long* blobs, const float* cpu, float* output,
-                   uint32_t* tally, void* stream, CpuBell* bell = nullptr, const uint32_t* seq = nullptr);
+                   uint32_t* tally, void* stream, CpuBell* bell = nullptr, const uint32_t* seq = nullptr, bool sys = false);
 
 /// Fused sigmoid router selection + moe_plan (basalt/kernels/expert_plan.hpp) for decode windows (n_expert == 128, rows <= kDecodeRows): bitwise equal to
 /// router_select + moe_plan without intermediate HBM round-trip or shared atomicAdd.

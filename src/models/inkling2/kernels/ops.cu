@@ -437,9 +437,19 @@ __global__ void __launch_bounds__(kPostConvThreads)
 constexpr int kRingThreads = 256;
 constexpr int kRingWords = (kBatchRows + 63) / 64;
 static_assert(kRingWords <= 32, "a visit's rows' mask words fit a warp");
+// The sequence words: on a split they are host memory both cards read and write, so system-scope acquire and release;
+// on one card they are device memory, ordered by the stream, and the plain accesses main has are enough.
+__device__ __forceinline__ uint32_t seq_load(const uint32_t* word, bool sys) {
+    return sys ? bk::doorbell_load_acquire(word) : *word;
+}
+__device__ __forceinline__ void seq_store(uint32_t* word, uint32_t value, bool sys) {
+    if (sys) bk::doorbell_store_release(word, value);
+    else *word = value;
+}
+
 __global__ void __launch_bounds__(kRingThreads) moe_cpu_ring_kernel(const int32_t* __restrict__ ids, int rows, int k,
                                                                     const unsigned long long* __restrict__ blobs, int layer,
-                                                                    int32_t* ids_m, CpuBell* bell, uint32_t* seq) {
+                                                                    int32_t* ids_m, CpuBell* bell, uint32_t* seq, bool sys) {
     __shared__ unsigned long long ram_rows[kRingWords];
     __shared__ uint32_t stopped;
     const int n = rows * k;
@@ -458,9 +468,9 @@ __global__ void __launch_bounds__(kRingThreads) moe_cpu_ring_kernel(const int32_
     if (!any) return;
     uint32_t ticket = 0;
     if (threadIdx.x == 0) {
-        ticket = *seq + 1;
+        ticket = seq_load(seq, sys) + 1;
         if (!ticket) ticket = 1;
-        *seq = ticket;
+        seq_store(seq, ticket, sys);
         stopped = bk::doorbell_load_acquire(&bell->abort);
     }
     __syncthreads();
@@ -468,7 +478,7 @@ __global__ void __launch_bounds__(kRingThreads) moe_cpu_ring_kernel(const int32_
     for (int i = threadIdx.x; i < n; i += kRingThreads) ids_m[i] = ids[i];
     if (threadIdx.x == 0) {
         bk::doorbell_store_relaxed(&bell->ticket, ticket);
-        bk::doorbell_store_relaxed(&bell->ring_rows, seq[1]);
+        bk::doorbell_store_relaxed(&bell->ring_rows, seq_load(&seq[1], sys));
     }
     __threadfence_system();   // every writer's payload before the barrier, so the release below covers it
     __syncthreads();
@@ -478,15 +488,15 @@ __global__ void __launch_bounds__(kRingThreads) moe_cpu_ring_kernel(const int32_
 // The rows go to the host beside the router, so its quantization is done when the choices come. The buffer is the host's
 // until it acknowledges the publication before, so a visit the host has not finished reading is never overwritten.
 __global__ void __launch_bounds__(kRingThreads) moe_cpu_rows_kernel(const float* __restrict__ x, int rows, int layer, float* x_m,
-                                                                    CpuBell* bell, uint32_t* seq) {
+                                                                    CpuBell* bell, uint32_t* seq, bool sys) {
     // The host's last read of the buffer happens before its release of rows_ack, which happens before the acquire of it
     // here (or the spin's acquire fence), which the barriers order before this block's writes to the buffer.
     __shared__ uint32_t pub, stopped, acked, prev;
     if (threadIdx.x == 0) stopped = bk::doorbell_load_acquire(&bell->abort);   // three warps, in parallel
     if (threadIdx.x == 32) acked = bk::doorbell_load_acquire(&bell->rows_ack);
     if (threadIdx.x == 64) {
-        prev = seq[1];
-        seq[1] = prev + 1 ? prev + 1 : 1;
+        prev = seq_load(&seq[1], sys);
+        seq_store(&seq[1], prev + 1 ? prev + 1 : 1, sys);
     }
     __syncthreads();
     if (threadIdx.x == 0) {
@@ -510,13 +520,13 @@ __global__ void __launch_bounds__(kMergeThreads) moe_cpu_merge_kernel(const int3
                                                                       const unsigned long long* __restrict__ blobs,
                                                                       const float* cpu, float* __restrict__ output,
                                                                       uint32_t* __restrict__ tally, CpuBell* bell,
-                                                                      const uint32_t* seq) {
+                                                                      const uint32_t* seq, bool sys) {
     const int p = blockIdx.x, e = ids[p];
     if (blobs[e]) return;
     if (bell) {   // the pool's rows land in mapped memory while this waits
         __shared__ uint32_t taken;
         if (threadIdx.x == 0) {
-            const uint32_t ticket = *seq;
+            const uint32_t ticket = seq_load(seq, sys);
             taken = bk::doorbell_spin(&bell->done, ticket, &bell->abort, 8);
         }
         __syncthreads();
@@ -677,26 +687,26 @@ void heat_fold(const int32_t* ids, const int32_t* layer, int visits, int row_str
     check("heat_fold");
 }
 
-void moe_cpu_rows(const float* x, int rows, int layer, float* x_m, CpuBell* bell, uint32_t* seq, void* stream) {
+void moe_cpu_rows(const float* x, int rows, int layer, float* x_m, CpuBell* bell, uint32_t* seq, void* stream, bool sys) {
     if (rows <= 0) return;
     if (rows > kBatchRows || layer < 0 || layer > 0xff) throw std::runtime_error("inkling2 moe_cpu_rows: rows or layer");
-    moe_cpu_rows_kernel<<<1, kRingThreads, 0, (cudaStream_t) stream>>>(x, rows, layer, x_m, bell, seq);
+    moe_cpu_rows_kernel<<<1, kRingThreads, 0, (cudaStream_t) stream>>>(x, rows, layer, x_m, bell, seq, sys);
     check("moe_cpu_rows");
 }
 
 void moe_cpu_ring(const int32_t* ids, int rows, int k, const unsigned long long* blobs, int layer, int32_t* ids_m, CpuBell* bell,
-                  uint32_t* seq, void* stream) {
+                  uint32_t* seq, void* stream, bool sys) {
     if (rows <= 0) return;
     if (rows > kBatchRows || rows * k > kMaxPairs || layer < 0 || layer > 0xff)
         throw std::runtime_error("inkling2 moe_cpu_ring: rows, pairs or layer");
-    moe_cpu_ring_kernel<<<1, kRingThreads, 0, (cudaStream_t) stream>>>(ids, rows, k, blobs, layer, ids_m, bell, seq);
+    moe_cpu_ring_kernel<<<1, kRingThreads, 0, (cudaStream_t) stream>>>(ids, rows, k, blobs, layer, ids_m, bell, seq, sys);
     check("moe_cpu_ring");
 }
 
 void moe_cpu_merge(const int32_t* ids, int rows, int k, const unsigned long long* blobs, const float* cpu, float* output,
-                   uint32_t* tally, void* stream, CpuBell* bell, const uint32_t* seq) {
+                   uint32_t* tally, void* stream, CpuBell* bell, const uint32_t* seq, bool sys) {
     if (rows <= 0) return;
-    moe_cpu_merge_kernel<<<rows * k, kMergeThreads, 0, (cudaStream_t) stream>>>(ids, blobs, cpu, output, tally, bell, seq);
+    moe_cpu_merge_kernel<<<rows * k, kMergeThreads, 0, (cudaStream_t) stream>>>(ids, blobs, cpu, output, tally, bell, seq, sys);
     check("moe_cpu_merge");
 }
 
