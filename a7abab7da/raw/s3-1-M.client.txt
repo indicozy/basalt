@@ -1,0 +1,5 @@
+code cases only: warm-up skipped
+code-cold run 1/1: ttft=12.8075s total=14.4666s decode=153.69 t/s prefill=9496.88 t/s
+Medians per case (errors excluded)
+case       ok  err  ttft s  total s  prompt tok  compl tok  decode t/s  prefill t/s  srv decode t/s
+code-cold  1   0    12.807  14.47    121631      256        153.69      9496.9       160.70        

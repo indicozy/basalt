@@ -1,0 +1,282 @@
+12-09 02:06:25 basalt: system: Linux, CUDA driver 13.5 / runtime 13.2
+12-09 02:06:25 basalt: gpus: split; RTX 5060 Ti (nvidia-smi 0) main, share 0.50; RTX 5060 Ti (nvidia-smi 1) split, share 0.50 (free VRAM)
+12-09 02:06:25 basalt: gpu stack limit: 720 bytes a thread
+12-09 02:06:25 basalt generate: VRAM reserve: 700 MiB (the model's default)
+12-09 02:06:26 basalt generate: experts NVFP4/NVFP4, layers 0-39: decode device-planned tail + grouped kernels, prefill MMQ, CPU tier dot
+12-09 02:06:26 basalt generate: PCIe probe: 13.9 GB/s host->device (best of 13.9 13.9 13.9 13.9) -> pcie_frac 0.38 (default 0.55)
+12-09 02:06:26 basalt generate: warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+12-09 02:06:26 basalt load: planning
+12-09 02:06:26 basalt generate: /home/indicozy/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt experts (largest blob 1.77 MB), token embedding Q8_0 in mapped host memory (515 MiB, 0.1 s), its first 8192 rows in VRAM (17.0 MiB)
+12-09 02:06:26 basalt generate: profile /mnt/ai_models/llm-bench/bins/data/profiles/qwen4exp-40x256.prof: 10240 ranked pairs, built for 10240 slots
+12-09 02:06:26 basalt generate: layer split: K=18 by the shares; dense weights and sessions 1.0 GiB, 1.0 GiB, the rest expert cache
+12-09 02:06:26 basalt generate: layer split: CUDA0 loads the dense weights of layers 0-17 only
+12-09 02:06:26 basalt generate: 76 MiB of weights from /home/indicozy/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt laid out in 0.0 s (516 tensors skipped: served from the source tensors)
+12-09 02:06:26 basalt generate: 0 native projection matrices, 0.00 MiB of weights, in 0.0 s
+12-09 02:06:26 basalt generate: dense_i8: 612 MiB of int8 projections
+12-09 02:06:26 basalt generate: the SSD is kept awake while rows are read: one page of the table after 40 ms without a read, until 60 s after the last request 
+12-09 02:06:26 basalt generate: layer split: CUDA1 loads the dense weights of layers 18-39 only
+12-09 02:06:26 basalt generate: layer split: CUDA1 holds 743 MiB of int8 projections
+12-09 02:06:26 basalt generate: layer split: CUDA1 PCIe probe 7.0 GB/s (best of 7.0 7.0 7.0 7.0) -> pcie_frac 0.19
+12-09 02:06:26 basalt generate: layer split: CUDA1 holds its weights; 14.38 GiB free (its session follows the split search)
+12-09 02:06:27 basalt generate: PLE on, table 160003584 rows of /home/indicozy/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt
+12-09 02:06:29 basalt load: kv cuda1 47028736 1048576
+12-09 02:06:29 basalt generate: layer split: CUDA1 holds its weights, session [18, 40) and the head; 13.83 GiB free
+12-09 02:06:29 basalt generate: slots: slot 0 on CUDA0 holds 1048576 tokens (0.03 GiB)
+12-09 02:06:29 basalt generate: slots: 1 slot sessions on CUDA0 (0.03 GiB in all); 14.23 GiB free
+12-09 02:06:29 basalt generate: slots: slot 0 on CUDA1 holds 1048576 tokens (0.03 GiB)
+12-09 02:06:29 basalt generate: slots: 1 slot sessions on CUDA1 (0.03 GiB in all); 13.83 GiB free
+12-09 02:06:29 basalt load: kv slot cuda0 0 1048576
+12-09 02:06:29 basalt load: kv slot cuda1 0 1048576
+12-09 02:06:29 basalt generate: 1 slots: 0.03 GiB of KV cache and state per slot (1048576 tokens), 0.03 GiB in all; the slots beyond the solo one take 0.03 GiB of VRAM on CUDA0 that the expert cache would otherwise hold
+12-09 02:06:29 basalt load: kv cuda0 69895936 1048576
+12-09 02:06:29 basalt load: kv draft cuda0 1241517536 1048576
+12-09 02:06:29 basalt mtp: draft layer loaded, 1465 MiB of VRAM (experts 216, dense 0), files read in 0.19 s (1144 MiB/s)
+12-09 02:06:29 basalt generate: GPU 0: NVIDIA GeForce RTX 5060 Ti, compute capability 12.0
+12-09 02:06:29 basalt generate: experts via mmap (--mmap-experts)
+12-09 02:06:30 basalt hc: CUDA0: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-09 02:06:30 basalt generate: expert cache auto: 12.24 GiB free, 700 MiB reserved (+7 MiB for the draft head, +277 MiB for what the start loads after, +16 MiB for the first requests) -> 4608 slots
+12-09 02:06:30 basalt generate: elastic KV: 4096 cells backed per session, the other 9.54 GiB of KV are the expert cache's last 4608 slots until a request needs them
+12-09 02:06:30 basalt generate: expert cache 4608 slots, 7.59 GiB of VRAM; policy is
+12-09 02:06:30 basalt generate: the GPU computes the experts in the cache; it rounds differently from the CPU,
+12-09 02:06:30                  so a reply can differ slightly from a run without the cache (same quality).
+12-09 02:06:30                  PROFILE, ranked by routing frequency, no eviction.
+12-09 02:06:30 basalt generate: pre-filled 4608 of 4608 slots from the profile (8154 MB, read in the start's pass; slot 0 verified after it)
+12-09 02:06:30 basalt generate: layer split, CUDA1: 13.83 GiB free of 15.54, room for experts 13.05 GiB
+12-09 02:06:31 basalt generate: layer split: CUDA1 runs layers 18-39, expert cache 5632 slots (9.28 GiB), 5632 of its 5632 profiled pairs; slot 0 verified
+12-09 02:06:31 basalt generate: layer split: CUDA0 runs layers 0-17
+12-09 02:06:31 basalt generate: R4 hit path ON - resident experts are computed on the GPU
+12-09 02:06:31 basalt generate: session is up (engine 0.7.1)
+12-09 02:06:31 basalt generate: token graph hit path: 10240 resident experts, decided on the device
+12-09 02:06:32 basalt generate: 11 expert-pool workers + the host thread
+12-09 02:06:32 basalt generate: RAM floor 4.6 GiB (0.0 file cache) of 20.6 GiB free, 0.0 GiB experts on SSD, RAM copy target 0.0 GiB
+12-09 02:06:33 basalt: FileExpertSource: allocating 14.71 GiB page-locked cache complement
+12-09 02:06:33 basalt: FileExpertSource: 384 free places for the adaptive swaps (1 blob sizes, 650 MiB)
+12-09 02:06:33 basalt load: total 28821061744
+12-09 02:06:33 basalt load: stages cuda0, cuda1, ram
+12-09 02:06:33 basalt load: into cuda0
+12-09 02:06:36 basalt load: into cuda1
+12-09 02:06:42 basalt load: into ram
+12-09 02:06:42 basalt loader: the cards' share is read (19.89 GiB in 9.7 s); RAM next
+12-09 02:06:51 basalt: FileExpertSource: cache complement: allocation 0.2 s, registration 0.6 s, 15.07 GB read in the start's pass (unbuffered)
+12-09 02:06:51 basalt: FileExpertSource: mapped pinned cache complement ready: resident 14.71 GiB, pinned 14.71 GiB in 19 s; page-locked and mapped
+12-09 02:06:51 basalt: FileExpertSource: 4608 of the prompt path's 4608 lendable slots keep their experts in RAM too
+12-09 02:06:51 basalt: FileExpertSource: 1721 experts held only by another GPU are not kept here (read from the file when needed)
+12-09 02:06:51 basalt generate: resident RAM mode: 14.71 GiB of experts in RAM (page-locked), 4608 in the GPU cache; adaptive swaps exchange them with the GPU cache (no file reads)
+12-09 02:06:51 basalt generate: prompt path lends at most 85% of the cache (83% of the expert bytes pinned)
+12-09 02:06:51 basalt: gpus: RTX 5060 Ti layers 0-17, 4608 experts (7.6 GiB); RTX 5060 Ti layers 18-39, 5632 experts (9.3 GiB)
+12-09 02:06:51 basalt serve: prompt chunk auto: 46848 tokens, a 384-slot ring
+12-09 02:06:51 basalt serve: the prompt path borrows 3911 CUDA0 cache slots (6.45 GiB)
+12-09 02:06:51 basalt serve:   CUDA1 prompt path borrows 3911 of its 5632 slots (6.45 GiB)
+12-09 02:06:53 basalt hc: CUDA1: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-09 02:06:53 basalt verify: side branches at stream priority -5
+12-09 02:06:53 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-09 02:06:53 basalt verify: window up to 8 tokens, 122.5 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-09 02:06:53 basalt serve: layer split: layers 0-17 (CUDA0), 18-39 (CUDA1), one hand-off per window
+12-09 02:06:53 basalt verify: side branches at stream priority -5
+12-09 02:06:53 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-09 02:06:53 basalt verify: window up to 8 tokens, 122.5 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-09 02:06:53 basalt mtp: draft head over 106568 tokens (rows read from the main head)
+12-09 02:06:53 basalt mtp: draft head context rows: 512
+12-09 02:06:53 basalt mtp: draft head tiers: 40282 base rows, 65774 added rows read after an added token
+12-09 02:06:53 basalt verify: batch windows of up to 1 sequences (layers [0, 18))
+12-09 02:06:53 basalt verify: batch windows of up to 1 sequences (layers [18, 40))
+12-09 02:06:53 basalt generate: experts live in VRAM 16.9 GiB (100%), peer GPU 0.0 GiB (0%), RAM 0.0 GiB (0%), file (SSD) 0.0 GiB (0%); 16.9 GiB in all
+12-09 02:06:53 basalt serve: RAM 7.04 GiB free
+12-09 02:06:53 basalt serve: checkpoint pool: 9 checkpoints of 63.2 MiB and one for a save, 632 MiB page-locked
+12-09 02:06:53 basalt serve: elastic KV: about 1777152 cells fit in the 1 session (1048576 at full context) before the expert cache reaches the 922 slots (all cards) a prompt chunk needs
+12-09 02:06:53 basalt serve: 4448 MiB of VRAM free with everything loaded
+12-09 02:06:59 basalt serve: elastic KV: 987648 cells backed (+4544 MiB), the expert cache 4608 -> 4070 slots, in 64.3 ms
+12-09 02:06:59 basalt serve: elastic KV: 987476 cells backed (+6726 MiB), the expert cache 5632 -> 3764 slots, in 64.4 ms
+12-09 02:06:59 basalt: i8 gemm: CUDA0 (L2 32 MB) raster tokens fastest
+12-09 02:06:59 basalt: prompt experts on the fused flat NVFP4 kernels (GPU-grouped)
+12-09 02:07:02 basalt: i8 gemm: CUDA1 (L2 32 MB) raster tokens fastest
+12-09 02:08:39 basalt verify: layers [0, 18) have experts out of VRAM: the doorbell graph runs the windows, its experts planned on the host
+12-09 02:08:39 basalt verify: captured the batch window for 3 rows (2.0 MiB)
+12-09 02:08:39 basalt verify: layers [18, 40) have experts out of VRAM: the doorbell graph runs the windows, its experts planned on the host
+12-09 02:08:39 basalt verify: captured the batch window for 3 rows (10.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 1 rows (2.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 1 rows (4.0 MiB)
+12-09 02:08:40 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 25.55 ms/window: verify 25.20, commit/emit 0.02, draft 0.00
+12-09 02:08:40 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.009, emit 0.006, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.006; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:08:40 basalt batch: slot 0 takes 987302 tokens (copied in 101.0 ms)
+12-09 02:08:40 basalt verify: captured the batch window for 2 rows (4.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 8 rows (4.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 7 rows (4.0 MiB)
+12-09 02:08:40 basalt verify: captured the batch window for 7 rows (4.0 MiB)
+12-09 02:08:41 basalt serve: elastic KV: 991572 cells backed (+28 MiB), the expert cache 3764 -> 3729 slots, in 4.8 ms
+12-09 02:08:41 basalt serve: elastic KV: 991572 -> 988492 cells backed, the expert cache 3729 -> 3729 slots, in 0.1 ms
+12-09 02:08:41 basalt decode timing: 38 windows, slot 0, avg T 3.87, 2.92 tokens/window, 38.84 ms/window: shared verify 35.85
+12-09 02:08:41 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.862, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:08:41 basalt serve: prompt 987302 tokens = 0 reused + 987302 read in 100145 ms (9858.7 tok/s), 112 generated in 1501 ms (74.6 tok/s), drafts accepted 73 of 109, 1 checkpoints
+12-09 02:08:41 basalt serve: decode expert cache hit rate: 91.2% (39026 hits / 42807 lookups); 4873 more read by the GPU over PCIe or from another GPU (10.2% of all 47680 routed)
+12-09 02:08:41 basalt serve: park KV: pool 127 segments, 2032 MiB
+12-09 02:08:42 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:08:42 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 16.52 ms/window: verify 15.88, commit/emit 0.02, draft 0.00
+12-09 02:08:42 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.010, emit 0.011, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.388; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:08:42 basalt batch: slot 0 takes 987430 tokens (copied in 2.5 ms)
+12-09 02:08:43 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-09 02:08:43 basalt verify: captured the batch window for 5 rows (4.0 MiB)
+12-09 02:08:44 basalt decode timing: 67 windows, slot 0, avg T 2.84, 1.90 tokens/window, 35.59 ms/window: shared verify 33.10
+12-09 02:08:44 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 3.374, emit 0.007; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:08:44 basalt serve: prompt 987430 tokens = 987413 reused + 17 read in 100 ms (170.3 tok/s), 128 generated in 2401 ms (53.3 tok/s), drafts accepted 65 of 123, 1 checkpoints
+12-09 02:08:44 basalt serve: decode expert cache hit rate: 90.5% (50313 hits / 55597 lookups); 5843 more read by the GPU over PCIe or from another GPU (9.5% of all 61440 routed)
+12-09 02:08:44 basalt serve: park KV: pool 132 segments, 2112 MiB
+12-09 02:08:45 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:08:45 basalt serve: elastic KV: 988492 -> 987476 cells backed, the expert cache 3732 -> 3732 slots, in 0.2 ms
+12-09 02:10:24 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 17.01 ms/window: verify 16.64, commit/emit 0.03, draft 0.00
+12-09 02:10:24 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.013, emit 0.016, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.007; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:24 basalt batch: slot 0 takes 987298 tokens (copied in 27.2 ms)
+12-09 02:10:26 basalt serve: elastic KV: 991572 cells backed (+28 MiB), the expert cache 3743 -> 3726 slots, in 2.2 ms
+12-09 02:10:26 basalt serve: elastic KV: 991572 -> 988492 cells backed, the expert cache 3726 -> 3726 slots, in 0.1 ms
+12-09 02:10:26 basalt decode timing: 61 windows, slot 0, avg T 2.39, 1.82 tokens/window, 31.11 ms/window: shared verify 28.38
+12-09 02:10:26 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.349, emit 0.009; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:26 basalt serve: prompt 987298 tokens = 0 reused + 987298 read in 99154 ms (9957.2 tok/s), 112 generated in 1915 ms (58.5 tok/s), drafts accepted 50 of 85, 1 checkpoints
+12-09 02:10:26 basalt serve: decode expert cache hit rate: 89.8% (38725 hits / 43112 lookups); 4248 more read by the GPU over PCIe or from another GPU (9.0% of all 47360 routed)
+12-09 02:10:26 basalt serve: park KV: pool 104 segments, 1664 MiB
+12-09 02:10:26 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:26 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 16.99 ms/window: verify 16.25, commit/emit 0.02, draft 0.00
+12-09 02:10:26 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.008, emit 0.008, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.459; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:26 basalt batch: slot 0 takes 987426 tokens (copied in 2.5 ms)
+12-09 02:10:28 basalt decode timing: 63 windows, slot 0, avg T 2.90, 2.02 tokens/window, 31.63 ms/window: shared verify 28.87
+12-09 02:10:28 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.398, emit 0.006; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:28 basalt serve: prompt 987426 tokens = 987409 reused + 17 read in 97 ms (174.4 tok/s), 128 generated in 2010 ms (63.7 tok/s), drafts accepted 65 of 120, 1 checkpoints
+12-09 02:10:28 basalt serve: decode expert cache hit rate: 91.7% (50128 hits / 54646 lookups); 4554 more read by the GPU over PCIe or from another GPU (7.7% of all 59200 routed)
+12-09 02:10:28 basalt serve: park KV: pool 100 segments, 1600 MiB
+12-09 02:10:29 basalt serve: park KV: pool 104 segments, 1664 MiB
+12-09 02:10:29 basalt serve: elastic KV: 991744 cells backed (+18 MiB), the expert cache 4070 -> 4042 slots, in 1.6 ms
+12-09 02:10:29 basalt serve: elastic KV: 991744 -> 991224 cells backed, the expert cache 4042 -> 4042 slots, in 0.1 ms
+12-09 02:10:29 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:29 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 77.01 ms/window: verify 15.58, commit/emit 0.01, draft 0.00
+12-09 02:10:29 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.007, emit 0.003, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.274; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:29 basalt batch: slot 0 takes 987579 tokens (copied in 13.7 ms)
+12-09 02:10:30 basalt batch: 256 windows, 2.94 rows each: window 30.95 ms (commit 0.20, draft 1.57), between windows 2.80 ms, round upkeep 0.54 ms
+12-09 02:10:30 basalt batch: per window: GPU-reach wait 7.79 ms, host per layer 0.86 ms (plan 0.13, activations 0.06, jobs 0.01, CPU run 3.31), stage 1.25; per layer: 1.50 CPU experts (1.87 entries), 19.65 VRAM hits, 0.90 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-09 02:10:30 basalt batch: per window: 1.00 slots, 2.18 tokens kept, 1.94 drafts offered, 1.18 accepted
+12-09 02:10:31 basalt decode timing: 51 windows, slot 0, avg T 2.94, 2.18 tokens/window, 31.26 ms/window: shared verify 28.97
+12-09 02:10:31 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.395, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:31 basalt serve: prompt 987579 tokens = 987294 reused + 285 read in 507 ms (562.0 tok/s), 112 generated in 1671 ms (67.0 tok/s), drafts accepted 63 of 99, 2 checkpoints
+12-09 02:10:31 basalt serve: decode expert cache hit rate: 91.5% (40773 hits / 44579 lookups); 4061 more read by the GPU over PCIe or from another GPU (8.3% of all 48640 routed)
+12-09 02:10:31 basalt serve: park KV: pool 94 segments, 1504 MiB
+12-09 02:10:31 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:32 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 18.21 ms/window: verify 17.82, commit/emit 0.01, draft 0.00
+12-09 02:10:32 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.006, emit 0.004, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.227; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:32 basalt batch: slot 0 takes 987707 tokens (copied in 1.1 ms)
+12-09 02:10:34 basalt decode timing: 69 windows, slot 0, avg T 2.49, 1.84 tokens/window, 31.57 ms/window: shared verify 29.45
+12-09 02:10:34 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.401, emit 0.008; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:34 basalt serve: prompt 987707 tokens = 987690 reused + 17 read in 93 ms (183.7 tok/s), 128 generated in 2197 ms (58.3 tok/s), drafts accepted 59 of 103, 2 checkpoints
+12-09 02:10:34 basalt serve: decode expert cache hit rate: 88.0% (43711 hits / 49677 lookups); 6003 more read by the GPU over PCIe or from another GPU (10.8% of all 55680 routed)
+12-09 02:10:34 basalt serve: park KV: pool 96 segments, 1536 MiB
+12-09 02:10:34 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 15.20 ms/window: verify 14.76, commit/emit 0.01, draft 0.00
+12-09 02:10:34 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.006, emit 0.007, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.253; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:34 basalt batch: slot 0 takes 987856 tokens (copied in 12.4 ms)
+12-09 02:10:36 basalt decode timing: 50 windows, slot 0, avg T 3.14, 2.22 tokens/window, 37.74 ms/window: shared verify 35.42
+12-09 02:10:36 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.350, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:36 basalt serve: prompt 987856 tokens = 987575 reused + 281 read in 494 ms (569.2 tok/s), 112 generated in 1902 ms (58.9 tok/s), drafts accepted 61 of 107, 3 checkpoints
+12-09 02:10:36 basalt serve: decode expert cache hit rate: 86.3% (37877 hits / 43903 lookups); 6977 more read by the GPU over PCIe or from another GPU (13.7% of all 50880 routed)
+12-09 02:10:36 basalt serve: park KV: pool 105 segments, 1680 MiB
+12-09 02:10:37 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 16.46 ms/window: verify 16.10, commit/emit 0.01, draft 0.00
+12-09 02:10:37 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.006, emit 0.004, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.209; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:37 basalt batch: slot 0 takes 987984 tokens (copied in 1.3 ms)
+12-09 02:10:39 basalt decode timing: 51 windows, slot 0, avg T 3.29, 2.49 tokens/window, 35.97 ms/window: shared verify 33.55
+12-09 02:10:39 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.348, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:39 basalt serve: prompt 987984 tokens = 987967 reused + 17 read in 100 ms (169.5 tok/s), 128 generated in 1851 ms (69.2 tok/s), drafts accepted 79 of 117, 3 checkpoints
+12-09 02:10:39 basalt serve: decode expert cache hit rate: 88.3% (41902 hits / 47475 lookups); 6925 more read by the GPU over PCIe or from another GPU (12.7% of all 54400 routed)
+12-09 02:10:39 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:40 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 14.88 ms/window: verify 14.46, commit/emit 0.01, draft 0.00
+12-09 02:10:40 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.007, emit 0.007, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.256; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:40 basalt batch: slot 0 takes 988134 tokens (copied in 14.0 ms)
+12-09 02:10:41 basalt batch: 256 windows, 2.97 rows each: window 31.66 ms (commit 0.20, draft 1.63), between windows 2.18 ms, round upkeep 0.09 ms
+12-09 02:10:41 basalt batch: per window: GPU-reach wait 8.13 ms, host per layer 1.08 ms (plan 0.12, activations 0.06, jobs 0.01, CPU run 3.73), stage 0.36; per layer: 1.87 CPU experts (2.37 entries), 18.77 VRAM hits, 1.14 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-09 02:10:41 basalt batch: per window: 1.00 slots, 2.22 tokens kept, 1.97 drafts offered, 1.22 accepted
+12-09 02:10:41 basalt decode timing: 57 windows, slot 0, avg T 2.65, 1.95 tokens/window, 31.52 ms/window: shared verify 29.41
+12-09 02:10:41 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.352, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:41 basalt serve: prompt 988134 tokens = 987852 reused + 282 read in 503 ms (560.8 tok/s), 112 generated in 1812 ms (61.8 tok/s), drafts accepted 54 of 94, 3 checkpoints
+12-09 02:10:41 basalt serve: decode expert cache hit rate: 89.9% (40173 hits / 44698 lookups); 4262 more read by the GPU over PCIe or from another GPU (8.7% of all 48960 routed)
+12-09 02:10:41 basalt serve: park KV: pool 107 segments, 1712 MiB
+12-09 02:10:42 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:42 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 15.66 ms/window: verify 15.23, commit/emit 0.01, draft 0.00
+12-09 02:10:42 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.007, emit 0.005, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.242; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:42 basalt batch: slot 0 takes 988262 tokens (copied in 2.6 ms)
+12-09 02:10:44 basalt decode timing: 67 windows, slot 0, avg T 2.63, 1.90 tokens/window, 28.51 ms/window: shared verify 26.43
+12-09 02:10:44 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.345, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:44 basalt serve: prompt 988262 tokens = 988245 reused + 17 read in 101 ms (168.7 tok/s), 128 generated in 1926 ms (66.5 tok/s), drafts accepted 60 of 109, 3 checkpoints
+12-09 02:10:44 basalt serve: decode expert cache hit rate: 92.2% (49085 hits / 53227 lookups); 3733 more read by the GPU over PCIe or from another GPU (6.6% of all 56960 routed)
+12-09 02:10:44 basalt serve: park KV: pool 105 segments, 1680 MiB
+12-09 02:10:44 basalt serve: elastic KV: 992596 cells backed (+12 MiB), the expert cache 3730 -> 3718 slots, in 1.2 ms
+12-09 02:10:44 basalt serve: elastic KV: 992596 -> 991232 cells backed, the expert cache 3718 -> 3718 slots, in 0.1 ms
+12-09 02:10:45 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:45 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 88.94 ms/window: verify 17.21, commit/emit 0.03, draft 0.00
+12-09 02:10:45 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.012, emit 0.014, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.253; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:45 basalt batch: slot 0 takes 988418 tokens (copied in 14.2 ms)
+12-09 02:10:47 basalt decode timing: 40 windows, slot 0, avg T 4.38, 2.77 tokens/window, 48.01 ms/window: shared verify 44.07
+12-09 02:10:47 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.393, emit 0.009; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:47 basalt serve: prompt 988418 tokens = 988130 reused + 288 read in 531 ms (542.1 tok/s), 112 generated in 2009 ms (55.7 tok/s), drafts accepted 73 of 135, 3 checkpoints
+12-09 02:10:47 basalt serve: decode expert cache hit rate: 88.1% (43429 hits / 49322 lookups); 7318 more read by the GPU over PCIe or from another GPU (12.9% of all 56640 routed)
+12-09 02:10:47 basalt serve: park KV: pool 104 segments, 1664 MiB
+12-09 02:10:48 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 16.81 ms/window: verify 16.43, commit/emit 0.01, draft 0.00
+12-09 02:10:48 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.006, emit 0.004, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.243; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:48 basalt batch: slot 0 takes 988546 tokens (copied in 1.8 ms)
+12-09 02:10:50 basalt decode timing: 51 windows, slot 0, avg T 3.33, 2.49 tokens/window, 37.79 ms/window: shared verify 34.87
+12-09 02:10:50 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.376, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:50 basalt serve: prompt 988546 tokens = 988529 reused + 17 read in 100 ms (170.7 tok/s), 128 generated in 1944 ms (65.8 tok/s), drafts accepted 77 of 119, 3 checkpoints
+12-09 02:10:50 basalt serve: decode expert cache hit rate: 88.9% (43487 hits / 48893 lookups); 6147 more read by the GPU over PCIe or from another GPU (11.2% of all 55040 routed)
+12-09 02:10:50 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:50 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 87.85 ms/window: verify 17.22, commit/emit 0.02, draft 0.00
+12-09 02:10:50 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.009, emit 0.008, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.244; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:50 basalt batch: slot 0 takes 988701 tokens (copied in 14.3 ms)
+12-09 02:10:52 basalt decode timing: 49 windows, slot 0, avg T 2.92, 2.27 tokens/window, 36.39 ms/window: shared verify 33.12
+12-09 02:10:52 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.324, emit 0.010; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:52 basalt serve: prompt 988701 tokens = 988414 reused + 287 read in 611 ms (469.7 tok/s), 112 generated in 1871 ms (59.9 tok/s), drafts accepted 62 of 94, 3 checkpoints
+12-09 02:10:52 basalt serve: decode expert cache hit rate: 87.9% (36071 hits / 41053 lookups); 5347 more read by the GPU over PCIe or from another GPU (11.5% of all 46400 routed)
+12-09 02:10:52 basalt serve: park KV: pool 104 segments, 1664 MiB
+12-09 02:10:53 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:53 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 17.38 ms/window: verify 16.73, commit/emit 0.02, draft 0.00
+12-09 02:10:53 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.011, emit 0.010, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.398; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:53 basalt batch: slot 0 takes 988829 tokens (copied in 2.5 ms)
+12-09 02:10:54 basalt batch: 256 windows, 3.21 rows each: window 33.07 ms (commit 0.21, draft 1.70), between windows 2.86 ms, round upkeep 0.53 ms
+12-09 02:10:54 basalt batch: per window: GPU-reach wait 8.29 ms, host per layer 1.04 ms (plan 0.14, activations 0.08, jobs 0.01, CPU run 3.97), stage 0.35; per layer: 1.95 CPU experts (2.35 entries), 20.79 VRAM hits, 1.18 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-09 02:10:54 basalt batch: per window: 1.00 slots, 2.40 tokens kept, 2.21 drafts offered, 1.40 accepted
+12-09 02:10:55 basalt decode timing: 51 windows, slot 0, avg T 3.12, 2.49 tokens/window, 36.58 ms/window: shared verify 33.29
+12-09 02:10:55 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.358, emit 0.009; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:55 basalt serve: prompt 988829 tokens = 988812 reused + 17 read in 114 ms (149.5 tok/s), 128 generated in 1883 ms (68.0 tok/s), drafts accepted 77 of 108, 3 checkpoints
+12-09 02:10:55 basalt serve: decode expert cache hit rate: 88.3% (40107 hits / 45409 lookups); 6111 more read by the GPU over PCIe or from another GPU (11.9% of all 51520 routed)
+12-09 02:10:55 basalt serve: park KV: pool 91 segments, 1456 MiB
+12-09 02:10:56 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 17.54 ms/window: verify 16.93, commit/emit 0.03, draft 0.00
+12-09 02:10:56 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.015, emit 0.014, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.271; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:56 basalt batch: slot 0 takes 988980 tokens (copied in 24.2 ms)
+12-09 02:10:57 basalt decode timing: 49 windows, slot 0, avg T 2.88, 2.27 tokens/window, 32.45 ms/window: shared verify 29.26
+12-09 02:10:57 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.350, emit 0.009; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:57 basalt serve: prompt 988980 tokens = 988697 reused + 283 read in 585 ms (484.2 tok/s), 112 generated in 1608 ms (69.7 tok/s), drafts accepted 63 of 92, 3 checkpoints
+12-09 02:10:57 basalt serve: decode expert cache hit rate: 91.6% (38781 hits / 42351 lookups); 3409 more read by the GPU over PCIe or from another GPU (7.4% of all 45760 routed)
+12-09 02:10:57 basalt serve: park KV: pool 97 segments, 1552 MiB
+12-09 02:10:58 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:10:58 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 16.22 ms/window: verify 15.57, commit/emit 0.02, draft 0.00
+12-09 02:10:58 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.011, emit 0.009, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.398; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:10:58 basalt batch: slot 0 takes 989108 tokens (copied in 2.5 ms)
+12-09 02:11:00 basalt decode timing: 54 windows, slot 0, avg T 3.09, 2.35 tokens/window, 37.27 ms/window: shared verify 33.96
+12-09 02:11:00 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.369, emit 0.009; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:11:00 basalt serve: prompt 989108 tokens = 989091 reused + 17 read in 106 ms (159.6 tok/s), 128 generated in 2029 ms (63.1 tok/s), drafts accepted 73 of 113, 3 checkpoints
+12-09 02:11:00 basalt serve: decode expert cache hit rate: 88.8% (42705 hits / 48114 lookups); 5966 more read by the GPU over PCIe or from another GPU (11.0% of all 54080 routed)
+12-09 02:11:01 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 15.19 ms/window: verify 14.74, commit/emit 0.01, draft 0.00
+12-09 02:11:01 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.008, emit 0.007, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.264; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:11:01 basalt batch: slot 0 takes 989261 tokens (copied in 14.1 ms)
+12-09 02:11:02 basalt decode timing: 35 windows, slot 0, avg T 4.11, 3.17 tokens/window, 38.67 ms/window: shared verify 35.23
+12-09 02:11:02 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.327, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:11:02 basalt serve: prompt 989261 tokens = 988976 reused + 285 read in 570 ms (499.7 tok/s), 112 generated in 1369 ms (81.8 tok/s), drafts accepted 79 of 109, 3 checkpoints
+12-09 02:11:02 basalt serve: decode expert cache hit rate: 91.0% (37882 hits / 41650 lookups); 5070 more read by the GPU over PCIe or from another GPU (10.9% of all 46720 routed)
+12-09 02:11:02 basalt serve: park KV: pool 89 segments, 1424 MiB
+12-09 02:11:03 basalt serve: park KV: pool 0 segments, 0 MiB
+12-09 02:11:03 basalt decode timing: 1 windows, avg T 1.00, 1.00 tokens/window, 15.66 ms/window: verify 15.22, commit/emit 0.01, draft 0.00
+12-09 02:11:03 basalt decode host: ms/window: peer/copy sync 0.000, profile read 0.000, host sample 0.000, run tail 0.000, commit 0.006, emit 0.004, draft stage 0.000, draft launch 0.000, draft wait 0.000, draft sync 0.000, draft prof read 0.000, run entry 0.000, stage+ple 0.000, dm_sync 0.000, peer launch 0.000, graph launch 0.000, adapt join 0.000, observe 0.000, apply_pending 0.000, window/penalty 0.279; adapt thread 0.000; swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:11:03 basalt batch: slot 0 takes 989389 tokens (copied in 2.9 ms)
+12-09 02:11:05 basalt decode timing: 50 windows, slot 0, avg T 3.24, 2.54 tokens/window, 33.52 ms/window: shared verify 30.56
+12-09 02:11:05 basalt decode host: ms/window: shared graph launch 0.000, shared verify host 0.382, emit 0.005; shared adapt thread 0.000; shared swaps copied 0.0 MiB in, 0.0 MiB out
+12-09 02:11:05 basalt serve: prompt 989389 tokens = 989372 reused + 17 read in 100 ms (170.8 tok/s), 128 generated in 1692 ms (75.7 tok/s), drafts accepted 77 of 112, 3 checkpoints
+12-09 02:11:05 basalt serve: decode expert cache hit rate: 91.3% (43607 hits / 47778 lookups); 4702 more read by the GPU over PCIe or from another GPU (9.0% of all 52480 routed)
+12-09 02:11:05 basalt serve: park KV: pool 92 segments, 1472 MiB
