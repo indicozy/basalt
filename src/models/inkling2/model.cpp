@@ -117,6 +117,17 @@ struct OnCard {
     }
     OnCard(const OnCard&) = delete;
 };
+
+// Makes `dev` the current device for one scope, restoring the device that was current at entry.
+struct OnDevice {
+    int prev = -1;
+    explicit OnDevice(int dev) {
+        cudaGetDevice(&prev);
+        cudaSetDevice(dev);
+    }
+    ~OnDevice() { cudaSetDevice(prev); }
+    OnDevice(const OnDevice&) = delete;
+};
 }  // namespace
 
 namespace {
@@ -534,7 +545,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
         const auto kept_on = [&](int c) {
             return own_on(c) * (uint64_t) n_sess +
                    (c == 0 ? shared_bytes(g, dspark_ != nullptr, true, n_sess) + batch_graphs_bytes(n_sess) + spare
-                           : shared_bytes(g, false, false, n_sess) + kCardSpare);
+                           : shared_bytes(g, false, false, n_sess) + spare_base);
         };
         const auto size_pool = [&](int c, uint64_t free_b) -> model::Result {
             const uint64_t kept = kept_on(c);
@@ -597,7 +608,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
             // each card's room as the one card's: its layers' full bytes, its slots' own buffers and its pool, with the margin
             uint64_t short_c[2] = {};
             for (int c = 0; c < 2; ++c) {
-                cudaSetDevice(card_device(c));
+                const OnCard on(*this, c);
                 size_t free_c = 0, total_c = 0;
                 basalt::core::gpu_mem_info(&free_c, &total_c);
                 uint64_t full_c = 0;
@@ -606,9 +617,7 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
                 const uint64_t want_c = full_c + kept_on(c) + pool_on(c) + (vmm ? vmm_margin(pool_on(c)) : 0);
                 short_c[c] = want_c > free_c ? want_c - free_c : 0;
             }
-            cudaSetDevice(device_);
             if (keep >= 0 || short_c[0] > 0 || short_c[1] > 0) {
-                if (!vmm) return fail("the experts do not fit beside the context and this card has no virtual memory management");
                 if (model::Result r = read_profile(); !r.ok()) return r;
             }
             if (keep >= 0) {
@@ -658,15 +667,11 @@ model::Result InklingModel::plan(const model::LoadRequest& req, core::LoadPlan& 
             }
             if (model::Result r = load_experts(reads, file, experts); !r.ok()) return r;
             for (int c = 0; c < 2; ++c) {
-                cudaSetDevice(card_device(c));
+                const OnCard on(*this, c);
                 size_t fb = 0, tb = 0;
                 basalt::core::gpu_mem_info(&fb, &tb);
-                if (model::Result r = size_pool(c, fb); !r.ok()) {
-                    cudaSetDevice(device_);
-                    return r;
-                }
+                if (model::Result r = size_pool(c, fb); !r.ok()) return r;
             }
-            cudaSetDevice(device_);
             flags_.sessions = n_sess;   // sessions(): the slots made
             elastic_keep_ = inkling2::elastic_keep(1, batch_graphs_bytes(n_sess), driver_floor());
             ctx_ = want;
@@ -849,7 +854,7 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
         std::vector<unsigned long long> table((size_t) g.n_expert);
         const std::vector<int32_t>& slot = spill_.slot.empty() ? std::vector<int32_t>() : spill_.slot[(size_t) l];
         const int dev = card_device(card_of(l));   // the layer's card (its experts and its spill stay on it)
-        cudaSetDevice(dev);
+        const OnCard on(*this, card_of(l));
         if (slot.empty()) {
             // the prompt path reads the last expert's down rows (n_ff 1152 columns) on to a multiple of 256 values: zeros there
             const uint64_t past = std::max<uint64_t>(
@@ -956,7 +961,6 @@ model::Result InklingModel::load_experts(core::LoadPlan& reads, int file, uint64
             basalt::core::device_copy(w.blob_table, table.data(), table.size() * 8, cudaMemcpyHostToDevice) != cudaSuccess)
             return fail("out of device memory loading layer " + std::to_string(l) + "'s expert table");
     }
-    cudaSetDevice(device_);
     return {};
 }
 
@@ -1039,16 +1043,16 @@ model::SplitSpec InklingModel::split_spec(const model::GpuCards& c) const {
     const uint64_t slot_rest = session_bytes(g, want, fp8, int8, nvfp4, g.n_layers, 1);   // a slot's own beyond its caches (no layer on card 1)
     // the drafter (DSpark, as the load sizes it on card 0): its per-slot rings, its full layers' cells in the pool (once with the pool)
     const bool drafter = req.spec >= 2;
-    s.fixed = {kCardSpare + shared_bytes(g, drafter, true, n_sess) + batch_graphs_bytes(n_sess) +
+    const uint64_t spare_c = spare_ ? spare_ : kCardSpare;   // the asked reserve on both cards (card 0 and card 1 alike)
+    s.fixed = {spare_c + shared_bytes(g, drafter, true, n_sess) + batch_graphs_bytes(n_sess) +
                    (slot_rest + (drafter ? dspark_session_bytes(pack_) : 0)) * n_sess +
                    (drafter ? (1000ull << 20) + dspark_pool_bytes(pack_, want, gran, int8) * (req.kv_pool ? 1 : n_sess) : 0),
-               kCardSpare + shared_bytes(g, false, false, n_sess) + slot_rest * n_sess};
+               spare_c + shared_bytes(g, false, false, n_sess) + slot_rest * n_sess};
     for (const model::GpuCards::Card& card : c.cards) {
-        cudaSetDevice(card.device);
+        const OnDevice on(card.device);
         size_t free_b = 0, total_b = 0;
         s.room.push_back(basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess ? free_b : 0);
     }
-    cudaSetDevice(device_);
     return s;
 }
 
@@ -1357,11 +1361,15 @@ model::Result InklingModel::attach(const model::LoadRequest&, std::vector<std::u
     // that leaves less than the flag asks is refused rather than served at a smaller reserve, so a --vram-reserve-mib
     // that cannot be met is never silently served
     if (spare_) {
-        size_t free_b = 0, total_b = 0;
-        if (basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b < spare_) {
-            return {model::Status::Error,
-                    "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) + " MiB cannot be met after loading: only " +
-                        std::to_string(free_b / kMiB) + " MiB free; lower --max-context or --spec, or use a bigger card"};
+        for (int c = 0; c < cards(); ++c) {
+            const OnCard on(*this, c);
+            size_t free_b = 0, total_b = 0;
+            if (basalt::core::gpu_mem_info(&free_b, &total_b) == cudaSuccess && free_b < spare_) {
+                return {model::Status::Error,
+                        "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) + " MiB cannot be met after loading on CUDA" +
+                            std::to_string(card_device(c)) + ": only " + std::to_string(free_b / kMiB) +
+                            " MiB free; lower --max-context or --spec, or use a bigger card"};
+            }
         }
     }
     if (copies()) {   // the sessions' buffers are in place (their caches back only what the pool gave them): the RAM experts
@@ -1460,9 +1468,9 @@ model::Result InklingModel::settle_start() {
     if (recount) log_copy_change("serving start", before, 0, true);
     for (int c = 0; c < cards(); ++c)
         if (spare_ && free_now[c] < spare_)
-            return {model::Status::Error, "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) +
-                                              " MiB cannot be met beside the server's buffers: only " + std::to_string(free_now[c] / kMiB) +
-                                              " MiB free; lower --max-context or --spec, or use a bigger card"};
+            return {model::Status::Error, "inkling2: --vram-reserve-mib " + std::to_string(spare_ / kMiB) + " MiB cannot be met on CUDA" +
+                                              std::to_string(card_device(c)) + " beside the server's buffers: only " +
+                                              std::to_string(free_now[c] / kMiB) + " MiB free; lower --max-context or --spec, or use a bigger card"};
     start_settled_ = true;   // only a start that succeeded: a failed one reads the card again when called again
     return {};
 }
@@ -1517,7 +1525,7 @@ bool InklingModel::publish_copy(size_t pair, const void* ptr) {
 }
 
 uint64_t InklingModel::promote(uint64_t keep_free, int c) {
-    if (cc_[c].retired || wedged()) return 0;
+    if (!copies() || cc_[c].retired || wedged()) return 0;
     const std::vector<size_t> missing = copy_candidates(c);
     if (missing.empty()) return 0;
     return promote_pairs(by_score_desc(heat_, missing), keep_free + late_room(), c);
@@ -1623,8 +1631,11 @@ void InklingModel::log_copy_change(const char* event, int64_t before, uint64_t t
         (unsigned long long) set);
 }
 
-bool InklingModel::resize_reserve(uint64_t free_bytes) {
-    const uint64_t want = std::max(spare_ ? spare_ : kCardSpare, free_bytes);
+uint64_t InklingModel::reserve_floor() const { return spare_ ? spare_ : kCardSpare; }
+
+bool InklingModel::resize_reserve(uint64_t free_bytes, int& short_card) {
+    const uint64_t want = std::max(reserve_floor(), free_bytes);
+    short_card = -1;
     // a resize is an order to look at each card again; no card moves unless every card can meet the reserve; if a later card cannot demote, the copies card 0 already moved stay
     uint64_t needed[2] = {};
     bool fits = true;
@@ -1633,7 +1644,10 @@ bool InklingModel::resize_reserve(uint64_t free_bytes) {
         needed[c] = room(c) < want ? want - room(c) : 0;
         const uint64_t reclaimable = promoted(c) > 0 && !lent_ && !cc_[c].retired && !wedged()
             ? (uint64_t) cc_[c].maps.size() * cc_[c].lay.gran : 0;
-        if (needed[c] > (has_spill_ ? reclaimable : 0)) fits = false;
+        if (needed[c] > (has_spill_ ? reclaimable : 0)) {
+            if (fits) short_card = c;
+            fits = false;
+        }
     }
     if (!has_spill_) {
         if (!fits || wedged()) return false;
@@ -1651,6 +1665,7 @@ bool InklingModel::resize_reserve(uint64_t free_bytes) {
         if (needed[c]) {
             uint64_t freed = 0;
             if (!demote(needed[c], freed, c)) {
+                short_card = c;
                 log_copy_change((event + " failed").c_str(), before);
                 return false;
             }
