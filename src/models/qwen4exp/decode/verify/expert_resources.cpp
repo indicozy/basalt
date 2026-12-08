@@ -78,7 +78,7 @@ bool Verifier::dm_init(std::string& err) {
     // one above is skipped once `why` is set)
     bool covered = lay.native && hits_.h_res != nullptr && (int64_t) std::min(max_t_, rows) * ss_->k <= kDmCap;
     for (int64_t l = 0; covered && l < g.n_layers; ++l) covered = dec_moe_layer_ok(lay.fmt[(size_t) l], peers || split);
-    tail_resident_only_ = all_resident_ && covered;
+    tail_resident_only_ = all_resident_ && !leaves && covered;
     if (why != nullptr) {
         if (fine) basalt::log::info("basalt verify", "the device-planned MoE tail is not needed: %s", why);
         else if (all_resident_ && lay.native) basalt::log::info("basalt verify", "the device-planned MoE tail is off: %s (every expert is resident)", why);
