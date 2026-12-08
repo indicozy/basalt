@@ -124,16 +124,17 @@ public:
     const std::vector<size_t>& loaned_pairs() const { return loan_list_; }
     bool has_spill() const { return has_spill_; }
     /// The elastic spill: the experts the asked context sent to RAM come back to the card as copies while it has room beyond
-    /// its spare and the caches back only the positions in use. On with any spill the context made (not --expert-cache).
+    /// its spare and the caches back only the positions in use. On with any spill the context made (not --expert-cache); on a
+    /// layer split each card takes back its own layers' experts.
     bool copies() const { return has_spill_ && flags_.expert_cache <= 0; }
     /// Copies RAM experts to the card, the highest ranked first (copy_heat.hpp), while `keep_free` bytes stay free; their
     /// blob table entries point at the copies. A map the card refuses reads the card again, and copies go back, the lowest
     /// ranked first, until `keep_free` is free. Bytes copied.
-    uint64_t promote(uint64_t keep_free);
+    uint64_t promote(uint64_t keep_free, int c);
     /// The bytes beyond the counted room that every RAM expert needs to be on the card with `keep_free` still free (a
     /// grow's bytes in it: what the grow would send back); 0 when that fits or none may come back (a lend, a retired
     /// range, a wedge).
-    uint64_t copy_room_wanted(uint64_t keep_free) const;
+    uint64_t copy_room_wanted(uint64_t keep_free, int c) const;
     /// One warning when the last promote found less free memory than counted: placement then follows a fresh reading of
     /// the card, not the requests alone.
     void note_shortage(const std::string& where);
@@ -144,13 +145,14 @@ public:
     /// Sends the lowest-ranked copies back until at least `bytes` are freed (their entries go back to 0, the CPU computes
     /// them again), packs the rest to the front and returns whole granules. `freed`: the bytes given back. False when a
     /// table or copy update could not be confirmed: the placement is then wedged.
-    bool demote(uint64_t bytes, uint64_t& freed);
+    bool demote(uint64_t bytes, uint64_t& freed, int c);
     /// Adds a sample of lookups (each pair's, since the last) that covers `rows` kept rows to the copies' ranking.
     void learn(const std::vector<uint32_t>& lookups, int64_t rows);
     /// Swaps up to `max_swaps` copies for hotter RAM experts of the same size, between windows; joins every reader of the
     /// tables first. The swaps made.
     int rebalance(int max_swaps);
-    int64_t promoted() const { return (int64_t) copy_slots_.size(); }
+    int64_t promoted(int c) const { return (int64_t) cc_[c].slots.size(); }
+    int64_t promoted() const { return promoted(0) + (cards() > 1 ? promoted(1) : 0); }
     int64_t card_copies() const { return promoted() + loaned(); }
     /// One line on the copies after a placement event (paid and loaned counts, free VRAM, the paid range's backing).
     void log_copy_change(const char* event, int64_t before, uint64_t to_map = 0, bool always = false, bool warning = false) const;
@@ -183,9 +185,9 @@ public:
     /// wake, and moved by every map and release of the copies and the sessions' caches (account). What else allocates
     /// (kernels, graphs) is left to the spare and the late room. Placement reads this, never a fresh query, so it follows
     /// the requests alone unless a map lacks the memory: then it reads the card again and a warning says so.
-    uint64_t room() const { return room_ > 0 ? (uint64_t) room_ : 0; }
-    void account(int64_t mapped) { room_ -= mapped; }
-    void sync_room();
+    uint64_t room(int c) const { return cc_[c].room > 0 ? (uint64_t) cc_[c].room : 0; }
+    void account(int64_t mapped, int c) { cc_[c].room -= mapped; }
+    void sync_room(int c);
     /// Once a model, at the sessions' prepare after loading: what the server took on the card since (its checkpoint spare),
     /// before any request, comes into the count. The count reads the card again and copies go back until the card's spare is
     /// free, as at startup; an asked --vram-reserve-mib is checked against what is free then. Calls after a success change
@@ -326,10 +328,12 @@ private:
         uint8_t* va = nullptr;
         uint64_t bytes = 0, own = 0;
         unsigned long long handle = 0;   ///< the own backing; 0 while lent (lend_room)
+        int card = 0;                    ///< the card its backing stands on
     };
     SpillPlan spill_;
     std::vector<Range> ranges_;
-    std::vector<unsigned long long> staging_;   ///< granule-sized pieces (the driver maps whole allocations only)
+    std::vector<unsigned long long> staging_[2];   ///< [card] granule-sized pieces (the driver maps whole allocations only)
+    uint64_t card_staging_[2] = {};               ///< [card] bytes of its staging (spill_.staging on one card)
     uint8_t* spill_host_ = nullptr;
     std::vector<uint8_t*> spill_arena_;   ///< [layer] the layer's pinned arena (spill_host_ + its offset, null without a spill)
     // the elastic spill: the RAM experts the most routed first, each one's card copy (null: none)
@@ -343,31 +347,35 @@ private:
     bool loaded_ = false;          ///< attach finished: settle_start may run
     bool start_settled_ = false;   ///< settle_start succeeded
     std::vector<void*> copy_;
+    /// One card's paid copies: their range, its mapped granules and the room placement counts on that card.
+    struct CardCopies {
+        int64_t room = 0;        ///< room(): may run below 0 when the caches grow past what placement counted
+        bool map_short = false;  ///< a promote could not map a page it counted (note_shortage)
+        bool retired = false;    ///< a granule of the range could not be unmapped: no promote copies into it again
+        uint8_t* va = nullptr;
+        CopyLayout lay;
+        uint64_t reserved = 0;
+        std::vector<unsigned long long> maps;
+        std::vector<size_t> slots;   ///< the paid copies' pairs in range order
+    };
+    CardCopies cc_[2];   ///< [card]; one card uses cc_[0]
     CopyHeat heat_;
-    std::vector<size_t> copy_slots_;   ///< the paid copies' pairs in range order
-    std::vector<size_t> copy_candidates() const;
+    std::vector<size_t> copy_candidates(int c) const;
     bool join_placement();
     uint64_t copy_stride(size_t pair) const;
     const uint8_t* copy_source(size_t pair) const;
     bool publish_copy(size_t pair, const void* ptr);
     // the copies back to back in one reserved range (spill.hpp CopyLayout); its granules are mapped while a copy uses them,
     // one handle each from the range's start
-    bool copy_range();
-    bool trim_copies();
+    bool copy_range(int c);
+    bool trim_copies(int c);
     /// With --vram-reserve-mib: kLateRoom, the room the copies leave for what loads after them (room() does not see it
     /// load); 0 without it.
     uint64_t late_room() const;
     /// Copies `pairs` to the card in that order while `keep_free` bytes stay free (promote's body).
-    uint64_t promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free);
-    int64_t room_ = 0;   ///< room(): may run below 0 when the caches grow past what placement counted
-    bool map_short_ = false;   ///< a promote could not map a page it counted (note_shortage)
+    uint64_t promote_pairs(const std::vector<size_t>& pairs, uint64_t keep_free, int c);
     bool grow_short_ = false;  ///< a cache grow found the card short and none has mapped cleanly since (grow_short)
-    uint8_t* copies_va_ = nullptr;
-    CopyLayout copy_lay_;
-    uint64_t copy_reserved_ = 0;
-    std::vector<unsigned long long> copy_maps_;
     uint64_t epoch_ = 0;   ///< address invalidations
-    bool copies_retired_ = false;   ///< a granule of the range could not be unmapped: no promote copies into it again
     std::vector<int> layer_copies_;   ///< [layer] RAM experts with a card copy (paid or loaned)
     // the prompt loan: the idle regions, the loaned (layer, expert) pairs in loan order (flag per pair, copy_ holds the address)
     bool loan_ready();

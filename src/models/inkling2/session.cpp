@@ -382,7 +382,8 @@ public:
                                    align256(g_.visits.size() * kAheadExperts * 8) +
                                    align256(g_.visits.size() * 4);
             need[0] += tally_b + align256(4 * 32);
-            const size_t heat_b = m_.copies() ? align256((size_t) expert_pairs() * 4) +
+            // a split ranks by the load profile (no live heat): card 1's visits cannot write card 0's tally
+            const size_t heat_b = m_.copies() && m_.cards() == 1 ? align256((size_t) expert_pairs() * 4) +
                                                     align256(g_.visits.size() * (size_t) call_rows * g_.n_used * 4) +
                                                     align256(g_.visits.size() * 4)
                                               : 0;
@@ -453,7 +454,7 @@ public:
         }
         cudaSetDevice(m_.device());
         ex_tally_ = (uint32_t*) alloc((size_t) expert_pairs() * 4, ok);
-        if (m_.copies()) {   // the kept rows' lookups that rank the copies (decode_kept)
+        if (m_.copies() && m_.cards() == 1) {   // the kept rows' lookups that rank the copies (decode_kept)
             heat_tally_ = (uint32_t*) alloc((size_t) expert_pairs() * 4, ok);
             win_ids_ = (int32_t*) alloc(g_.visits.size() * (size_t) call_rows * g_.n_used * 4, ok);
             visit_layer_ = (int32_t*) alloc(g_.visits.size() * 4, ok);
@@ -621,7 +622,7 @@ public:
     // A window never crosses a position where the placement changes (a rebalance, the loan's publication, a cache grow that
     // can send copies back), so every row runs under the placement its position fixes, whatever the windows' widths.
     int window_limit(int64_t pos) const override {
-        if (!heat_tally_ || sh_.use_count() > 1) return 0;
+        if (!m_.copies() || sh_.use_count() > 1) return 0;
         int64_t room = INT64_MAX;
         const auto bound = [&](int64_t at) {
             if (at > pos) room = std::min(room, at - pos);
@@ -846,6 +847,7 @@ public:
         ImageEncoder& enc = m_.encoder();
         if (!enc.staged()) return {model::Status::NotImplemented, "inkling2: started without --vision"};
         const std::lock_guard<std::recursive_mutex> place(m_.placement_mu());
+        const core::OnDevice on_main(m_.device());   // the encoder allocates on the thread's current device
         std::string err;
         if (!feed_heat()) return wedged();   // the encoder's room sends the lowest-ranked copies back
         if (!enc.encode(data, bytes, rows, n_rows, grid, err)) return {model::Status::Error, "inkling2: " + err};
@@ -1093,7 +1095,8 @@ public:
         const bool takes = !holding_ && m_.flags().kv_pool;
         const uint64_t graph_room = takes && !m_.spare_given() && m_.slots_holding() > 0
                                         ? (uint64_t) kWindowGraphs * kWindowGraphMiB * kPlanMiB : 0;
-        uint64_t grow = grow_bytes(target, positions) + graph_room;
+        uint64_t grow_c[2] = {grow_on(0, target, positions) + graph_room, m_.cards() > 1 ? grow_on(1, target, positions) : 0};
+        uint64_t grow = grow_c[0] + grow_c[1];   // the log's figure
         const uint64_t keep_free = m_.held_free(m_.elastic_keep());
         const int64_t at = backed_;
         // the pool first: a short pool changes nothing
@@ -1107,11 +1110,13 @@ public:
         // only once no copy is left: the reserve is the copies' target, not a floor the caches stop at)
         const int64_t before = m_.card_copies();
         const auto make_room = [&] {   // false: a demote failed (the model is wedged then)
-            if (give_back(grow + keep_free, [&] { return m_.room(); }, [&] { return m_.promoted(); },
-                          [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed); }))
-                return true;
-            err = "the caches cannot grow: the expert copies could not go back to RAM";
-            return false;
+            for (int c = 0; c < m_.cards(); ++c)
+                if (!give_back(grow_c[c] + keep_free, [&] { return m_.room(c); }, [&] { return m_.promoted(c); },
+                               [&](uint64_t b, uint64_t& freed) { return feed_heat() && m_.demote(b, freed, c); })) {
+                    err = "the caches cannot grow: the expert copies could not go back to RAM";
+                    return false;
+                }
+            return true;
         };
         const auto log_grow = [&](bool ok) {
             if (m_.card_copies() != before || m_.wedged())
@@ -1122,7 +1127,7 @@ public:
             log_grow(false);
             return false;
         }
-        uint64_t backing0 = backing_bytes();
+        uint64_t b0[2] = {backing_on(0), m_.cards() > 1 ? backing_on(1) : 0};
         bool out_of_memory = false;   // the failure was the device lacking the memory, nothing left half done
         const auto map = [&] {
             for (int c = 0; c < m_.cards(); ++c) {
@@ -1162,15 +1167,19 @@ public:
             if (m_.grow_short())
                 basalt::log::warn("basalt inkling2", "elastic spill: placement changed by a memory shortage at position %lld (%s)",
                                   (long long) at, err.c_str());
-            m_.sync_room();
-            backing0 = backing_bytes();   // the reading includes what the first try mapped
-            grow = grow_bytes(target, positions) + graph_room;    // and the retry needs only what it left
+            for (int c = 0; c < m_.cards(); ++c) {
+                m_.sync_room(c);
+                b0[c] = backing_on(c);   // the reading includes what the first try mapped
+            }
+            grow_c[0] = grow_on(0, target, positions) + graph_room;   // and the retry needs only what it left
+            grow_c[1] = m_.cards() > 1 ? grow_on(1, target, positions) : 0;
+            grow = grow_c[0] + grow_c[1];
             if (make_room()) {
                 err.clear();
                 mapped = map();
             }
         }
-        m_.account((int64_t) backing_bytes() - (int64_t) backing0);
+        for (int c = 0; c < m_.cards(); ++c) m_.account((int64_t) backing_on(c) - (int64_t) b0[c], c);
         log_grow(mapped);
         count_backed();
         if (!mapped) {   // no room even with every copy back: this request is refused, as when the context does not fit
@@ -1186,7 +1195,7 @@ public:
             holding_ = true;
             graph_room_ = graph_room;
             ++m_.slots_holding();
-            m_.account((int64_t) graph_room);
+            m_.account((int64_t) graph_room, 0);
         }
         return true;
     }
@@ -1213,7 +1222,7 @@ public:
     bool trim_to(int64_t keep) {
         if (!m_.flags().kv_pool) return caches_usable();   // --kv-pool off: a slot keeps its whole context
         const std::lock_guard<std::recursive_mutex> place(m_.placement_mu());
-        const uint64_t base = backing_bytes(), d0 = dspark_.backing_bytes();
+        const uint64_t base[2] = {backing_on(0), m_.cards() > 1 ? backing_on(1) : 0}, d0 = dspark_.backing_bytes();
         const int64_t backed_keep = keep <= 0 ? 0 : std::max(keep, kv_floor());   // 0: the conversation left, the rings too
         for (int c = 0; c < m_.cards(); ++c)
             if (!pooled_[c].empty()) {
@@ -1225,11 +1234,11 @@ public:
             const std::lock_guard<std::mutex> lk(m_.kv_pool(0).mu);
             m_.kv_pool(0).pool.give(d0 - d1);
         }
-        m_.account((int64_t) backing_bytes() - (int64_t) base);
+        for (int c = 0; c < m_.cards(); ++c) m_.account((int64_t) backing_on(c) - (int64_t) base[c], c);
         if (backed_keep == 0 && holding_) {   // the conversation left: its window graphs with it, and their count
             cudaStreamSynchronize(stream_);
             graphs_.clear();
-            m_.account(-(int64_t) graph_room_);
+            m_.account(-(int64_t) graph_room_, 0);
             graph_room_ = 0;
             holding_ = false;
             --m_.slots_holding();
@@ -1283,7 +1292,7 @@ public:
         return true;
     }
     // One session alone with its copies: they follow its lookups between windows too.
-    bool rebalances() const { return m_.copies() && !m_.lent() && m_.promoted() > 0 && sh_.use_count() == 1; }
+    bool rebalances() const { return m_.copies() && m_.cards() == 1 && !m_.lent() && m_.promoted() > 0 && sh_.use_count() == 1; }
     int64_t next_rebalance_after(int64_t pos) const {
         int64_t at = next_rebalance_;
         if (at <= pos) at += ((pos - at) / kRebalanceRows + 1) * kRebalanceRows;
@@ -1338,8 +1347,8 @@ public:
         if (keep < backed_ && !trim_to(keep)) return false;
         if (m_.promoted() < m_.spill().spilled && !m_.lent()) {
             const int64_t before = m_.card_copies();
-            const uint64_t grow = grow_bytes(keep, keep);
-            m_.promote(m_.held_free(m_.elastic_keep()) + grow);
+            const uint64_t grow = grow_bytes(keep, keep);   // the log's figure
+            for (int c = 0; c < m_.cards(); ++c) m_.promote(m_.held_free(m_.elastic_keep()) + grow_on(c, keep, keep), c);
             m_.note_shortage("position " + std::to_string(at));
             m_.log_copy_change(at == 0 ? "new conversation" : ("resume at " + std::to_string(at)).c_str(), before, grow);
         }
@@ -1496,16 +1505,23 @@ public:
     uint64_t kv_room_wanted(int64_t positions) override {
         if (!m_.flags().kv_pool) return 0;   // the caches are held whole: an idle one frees nothing
         const int64_t target = std::min<int64_t>(m_.context(), (positions + kv_step() - 1) / kv_step() * kv_step());
-        return m_.copy_room_wanted(m_.held_free(m_.elastic_keep()) + (target > backed_ ? grow_bytes(target, positions) : 0));
+        uint64_t want = 0;
+        for (int c = 0; c < m_.cards(); ++c)
+            want += m_.copy_room_wanted(m_.held_free(m_.elastic_keep()) + (target > backed_ ? grow_on(c, target, positions) : 0), c);
+        return want;
     }
     // Caches gave room back (idle conversations left VRAM, a request's start trimmed its cells): the copies come back while
     // the card has room.
     void kv_room_take() override {
         const std::lock_guard<std::recursive_mutex> place(m_.placement_mu());   // between windows
         const uint64_t keep = m_.held_free(m_.elastic_keep());
-        if (m_.wedged() || m_.room() <= keep || m_.copy_room_wanted(keep) == 0 || !feed_heat()) return;
+        if (m_.wedged()) return;
+        bool room = false;
+        for (int c = 0; c < m_.cards(); ++c) room = room || (m_.room(c) > keep && m_.copy_room_wanted(keep, c) != 0);
+        if (!room || !feed_heat()) return;
         const int64_t before = m_.card_copies();
-        m_.promote(keep);
+        for (int c = 0; c < m_.cards(); ++c)
+            if (m_.room(c) > keep && m_.copy_room_wanted(keep, c) != 0) m_.promote(keep, c);
         m_.note_shortage("caches gave room back");
         m_.log_copy_change("caches gave room back", before);
     }
