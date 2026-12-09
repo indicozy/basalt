@@ -299,7 +299,9 @@ rows.
   itself alone is reported, since its bits depend on its history), then the same windows with every session started fresh and
   batched in order, in reverse order and in pairs; every row's pick and each window's logits bitwise the alone run's. A
   window is compared only with one that followed the same windows: a session's state moves with each window it runs, so a
-  solo window and a batch window run one after the other on the same state are not comparable.
+  solo window and a batch window run one after the other on the same state are not comparable. On Qwen4-35B-A3B with a two-card
+  split and the pipeline on, the check also runs a staged pass (the two stages in turn) and an overlapped pass (one chain's stage 0
+  beside the other chain's stage 1). Each must match the company pass bitwise. Measured on Qwen4-35B-A3B only.
   The control pass reruns the company pass from a fresh start and must match it bitwise: it shows a late commit.
 - **CLI identity:** greedy tokens of the branch against main, plain and drafted (`--spec 1` and default), short and 16K
   prompts: one slot is unchanged.
