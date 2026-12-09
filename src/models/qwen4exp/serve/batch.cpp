@@ -23,6 +23,10 @@ uint64_t QfnEngine::row_hash(int c, int t) {
 // experts file) are queued from a worker thread beside the windows, so no window waits for one.
 bool QfnEngine::round_begin(int running, std::string& e) {
     if (loan_return_.residency_pending && !finish_loan_return(true, e)) return false;
+    if (pipe_since_upkeep_ > 0) {   // round_begin runs only on the serial path, so a count here is exactly one drain
+        ++bt_drain;
+        if (pipe_since_upkeep_ >= QfnEngine::kPipeUpkeepJobs) ++bt_drain_upkeep;
+    }
     pipe_since_upkeep_ = 0;   // (nothing is in flight here: the pipeline's upkeep is this call)
     pipe_ok_ = false;
     if (!keep_own_ && reading_.empty()) {   // the buffers a read kept for the admission that followed it
@@ -36,13 +40,15 @@ bool QfnEngine::round_begin(int running, std::string& e) {
         const double st1_ms = n_stages > 1 ? stage_ver(1).ms_stage_run + (pipe_batch_on ? stage_verb(1).ms_stage_run : 0.0) : 0.0;
         const double pj = (double) std::max<int64_t>(1, bt_pipe);
         basalt::log::info("basalt batch", "%lld windows, %.2f rows each: window %.2f ms (commit %.2f, draft %.2f), between windows %.2f ms, "
-                          "round upkeep %.2f ms, stage0 %.2f ms, stage1 %.2f ms, pipelined %lld (chain A %lld, chain B %lld), s0 %.2f ms, s1 %.2f ms",
+                          "round upkeep %.2f ms, stage0 %.2f ms, stage1 %.2f ms, pipelined %lld (chain A %lld, chain B %lld), s0 %.2f ms, s1 %.2f ms, drains %lld (%lld for upkeep)",
                           (long long) bt_windows, bt_rows / w, bt_run / w, bt_commit / w, bt_draft / w, bt_gap / w, bt_up / w, st0_ms / w, st1_ms / w,
-                          (long long) bt_pipe, (long long) bt_chain[0], (long long) bt_chain[1], bt_s0 / pj, bt_s1 / pj);
+                          (long long) bt_pipe, (long long) bt_chain[0], (long long) bt_chain[1], bt_s0 / pj, bt_s1 / pj,
+                          (long long) bt_drain, (long long) bt_drain_upkeep);
         for (int st = 0; st < n_stages; ++st) stage_ver(st).ms_stage_run = 0;
         if (pipe_batch_on)
             for (int st = 0; st < 2; ++st) stage_verb(st).ms_stage_run = 0;
         bt_pipe = bt_chain[0] = bt_chain[1] = 0;
+        bt_drain = bt_drain_upkeep = 0;
         bt_s0 = bt_s1 = 0;
         {   // the windows' host side by section, and the experts the CPU served, a window and a layer
             const auto& d = drive.d;
@@ -148,8 +154,9 @@ bool QfnEngine::round_begin(int running, std::string& e) {
             ba_swaps_l = ba_swaps; ba_rounds_l = ba_rounds; ba_h_l = h; ba_m_l = m;
         }
     }
-    {   // the pipeline's standing conditions: nothing changes them until the next round_begin (swaps start here, loans and
-        // reads are commands, which drain the pipeline first, and a window whose graphs are held captures nothing)
+    {   // the pipeline's standing conditions: nothing changes them until the next round_begin (a KV move clears pipe_ok_;
+        // swaps start here, loans and reads are commands, which drain the pipeline first, and a window whose graphs are
+        // held captures nothing)
         int why = 0, why_v = -1, why_r = 0;
         if (!pipe_batch_on || n_stages != 2) why = 1;
         else if (!mrope_host.empty()) why = 2;

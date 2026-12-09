@@ -96,7 +96,8 @@ void QfnSession::batch_take(const basalt::model::BatchView& v, int i) {
 // Every condition is here and none is in batch_ready() or in a reserve/forward hook: a refused stage 0 is an ERR for the
 // round, and batch_ready() false would put the serial batch in turn mode. No term changes between two stage-0 calls that
 // follow one check: pipe_ok_ is set in round_begin, the job count moves after the driver's own check, and a prompt read
-// (the two last terms) starts from a command, which drains the pipeline first.
+// (the two last terms) starts from a command, which drains the pipeline first. On a split, a prompt read is one part on
+// the serving thread.
 bool QfnSession::batch_stage0_capable() const {
     static const bool on = basalt::core::exp_flag("qwen4_pipe_batch", 0) != 0;
     if (!on || e_.n_stages != 2 || !e_.mtp_on || e_.df_on || e_.dm_on || e_.turns) return false;
