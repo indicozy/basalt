@@ -618,6 +618,15 @@ bool QfnEngine::side_all_resident(const KvSide& sd) {
     return v.zero_doorbell() && sd.cache->segmented() && sd.cache->slots() >= (sd.le - sd.lb) * g.n_expert;
 }
 
+// every expert of every side's layers has a slot: the pipeline's gate waits for the sides to hold their experts again
+bool QfnEngine::pipe_experts_home() {
+    for (int k = 0; k <= (int) stages.size(); ++k) {
+        const KvSide sd = kv_side(k);
+        if (!experts_home(host_res, sd.lb * g.n_expert, sd.le * g.n_expert)) return false;
+    }
+    return true;
+}
+
 int QfnEngine::resident_peers_side(const KvSide& sd, const basalt::core::SessionState& self) {
     if (o.batch <= 1 || !side_all_resident(sd)) return 0;
     int others = 0;
