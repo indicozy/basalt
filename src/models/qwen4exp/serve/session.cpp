@@ -109,9 +109,9 @@ void Session::batch_take(const basalt::model::BatchView& v, int i) {
 bool Session::batch_stage0_capable() const {
     if (!e_.pipe_batch_on || e_.n_stages != 2 || !e_.mtp_on || e_.df_on || e_.dm_on || e_.turns) return false;
     if (e_.o.diag_batch_check) return e_.ver.zero_doorbell() && e_.stage_ver(1).zero_doorbell();   // the batch check's staged passes
-    // (the held flag first: while a prompt chunk reads beside the rounds, its thread writes reading_)
+    // (the held flag first: while a prompt chunk reads beside the rounds, its thread writes reading_claims)
     return e_.pipe_batch_on && e_.pipe_ok_ && e_.pipe_since_upkeep_ < Engine::kPipeUpkeepJobs && !e_.o.reproducible &&
-           !basalt::model::batch_capture_held().load() && e_.reading_.empty();
+           !basalt::model::batch_capture_held().load() && e_.reading_claims.empty();
 }
 // the batch check's overlapped pass needs the two chains in turn (one call's stage 0 beside the other chain's stage 1)
 bool Session::split_pipeline_overlap_check() const {
