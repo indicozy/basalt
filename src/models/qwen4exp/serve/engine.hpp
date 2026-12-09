@@ -592,6 +592,7 @@ private:
     /// step 16 past 64), while the VRAM left stays above the reserve.
     bool batch_graphs_warm = false;
     void warm_batch_graphs();
+    void warm_pipe_graphs();
     /// Slot 0 reads two internal prompts through the real read path, one a full chunk and a one-row tail, one of an odd half chunk, so the
     /// first request pays no lazy module load or cuBLAS algorithm pick at its chunks' shapes.  The slot, its cells and the
     /// loan end as after any request.
