@@ -1,0 +1,6 @@
+[server] error: engine reported RAM critical (920 MiB free < 1024 MiB hard floor): request stopped; other programs took 2072 MiB since the engine was ready
+[server] error: engine reported RAM critical (958 MiB free < 1024 MiB hard floor): request stopped; other programs took 2050 MiB since the engine was ready
+[server] error: engine reported RAM critical (936 MiB free < 1024 MiB hard floor): request stopped; other programs took 2081 MiB since the engine was ready
+[server] error: engine reported RAM critical (883 MiB free < 1024 MiB hard floor): request stopped; other programs took 2134 MiB since the engine was ready
+[server] error: engine reported RAM critical (884 MiB free < 1024 MiB hard floor): request stopped; other programs took 2133 MiB since the engine was ready
+[server] error: engine reported RAM critical (706 MiB free < 1024 MiB hard floor): request stopped; other programs took 2310 MiB since the engine was ready

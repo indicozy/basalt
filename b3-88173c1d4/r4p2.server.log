@@ -1,0 +1,21 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8080/v1  openai+anthropic  stats http://127.0.0.1:8080/
+[server] Qwen4-35B-A3B  kv=int8 expert-cache=4608 expert-profile=/mnt/ai_models/llm-bench/src/basalt-pr1636/data/profiles/qwen4exp-40x256.prof ctx=262144 reserve=7424MiB max-running=4 spec=8 temp=1.0 top_p=0.95 top_k=20
+[server] engine log: ~/.cache/basalt/2b6e2668d86e1b56/engine.log
+[server] warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+[server] planning weight allocation
+[server] warning: layer split: --expert-cache 4608 leaves no room for the prompt path's buffers (0 MiB) and the 7424 MiB reserve on CUDA0: 3277 slots instead (a smaller --vram-reserve-mib leaves more of them)
+[server] auto     ram-experts=15.2GB pool-affinity=auto pool=7
+[server] ram      floor 4.6 GiB (0.0 file cache) of 19.8 GiB free, 0.0 GiB experts on SSD, RAM copy target 5.0 GiB
+[server] placed   cuda0 7.0GiB 2.2s
+[server] placed   cuda1 7.9GiB 4.5s
+[server] placed   ram 10.1GiB 8.6s
+[server] warning: the device-planned MoE tail is off: an expert format the kernels do not cover
+[server] warning: the device-planned MoE tail is off: an expert format the kernels do not cover
+[server] loaded   25.0GiB 10.9s  cuda0=7.0GiB cuda1=7.9GiB ram=10.1GiB
+[server] kv       0.0/0.2GiB cuda1 elastic solo=262144 slots=4 ceiling=28672
+[server] kv       0.4/0.5GiB cuda0 elastic solo=262144 slots=4 ceiling=28672
+[server] slots    slots 4 × up to 262144 ctx, others queue
+[server] weights  loaded, ctx=262144 images=off
+[server] stopping (Ctrl+C again to force)
+[server] stopped

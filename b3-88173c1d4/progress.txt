@@ -1,0 +1,36 @@
+2026-12-10 01:41:38 R1 start a5 (P only)
+2026-12-10 01:44:05 R1 a5 done: rc 0, 0 ERR, one give-back 234/234 MiB at 01:42:24 (bar 223), 0 cache shrinks (m3 0), deep 149.0 vs m3 148.0, short mean 277.9 vs 259.4, shallow round2 maxgap 19.8 s (<30). PASS. NEXT: R4 probe.
+2026-12-10 01:44:18 R4 probe r4p1 reserve 8192 maxctx 262144
+2026-12-10 01:45:24 R4 probe r4p1 at 8192 -> cells fit 11264 (too small). Next probe r4p2 at 7424 (linear guess ~230k cells)
+2026-12-10 01:46:28 r4p2 at 7424 -> cells fit 28672. Next probe r4p3 at 6784 (target ~250k cells)
+2026-12-10 01:47:39 r4p3 at 6784 -> cells fit 216576 (before 340 slots). Plan: room ~212k vs prompts 2x100k + decode 2x8192 -> run r4a with reserve 6800, depth 100000 x2, maxtok 8192
+2026-12-10 01:48:25 TRY 1 r4a (reserve 6800, depth 100000 x2): REJECTED prompts (76k tokens exceed KV room, 255 MiB left above reserve); 0 tokens; pipe batch off 'experts would leave VRAM'. Probe room (216k) is not the in-request room (~50-70k). Next TRY 2 r4b: reserve 6500, depth 90000 x2, maxtok 8192
+2026-12-10 01:49:43 TRY 2 r4b (reserve 6500, depth 90000 x2): ran, 1025 tokens only, pipe batch OFF at start ('experts would leave VRAM (CUDA0)'), no pipelined>0, no give-back. Pipe-on needs room that the KV-room lever removes. Per house rule (2 failed causes) R4 -> blocked; not a third guess. Next: R3.
+=== HANDOFF (context ~91k) at 2026-12-10 ~01:50 ===
+DONE
+- R1 (a5, P only, casea pipe): PASS. rc 0, 0 ERR, no "did not finish", one give-back line 01:42:24 "chain B gave its VRAM" 234 MiB cuda0 / 234 MiB cuda1 (280 MiB reserve; bar 223). 0 expert cache shrinks (Y<X); m3 also 0. deep 149.0 vs m3 148.0 (1.01x). short mean 277.9 (275.6/280.2) vs m3 259.4 (1.07x). Shallow round 2 maxgap 19.8 s (<30 s bar, same as a3); shallow round 2 tok/s 35.8 vs m3 244.2 (reported only; not a bar).
+  Files: a5.*, a5.engine-slice.txt, a5.markers.txt, a5.deep/short/shallow.txt|jsonl
+- R4 probes (not tries): r4p1 reserve 8192 -> cells fit 11264; r4p2 7424 -> 28672; r4p3 6784 -> 216576 (cells fit before 340 slots). Logs r4p*.engine-slice.txt.
+- R4 TRY 1 = r4a (reserve 6800, depth 100000 x2, maxtok 8192): FAILED. Prompts rejected: "prompt (76350 tokens) exceeds the context the KV pool has room for ... 255 MiB left above the reserve". 0 tokens. Probe room (216k) is not in-request room (~50k). Pipe batch off at start ("experts would leave VRAM (CUDA0)"). Files r4a.*.
+- R4 TRY 2 = r4b (reserve 6500, depth 90000 x2, maxtok 8192): FAILED (different cause). Ran, but only 1025 tokens total (6.8 s), "pipe batch: off: experts would leave VRAM (CUDA0)" at 01:48:28, no pipelined>0, no give-back. "cells fit 953600" at 01:48:41 (noisy, not consistent with r4p3).
+  => Per house rule (two failed attempts, different causes) R4 is BLOCKED. Third try NOT run.
+- R3: scripts copied and sed'd into b3-88173c1d4/final/ (run.sh, summary.py, chart.py, multichat_stagger.py, driver.sh, identity.sh). NOT STARTED.
+
+REJECTED / OPEN
+- R4 lever analysis: pipe-on needs VRAM headroom at generate start (chain B warm ~160+198 MiB, experts must stay). Lower reserve (<=4096) gives pipe-on but KV room ~1.19M cells (4 sessions x 262144 = 1.05M max), so KV cannot outgrow it with 2 chats. Reserve 6500-6800 shrinks room but turns pipe off. A workable R4 needs a different lever (e.g. 4 chats so KV exceeds ~1M with pipe on at reserve ~4096-5000, or a lower --max-context with a prompt mix). Owner decision needed; do not guess a third time.
+- R3 driver.sh step 1 runs `cmake --build build -j 12` in basalt-main-new. `ninja -C build -n` shows it would RE-RUN CMAKE (work pending), so running driver.sh as-is could rebuild M (binary e4c59959f) which the owner said not to do without a yes. The copied driver.sh still has that step. Before running R3: remove/skip the build line (line 6-7 of final/driver.sh) or get the owner's yes.
+- Main tree git status clean, HEAD e4c59959f. P tree HEAD 88173c1d4, bin mtime Dec 10 01:39.
+
+NEXT STEPS (for the next agent or owner)
+1. Owner decides R4 lever (see above). Do not run R4 on the same idea.
+2. R3: edit b3-88173c1d4/final/driver.sh to skip the build step (or get owner yes), then run under flock: nohup flock /mnt/ai_models/llm-bench/evals/gpu.lock bash /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/b3-88173c1d4/final/driver.sh > /dev/null 2>&1 &  (driver writes driver.done). Wait with bounded polls. Then compare with final-d092d5cae summary.txt ratios n1/n2/n4/s3 and identity.
+3. Then write RESULTS.md in b3-88173c1d4/.
+
+STATE CARRY: GPUs 0,1 (ai-resources gpus = 0,1); mode away; no servers running (checked pgrep); no ComfyUI started; f2.sh in this folder has F= b3-88173c1d4.
+2026-12-10 02:05:10 R4 r4c queued behind R3 (flock gpu.lock held by driver.sh pid 2374135)
+2026-12-10 02:17:07 R4 r4c (P, reserve 2930, 2 chats, 100 rounds): rc 0, 0 ERR, pipelined>0 in 68 batch lines, tok/s r1 338.6 r50 320.0 r100 380.3. NO CROSSING: 0 'grows', 0 'chain B gave its VRAM' in 100 rounds (only session-turn give-backs of ~6k tokens). Rule: reserve +300 -> rerun P at 3230 next (after r4m). Launched r4m (M, reserve 2930).
+2026-12-10 02:33:11 R4 r4m (M, reserve 2930): rc 0, 0 ERR, tok/s r1 256.6 r50 232.6 r100 425.0; no grows/give-back; pipelined 0 (expected, M has no pipe batch). hashes differ from r4c (first diff: see RESULTS). Rule: P rerun at reserve 3230 (+300), id r4c2.
+2026-12-10 02:36:30 R4 r4c2 (P, reserve 3230): crossing in ROUND 1 at 02:33:35 ('slot 2 grows +80 MiB past 58 MiB free' then 'pipe batch: off: chain B gave its VRAM ... 234 MiB cuda0, 234 MiB cuda1'), immediate path, no expert-cache shrink; pipelined>0 before crossing: 0. Rule: crossing in round 1 -> reserve -150 (3080). Stopping r4c2 by PID (2409859, INT) since the verdict cannot change. Next: r4c3 at 3080 (3rd and last P run).
+2026-12-10 02:36:47 r4c2 stopped by PID (INT) at round 32; client then failed on the stopped server (expected). Another job (n32-88173c1d4/run.sh, not mine) now holds gpu.lock; r4c3 queued behind it.
+2026-12-10 02:38:29 HANDOFF (context ~92k): queued r4c3 (reserve 3080) waiter killed before it started (no serve launched). Not run: r4c3, the 3rd and last P run. Next: run r4c3 at --vram-reserve-mib 3080 (RESULTS.md R4 section) once gpu.lock is free.
+2026-12-10 02:38:35 RESULTS.md R4 section written

@@ -1,0 +1,111 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8080/v1  openai+anthropic  stats http://127.0.0.1:8080/
+[server] Qwen4-35B-A3B  kv=int8 expert-cache=4608 expert-profile=/mnt/ai_models/llm-bench/src/basalt-pr1636/data/profiles/qwen4exp-40x256.prof ctx=262144 reserve=4096MiB max-running=4 spec=8 temp=1.0 top_p=0.95 top_k=20
+[server] engine log: ~/.cache/basalt/2b6e2668d86e1b56/engine.log
+[server] warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+[server] planning weight allocation
+[server] auto     ram-experts=14.7GB pool-affinity=auto pool=7
+[server] ram      floor 4.6 GiB (0.0 file cache) of 19.4 GiB free, 0.0 GiB experts on SSD, RAM copy target 0.0 GiB
+[server] placed   cuda0 9.2GiB 2.8s
+[server] placed   cuda1 10.7GiB 5.9s
+[server] placed   ram 6.9GiB 11.7s
+[server] loaded   26.8GiB 14.6s  cuda0=9.2GiB cuda1=10.7GiB ram=6.9GiB
+[server] kv       0.0/8.1GiB cuda1 elastic solo=262144 slots=4 ceiling=1196544
+[server] kv       0.4/6.0GiB cuda0 elastic solo=262144 slots=4 ceiling=1196544
+[server] slots    slots 4 × up to 262144 ctx, others queue
+[server] weights  loaded, ctx=262144 images=off
+[server] live | s1 tg=1/16 | total 0t/s
+[server] s1 done  pp=5967/0c 1.4s 4140t/s  tg=16 199.0t/s acc=83% dl=3.2  ttft=1.5s  end=length  hit=100.0%  pcie=0.0%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] s2 done  pp=6321/0c 1.3s 4808t/s  tg=16 223.2t/s acc=85% dl=3.2  ttft=1.3s  end=length  hit=100.0%  pcie=0.0%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=73/1024 104.3t/s | s4 tg=80/1024 114.3t/s | total 219t/s
+[server] live | s3 tg=325/1024 119.4t/s | s4 tg=326/1024 119.8t/s | total 239t/s
+[server] s3 done  pp=6014/5963c 0.1s  tg=510 117.1t/s acc=90% dl=2.4  ttft=0.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] s4 done  pp=6368/6317c 0.1s  tg=548 124.2t/s acc=67% dl=2.4  ttft=0.3s  end=stop  hit=100.0%  pcie=0.0%
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=59/1024 | s4 tg=61/1024 80.1t/s | total 80t/s
+[server] live | s3 tg=286/1024 114.7t/s | s4 tg=282/1024 101.6t/s | total 216t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=519/1024 115.3t/s | s4 tg=517/1024 108.1t/s | total 223t/s
+[server] live | s3 tg=742/1024 113.8t/s | s4 tg=829/1024 121.9t/s | total 236t/s
+[server] s4 done  pp=6720/6364c 0.2s  tg=1024 118.6t/s acc=71% dl=2.3  ttft=0.3s  end=length  hit=99.9%  pcie=0.0%
+[server] live | s3 tg=980/1024 114.9t/s | total 115t/s
+[server] s3 done  pp=6422/6010c 0.2s  tg=1001 113.8t/s acc=60% dl=2.1  ttft=0.5s  end=stop  hit=99.9%  pcie=0.0%
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=202/1024 141.1t/s | s4 tg=172/1024 120.1t/s | total 261t/s
+[server] live | s3 tg=470/1024 136.6t/s | s4 tg=415/1024 120.6t/s | total 257t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=706/1024 129.2t/s | s4 tg=662/1024 121.2t/s | total 250t/s
+[server] s3 done  pp=6940/6418c 0.3s 1849t/s  tg=813 121.2t/s acc=61% dl=2.5  ttft=0.6s  end=stop  hit=100.0%  pcie=0.0%
+[server] s4 done  pp=7262/6716c 0.3s 1848t/s  tg=893 118.8t/s acc=60% dl=2.2  ttft=0.6s  end=stop  hit=100.0%  pcie=0.0%
+[server] s1 read  pp=80384/199832 11666t/s 7s
+12-10 01:28:05 basalt: warning: RAM low: 2013 MiB free < 2048 MiB guard
+[server] s1 read  pp=160768/199832 13278t/s 12s
+12-10 01:28:08 basalt: warning: RAM low: 2038 MiB free < 2048 MiB guard
+12-10 01:28:08 basalt: warning: RAM low: 2029 MiB free < 2048 MiB guard
+12-10 01:28:09 basalt: warning: RAM low: 1972 MiB free < 2048 MiB guard
+12-10 01:28:10 basalt: warning: RAM low: 1981 MiB free < 2048 MiB guard
+12-10 01:28:10 basalt: warning: RAM low: 2044 MiB free < 2048 MiB guard
+[server] s1 read  pp=199818/199832 11671t/s 17s
+12-10 01:28:11 basalt: warning: RAM low: 1975 MiB free < 2048 MiB guard
+[server] s1 done  pp=199832/0c 17.2s 11613t/s  tg=16 108.4t/s acc=79% dl=2.7  ttft=17.5s  end=length  hit=99.2%  pcie=0.2%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+12-10 01:28:13 basalt: warning: RAM low: 2026 MiB free < 2048 MiB guard
+12-10 01:28:15 basalt: warning: RAM low: 2021 MiB free < 2048 MiB guard
+[server] s2 read  pp=66048/230610 10300t/s 7s
+[server] s2 read  pp=165120/230610 12842t/s 13s
+[server] s2 read  pp=230588/230610 12481t/s 19s
+[server] live | s2 tg=1/16 | total 0t/s
+[server] s2 done  pp=230610/0c 20.0s 11557t/s  tg=16 87.1t/s acc=79% dl=3.2  ttft=20.2s  end=length  hit=97.5%  pcie=1.1%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=82/1024 48.2t/s | s2 tg=75/1024 64.5t/s | total 113t/s
+[server] live | s1 tg=225/1024 60.7t/s | s2 tg=229/1024 72.2t/s | total 133t/s
+[server] live | s1 tg=405/1024 70.5t/s | s2 tg=389/1024 74.7t/s | total 145t/s
+12-10 01:28:38 basalt: warning: RAM low: 2022 MiB free < 2048 MiB guard
+12-10 01:28:39 basalt: warning: RAM low: 2014 MiB free < 2048 MiB guard
+[server] thinking budget reached (496 tokens), wrapping up
+12-10 01:28:40 basalt: warning: RAM low: 2016 MiB free < 2048 MiB guard
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s1 tg=523/1024 67.1t/s | s2 tg=512/1024 70.6t/s | total 138t/s
+[server] s2 done  pp=230657/230606c 0.4s  tg=633 73.0t/s acc=66% dl=2.0  ttft=0.8s  end=stop  hit=99.3%  pcie=0.2%
+[server] live | s1 tg=697/1024 71.1t/s | total 71t/s
+[server] s1 done  pp=199879/199828c 0.2s  tg=898 81.1t/s acc=62% dl=2.3  ttft=0.3s  end=stop  hit=99.1%  pcie=0.3%
+[server] s3 done  pp=5967/5945c 0.2s  tg=16 165.8t/s acc=86% dl=3.2  ttft=0.2s  end=length  hit=99.1%  pcie=0.3%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] s1 done  pp=6321/6299c 0.2s  tg=16 124.6t/s acc=100% dl=4.0  ttft=0.2s  end=length  hit=99.4%  pcie=0.1%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] thinking budget 112 tokens, output cap 256 (answer-room auto)
+[server] thinking budget 112 tokens, output cap 256 (answer-room auto)
+12-10 01:28:46 basalt: warning: RAM low: 2035 MiB free < 2048 MiB guard
+[server] live | s3 tg=38/256 57.3t/s | s4 tg=43/256 | total 57t/s
+12-10 01:28:47 basalt: warning: RAM low: 2041 MiB free < 2048 MiB guard
+[server] thinking budget reached (112 tokens), wrapping up
+[server] thinking budget reached (112 tokens), wrapping up
+12-10 01:28:47 basalt: warning: RAM low: 2031 MiB free < 2048 MiB guard
+[server] live | s3 tg=240/256 88.8t/s | s4 tg=222/256 88.6t/s | total 177t/s
+[server] s3 done  pp=6014/5963c 0.3s  tg=256 86.2t/s acc=54% dl=2.3  ttft=0.4s  end=length  hit=99.1%  pcie=0.3%
+[server] s4 done  pp=6368/6317c 0.2s  tg=256 87.8t/s acc=65% dl=2.1  ttft=0.5s  end=length  hit=99.1%  pcie=0.3%
+[server] thinking budget 112 tokens, output cap 256 (answer-room auto)
+[server] thinking budget 112 tokens, output cap 256 (answer-room auto)
+12-10 01:28:49 basalt: warning: RAM low: 2021 MiB free < 2048 MiB guard
+12-10 01:28:50 basalt: warning: RAM low: 2004 MiB free < 2048 MiB guard
+[server] live | s3 tg=39/256 38.1t/s | s4 tg=45/256 66.4t/s | total 104t/s
+12-10 01:28:52 basalt: warning: RAM low: 2044 MiB free < 2048 MiB guard
+[server] thinking budget reached (112 tokens), wrapping up
+[server] thinking budget reached (112 tokens), wrapping up
+12-10 01:28:52 basalt: warning: RAM low: 2031 MiB free < 2048 MiB guard
+[server] live | s3 tg=218/256 70.0t/s | s4 tg=180/256 65.0t/s | total 135t/s
+[server] s3 done  pp=6169/6010c 1.2s  tg=256 68.9t/s acc=78% dl=2.5  ttft=1.2s  end=length  hit=98.8%  pcie=0.5%
+[server] s4 done  pp=6523/6364c 0.3s  tg=256 71.4t/s acc=67% dl=2.2  ttft=1.5s  end=length  hit=98.9%  pcie=0.5%
+12-10 01:28:54 basalt: warning: RAM low: 2038 MiB free < 2048 MiB guard
+[server] stopping (Ctrl+C again to force)
+[server] stopped

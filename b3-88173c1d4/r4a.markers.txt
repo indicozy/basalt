@@ -1,0 +1,5 @@
+12-10 01:47:42 basalt generate: pipe batch: off: experts would leave VRAM (CUDA0)
+12-10 01:47:42 basalt generate: elastic KV: 4096 cells backed per session, the other 5.96 GiB of KV are the expert cache's last 3615 slots until a request needs them
+12-10 01:47:42 basalt generate: expert cache 3647 slots, 6.01 GiB of VRAM; policy is
+12-10 01:47:42 basalt generate: layer split: CUDA1 runs layers 18-39, expert cache 4305 slots (7.10 GiB), 4305 of its 5632 profiled pairs; slot 0 verified
+12-10 01:47:55 basalt serve: elastic KV: about 49152 cells fit in the 4 sessions (1048576 at full context) before the expert cache reaches the 0 slots (all cards) a prompt chunk needs

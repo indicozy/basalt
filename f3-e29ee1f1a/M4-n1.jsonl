@@ -1,0 +1,6 @@
+{"label": "M4-n1", "n": 1, "i": 0, "round": 1, "tokens": 608, "usage_tokens": true, "ttft": 0.1609, "t_first": 139988.905890287, "t_end": 139992.031091966, "sha256": "cb1249aa73486eff31419ec5084b9ad78450593ca971062c74e8932c6298b877", "tps": 194.227}
+{"label": "M4-n1", "n": 1, "round": 1, "agg": true, "tokens": 608, "span": 3.1252, "agg_tps": 194.547}
+{"label": "M4-n1", "n": 1, "i": 0, "round": 2, "tokens": 1024, "usage_tokens": true, "ttft": 0.2584, "t_first": 139992.290339497, "t_end": 139997.542488958, "sha256": "f4840bdb19a2788a0edb49c6f8daca173fd0eba8f6ce4e26c144ec777e646595", "tps": 194.777}
+{"label": "M4-n1", "n": 1, "round": 2, "agg": true, "tokens": 1024, "span": 5.2521, "agg_tps": 194.968}
+{"label": "M4-n1", "n": 1, "i": 0, "round": 3, "tokens": 794, "usage_tokens": true, "ttft": 0.3218, "t_first": 139997.865032213, "t_end": 140001.689420883, "sha256": "1315a6c0d98392c2cd6171ae578dbf30ebece493709d77e665ee880dee756940", "tps": 207.353}
+{"label": "M4-n1", "n": 1, "round": 3, "agg": true, "tokens": 794, "span": 3.8244, "agg_tps": 207.615}

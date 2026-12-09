@@ -1,0 +1,57 @@
+B1 progress (blocker B1 (a)/(b), P = d092d5cae, M = e4c59959f). Written at handoff, ~90k context.
+
+DONE
+- Read review recipes (1636-final-review-fable.md lines 19-50), f2.sh, f2-e29ee1f1a progress.txt/RESULTS.md.
+- Copied the driver to ./f2.sh (F= this folder). Added `casea ID BIN CWD MODE` (MODE pipe|timed): serve at
+  --max-context 262144 (no reserve), 2 shallow chats (depth 8000, 40 rounds) in background, wait for `pipelined [1-9]`
+  in the engine log (pipe) or 90 s (timed), then 2 deep chats (depth 254000, 1 round), then kill shallow, then a short
+  round (2 x 256 tokens, label ID-r). Stops by PID. Done-file ID.done.
+- ./mc_gap.py = harness client copy + per-row `maxgap` (largest gap between content chunks after first token).
+- Probes (load only, --max-context 262144): p8 --vram-reserve-mib 4096: chain B ON, ceiling 1196544 cells (> 1048576 full).
+  p9 --vram-reserve-mib 5120: chain B OFF at load ('experts would leave VRAM (CUDA0)'), ceiling 1152000.
+- a1 (P, casea pipe, no reserve): rc 0, server stopped by PID, 0 ERR, 0 'did not finish'.
+  GATE ORDER (engine.log, a1.engine-slice.txt):
+    00:32:46 'pipe batch: on (verifier -1 of A0 A1 B0 B1, rows 0)'   (pipelined>0 seen at 00:32:53, wait 4 polls)
+    00:33:11 'elastic KV: slot 1 grows +1520 MiB past 1084 MiB free ...; taking the cache's tail toward its 340-slot floor'
+             then 'the expert cache 5632 -> 5374 slots' (literal 'taking the cache's tail' IS present here)
+    00:33:31 'verify: layers [18, 40) have experts out of VRAM' and 'pipe batch: off: experts are out of VRAM'
+  Deep chats: warm ttft 17.5 s / 19.9 s; round 1 complete (790 and 692 tokens), 131.5 agg tok/s.
+  Short round a1-r: 2 rounds complete (256 tokens each). NO 'pipe batch: on' after the off, and no cache regrow
+  ('expert cache 4608 -> 4608' only). So `on` did NOT return within the short round.
+  Shallow: round 1 complete (829, 926 tokens, 311 agg tok/s). Round 2 was CUT BY MY KILL at deep end: server log shows
+  shallow round 2 with ttft 17.6 s and 16-19 tok/s during the deep window, end=cancelled. So shallow round 2 is NOT a
+  complete reply and its maxgap is not recorded. This is a flaw in my case design (kill instead of completing), not a
+  server result.
+
+REJECTED / NOT NEEDED
+- Changing flags (max-running, reserve) for (a): not needed. The a1 run with the unchanged flags already reaches
+  on -> X->Y -> off (advisor review agreed: the ceiling line is the cache floor, not the eviction start).
+- The old one-card probe (oc-m/oc-p) stays out of scope; it used --gpu-mode split and died at start.
+
+IN FLIGHT: nothing. No server or client process running (checked with pgrep at handoff).
+
+NEXT STEPS (exact)
+1. Fix casea in ./f2.sh: do NOT kill the shallow client. Use --rounds 3 for shallow (so it finishes), and
+   `wait $SH` with a timeout (e.g. `timeout 600 tail --pid` or poll `kill -0 $SH` for 8 x 30 s per call, then kill
+   only if still alive and record 'SHALLOW KILLED' in f2.log). Keep done-file and stop-by-PID.
+2. Rerun P: `flock /mnt/ai_models/llm-bench/evals/gpu.lock bash ./f2.sh casea a2 <P bin> <P tree> pipe` in background,
+   done-file a2.x; poll in foreground (<= 4 min per call). Expect the same on -> X->Y -> off order with complete
+   shallow rounds and maxgap per row (check every maxgap < 30 s, and the first-token ttft of the deep read separately).
+3. Run M the same way: `casea m1 <M bin> <M tree> timed` (main will not print pipelined; the deep start is at 90 s).
+   Compare tok/s from the *.jsonl agg lines (round agg_tps) for shallow and deep.
+4. Write RESULTS.md (cases, PASS/FAIL per criteria, gate lines with timestamps, whether `on` returned: a1 says NO).
+5. (b) only if time: a case with `--vram-reserve-mib 4096` (chain on at load per p8). 5120 and up is off at load
+   (p9), so the 4096 point is the only reserve in the window that starts with chain on. Two tries max. If no
+   pipelined>0 before the first X->Y, or eviction does not happen, mark (b) 'not covered'.
+6. Clean up: none of the a1 files need deleting (they are the evidence). Remove nothing in /tmp. No commits, no pushes.
+
+STATE TO CARRY VERBATIM
+- P: /mnt/ai_models/llm-bench/src/basalt-pr1636/bin/basalt (d092d5cae). M: /mnt/ai_models/llm-bench/src/basalt-main-new/bin/basalt (e4c59959f).
+- Driver: /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/b1-d092d5cae/f2.sh. Flags: --gpu 0,1 --gpu-mode split
+  --kv int8 --max-running 4 --expert-cache 4608 (+ --max-context 262144 in casea). Env: CUDA_DEVICE_ORDER=PCI_BUS_ID.
+- Lock: /mnt/ai_models/llm-bench/evals/gpu.lock. ai-resources at handoff: gpus 0,1; cpus 0-19; prefix 'ai-run nice -n 19'; mode away.
+- Do not change power or desk mode; never start ComfyUI.
+- 2026-12-10 00:35:27 f2.sh casea patched: shallow --rounds 3, no kill at deep end (waits up to 20 min, then 'SHALLOW KILLED' logged).
+- 2026-12-10 00:35:30 a2 (P, pipe) launched in background; done-file a2.x
+- 2026-12-10 00:36:04 RB findings: regrow literal count 0 in a1; on-condition = pipe_experts_home (kv.cpp:649) checked at round_begin (batch.cpp:156-176); cache regrow only via regrow_due_ (slots.cpp:136/154 -> room_take slots.cpp:158, batch.cpp:75). Idle slot0 conv of 199847 tokens stays VRAM (session_engine.cpp:412-430, batch_round.cpp:515-516). drop_slot->kv_trim(0) (batch_round.cpp:527) sets regrow_due_ (slots.cpp:154).
+- 2026-12-10 00:37:57 HANDOFF written: progress-handoff.txt (a2 PASS; M and (b) not run).

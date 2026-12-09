@@ -1,0 +1,10 @@
+{"label": "e1", "n": 4, "i": 0, "round": 1, "tokens": 753, "usage_tokens": true, "ttft": 1.1937, "t_first": 138565.115428775, "t_end": 138600.909482745, "sha256": "94ff0c03228a68550105a8a167c388a3a3e4cc2dcd00afb0387c13f0dbf84b7b", "tps": 21.009}
+{"label": "e1", "n": 4, "i": 1, "round": 1, "tokens": 705, "usage_tokens": true, "ttft": 2.4149, "t_first": 138566.340138306, "t_end": 138598.942937695, "sha256": "7301b67b2cb52a9eb1c71532b3b522e5d0804af8cf580a43015883e7ad98af53", "tps": 21.593}
+{"label": "e1", "n": 4, "i": 2, "round": 1, "tokens": 682, "usage_tokens": true, "ttft": 2.4168, "t_first": 138566.340231715, "t_end": 138598.730838777, "sha256": "da32c6d1f20e5b3bc0d1302470b49851d2da7a9473bf8781c8f060804ab218f2", "tps": 21.025}
+{"label": "e1", "n": 4, "i": 3, "round": 1, "tokens": 903, "usage_tokens": true, "ttft": 2.4201, "t_first": 138566.340204794, "t_end": 138602.761081068, "sha256": "6ada163e51be6ad9eeb9fc3ac050e35c8107c2b02ca738b4653e9d89db860b4e", "tps": 24.766}
+{"label": "e1", "n": 4, "round": 1, "agg": true, "tokens": 3043, "span": 37.6457, "agg_tps": 80.833}
+{"label": "e1", "n": 4, "i": 0, "round": 2, "tokens": 850, "usage_tokens": true, "ttft": 5.1515, "t_first": 138607.915818598, "t_end": 138649.900342875, "sha256": "394f17e252fe280d9652ba814a8cdf213e52fc95bd9acde563a40fdf311a3f60", "tps": 20.222}
+{"label": "e1", "n": 4, "i": 1, "round": 2, "tokens": 948, "usage_tokens": true, "ttft": 5.2718, "t_first": 138608.038530132, "t_end": 138653.059305143, "sha256": "ba3901feef44fd014a1d23eb52bd911002e4c38c72ea410f75c8565e29abe9b6", "tps": 21.035}
+{"label": "e1", "n": 4, "i": 2, "round": 2, "tokens": 975, "usage_tokens": true, "ttft": 1.2825, "t_first": 138604.047982767, "t_end": 138653.442681138, "sha256": "dde2447d0c85868c4ba9dc8bc20cedc86efc3afec476220bcbca8cc3b4d51cac", "tps": 19.719}
+{"label": "e1", "n": 4, "i": 3, "round": 2, "tokens": 1024, "usage_tokens": true, "ttft": 5.2754, "t_first": 138608.038452508, "t_end": 138655.140039171, "sha256": "0f8d9d197fd5522b0dce40c2dedc0b7a8cf248c70fb28dcc8f7b4a8d65649f7d", "tps": 21.719}
+{"label": "e1", "n": 4, "round": 2, "agg": true, "tokens": 3797, "span": 51.0921, "agg_tps": 74.317}

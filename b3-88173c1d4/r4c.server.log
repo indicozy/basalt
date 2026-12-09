@@ -1,0 +1,671 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8080/v1  openai+anthropic  stats http://127.0.0.1:8080/
+[server] Qwen4-35B-A3B  kv=int8 expert-cache=4608 expert-profile=/mnt/ai_models/llm-bench/src/basalt-pr1636/data/profiles/qwen4exp-40x256.prof ctx=262144 reserve=2930MiB max-running=4 spec=8 temp=1.0 top_p=0.95 top_k=20
+[server] engine log: ~/.cache/basalt/2b6e2668d86e1b56/engine.log
+[server] warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+[server] planning weight allocation
+[server] auto     ram-experts=14.7GB pool-affinity=auto pool=7
+[server] ram      floor 4.6 GiB (0.0 file cache) of 19.7 GiB free, 0.0 GiB experts on SSD, RAM copy target 0.0 GiB
+[server] placed   cuda0 9.2GiB 2.8s
+[server] placed   cuda1 10.7GiB 6.2s
+[server] placed   ram 6.9GiB 14.1s
+[server] loading model weights [========================]  26.8/26.8 GiB  1991 MB/s
+[server] loaded   26.8GiB 16.6s  cuda0=9.2GiB cuda1=10.7GiB ram=6.9GiB
+[server] kv       0.0/8.9GiB cuda1 elastic solo=262144 slots=4 ceiling=1310720
+[server] kv       0.4/6.5GiB cuda0 elastic solo=262144 slots=4 ceiling=1310720
+[server] slots    slots 4 × up to 262144 ctx, others queue
+[server] weights  loaded, ctx=262144 images=off
+[server] live | s1 tg=1/16 | total 0t/s
+[server] s1 done  pp=5967/0c 1.5s 3926t/s  tg=16 250.0t/s acc=83% dl=3.2  ttft=1.5s  end=length
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] s2 done  pp=6321/0c 1.3s 4877t/s  tg=16 251.6t/s acc=85% dl=3.2  ttft=1.3s  end=length
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=122/1024 142.4t/s | s4 tg=115/1024 163.3t/s | total 306t/s
+[server] live | s3 tg=472/1024 164.3t/s | s4 tg=437/1024 160.6t/s | total 325t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=861/1024 176.1t/s | s4 tg=795/1024 167.8t/s | total 344t/s
+[server] s4 done  pp=6014/5963c 0.1s  tg=829 166.8t/s acc=73% dl=2.5  ttft=0.3s  end=stop
+[server] s3 done  pp=6368/6317c 0.1s  tg=926 179.5t/s acc=66% dl=2.8  ttft=0.1s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=294/1024 194.0t/s | s4 tg=220/1024 145.8t/s | total 340t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=706/1024 199.9t/s | s4 tg=496/1024 140.7t/s | total 341t/s
+[server] s3 done  pp=6850/6364c 0.3s  tg=1024 187.1t/s acc=71% dl=2.8  ttft=0.5s  end=length
+[server] live | s4 tg=821/1024 147.2t/s | total 147t/s
+[server] s4 done  pp=6357/6010c 0.2s  tg=890 143.5t/s acc=66% dl=2.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=299/1024 205.8t/s | s4 tg=236/1024 163.2t/s | total 369t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=656/1024 189.5t/s | s4 tg=555/1024 160.7t/s | total 350t/s
+[server] s3 done  pp=7392/6846c 0.3s 1918t/s  tg=884 172.0t/s acc=66% dl=2.7  ttft=0.6s  end=stop
+[server] s4 done  pp=6837/6353c 0.3s  tg=855 154.7t/s acc=59% dl=2.2  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=86/1024 165.6t/s | s2 tg=95/1024 180.6t/s | total 346t/s
+[server] live | s3 tg=476/1024 187.6t/s | s4 tg=471/1024 186.1t/s | total 374t/s
+[server] s4 done  pp=7202/6833c 0.2s  tg=558 165.1t/s acc=65% dl=2.8  ttft=0.5s  end=stop
+[server] s3 done  pp=7786/7388c 0.2s  tg=657 187.2t/s acc=64% dl=2.9  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=91/1024 | s3 tg=72/1024 | total 0t/s
+[server] live | s3 tg=481/1024 195.6t/s | s4 tg=402/1024 163.9t/s | total 360t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=861/1024 192.7t/s | s4 tg=720/1024 161.4t/s | total 354t/s
+[server] s3 done  pp=8358/7782c 0.3s 1971t/s  tg=973 176.7t/s acc=76% dl=2.8  ttft=0.6s  end=stop
+[server] s4 done  pp=7624/7198c 0.2s  tg=969 166.3t/s acc=68% dl=2.5  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=75/1024 | s4 tg=77/1024 | total 0t/s
+[server] live | s3 tg=404/1024 162.6t/s | s4 tg=366/1024 147.7t/s | total 310t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=781/1024 173.5t/s | s4 tg=689/1024 153.3t/s | total 327t/s
+[server] s3 done  pp=8842/8354c 0.3s  tg=880 161.2t/s acc=63% dl=2.5  ttft=0.5s  end=stop
+[server] s4 done  pp=8104/7620c 0.3s  tg=884 155.5t/s acc=68% dl=2.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=68/1024 131.6t/s | s4 tg=77/1024 151.1t/s | total 283t/s
+[server] live | s3 tg=409/1024 161.1t/s | s4 tg=496/1024 195.9t/s | total 357t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] s4 done  pp=8502/8100c 0.2s  tg=775 170.2t/s acc=62% dl=2.7  ttft=0.5s  end=stop
+[server] live | s3 tg=720/1024 158.1t/s | total 158t/s
+[server] s3 done  pp=9236/8838c 0.2s  tg=761 158.9t/s acc=64% dl=2.4  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=278/1024 177.9t/s | s4 tg=281/1024 180.9t/s | total 359t/s
+[server] s3 done  pp=9543/9232c 0.2s  tg=456 186.4t/s acc=72% dl=2.9  ttft=0.4s  end=stop
+[server] s4 done  pp=8789/8498c 0.2s  tg=479 168.9t/s acc=71% dl=2.8  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=86/1024 157.0t/s | s4 tg=88/1024 163.4t/s | total 320t/s
+[server] s4 done  pp=9111/8785c 0.2s  tg=410 213.9t/s acc=80% dl=4.0  ttft=0.5s  end=stop
+[server] s3 done  pp=9827/9539c 0.2s  tg=566 243.5t/s acc=85% dl=4.1  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=78/1024 | s4 tg=96/1024 | total 0t/s
+[server] live | s3 tg=495/1024 198.4t/s | s4 tg=412/1024 165.7t/s | total 364t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=782/1024 173.4t/s | s4 tg=781/1024 173.5t/s | total 347t/s
+[server] s4 done  pp=9450/9107c 0.2s  tg=880 162.0t/s acc=64% dl=2.6  ttft=0.5s  end=stop
+[server] s3 done  pp=10336/9823c 0.3s 1919t/s  tg=895 170.7t/s acc=61% dl=2.6  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=233/1024 162.7t/s | s4 tg=296/1024 208.0t/s | total 371t/s
+[server] s4 done  pp=9847/9446c 0.2s  tg=468 207.6t/s acc=75% dl=3.9  ttft=0.6s  end=stop
+[server] live | s3 tg=597/1024 173.0t/s | total 173t/s
+[server] s3 done  pp=10974/10332c 0.3s 2069t/s  tg=742 175.6t/s acc=65% dl=2.5  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=388/1024 254.0t/s | s4 tg=397/1024 261.6t/s | total 516t/s
+[server] s4 done  pp=10208/9843c 0.2s  tg=478 271.0t/s acc=85% dl=4.9  ttft=0.5s  end=stop
+[server] s3 done  pp=11362/10970c 0.2s  tg=652 265.1t/s acc=96% dl=5.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=182/1024 126.0t/s | s4 tg=352/1024 245.2t/s | total 371t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] s4 done  pp=10625/10204c 0.2s  tg=969 269.8t/s acc=93% dl=5.3  ttft=0.6s  end=stop
+[server] live | s3 tg=453/1024 130.9t/s | total 131t/s
+[server] s3 done  pp=11923/11358c 0.3s 1932t/s  tg=633 147.2t/s acc=72% dl=2.5  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=210/1024 139.2t/s | s4 tg=341/1024 227.5t/s | total 367t/s
+[server] s4 done  pp=11105/10621c 0.3s  tg=466 241.8t/s acc=77% dl=3.8  ttft=0.5s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=528/1024 150.3t/s | total 150t/s
+[server] s3 done  pp=12252/11919c 0.2s  tg=854 153.0t/s acc=61% dl=2.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=76/1024 149.3t/s | s4 tg=100/1024 | total 149t/s
+[server] s4 done  pp=11489/11101c 0.2s  tg=564 211.8t/s acc=97% dl=3.7  ttft=0.5s  end=stop
+[server] live | s3 tg=403/1024 158.9t/s | total 159t/s
+[server] s3 done  pp=12620/12248c 0.2s  tg=538 168.1t/s acc=47% dl=2.6  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] s3 done  pp=12915/12616c 0.2s  tg=307 275.6t/s acc=95% dl=6.3  ttft=0.4s  end=stop
+[server] live | s4 tg=300/1024 190.8t/s | total 191t/s
+[server] s4 done  pp=11767/11485c 0.2s  tg=404 214.0t/s acc=73% dl=3.7  ttft=0.4s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] s4 done  pp=12087/11763c 0.2s  tg=370 264.7t/s acc=91% dl=5.4  ttft=0.5s  end=stop
+[server] s3 done  pp=13199/12911c 0.2s  tg=507 293.3t/s acc=79% dl=6.8  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=90/1024 | s3 tg=103/1024 | total 0t/s
+[server] live | s3 tg=513/1024 204.7t/s | s4 tg=490/1024 196.3t/s | total 401t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=872/1024 192.5t/s | s4 tg=804/1024 177.8t/s | total 370t/s
+[server] s4 done  pp=12426/12083c 0.2s  tg=852 174.4t/s acc=61% dl=2.8  ttft=0.5s  end=stop
+[server] s3 done  pp=13709/13195c 0.3s 1912t/s  tg=1005 185.1t/s acc=66% dl=3.1  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=253/1024 151.9t/s | s4 tg=221/1024 157.7t/s | total 310t/s
+[server] s4 done  pp=12795/12422c 0.2s  tg=627 226.1t/s acc=91% dl=3.7  ttft=0.6s  end=stop
+[server] live | s3 tg=536/1024 145.7t/s | total 146t/s
+[server] s3 done  pp=14377/13705c 0.3s 2118t/s  tg=601 150.8t/s acc=61% dl=2.4  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=497/1024 323.7t/s | s4 tg=415/1024 272.0t/s | total 596t/s
+[server] s3 done  pp=14736/14373c 0.2s  tg=572 296.6t/s acc=92% dl=6.7  ttft=0.5s  end=stop
+[server] s4 done  pp=13156/12791c 0.2s  tg=505 277.8t/s acc=64% dl=5.6  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=306/1024 210.0t/s | s4 tg=319/1024 220.2t/s | total 430t/s
+[server] s3 done  pp=15297/14732c 0.3s 1947t/s  tg=411 195.3t/s acc=76% dl=3.7  ttft=0.6s  end=stop
+[server] s4 done  pp=13573/13152c 0.2s  tg=576 273.2t/s acc=100% dl=4.7  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=274/1024 182.7t/s | s4 tg=219/1024 146.9t/s | total 330t/s
+[server] s3 done  pp=15635/15293c 0.2s  tg=555 223.6t/s acc=91% dl=3.5  ttft=0.5s  end=stop
+[server] live | s4 tg=600/1024 171.1t/s | total 171t/s
+[server] s4 done  pp=14051/13569c 0.3s  tg=628 160.6t/s acc=76% dl=2.6  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] s4 done  pp=14341/14047c 0.2s  tg=370 300.7t/s acc=90% dl=5.1  ttft=0.5s  end=stop
+[server] live | s3 tg=331/1024 216.1t/s | total 216t/s
+[server] s3 done  pp=16008/15631c 0.2s  tg=425 185.3t/s acc=73% dl=3.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] s3 done  pp=16319/16004c 0.2s  tg=334 258.4t/s acc=89% dl=5.7  ttft=0.5s  end=stop
+[server] live | s4 tg=256/1024 163.3t/s | total 163t/s
+[server] s4 done  pp=14619/14337c 0.2s  tg=628 202.0t/s acc=71% dl=3.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=167/1024 311.0t/s | s4 tg=60/1024 113.7t/s | total 425t/s
+[server] s3 done  pp=16603/16315c 0.2s  tg=521 293.4t/s acc=82% dl=6.9  ttft=0.5s  end=stop
+[server] s4 done  pp=14973/14615c 0.2s  tg=392 238.7t/s acc=90% dl=4.9  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=117/1024 | s4 tg=106/1024 | total 0t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=512/1024 204.7t/s | s4 tg=468/1024 187.8t/s | total 392t/s
+[server] s4 done  pp=15312/14969c 0.2s  tg=579 164.1t/s acc=57% dl=2.8  ttft=0.5s  end=stop
+[server] live | s3 tg=1023/1024 224.3t/s | total 224t/s
+[server] s3 done  pp=17113/16599c 0.3s 1910t/s  tg=1024 212.6t/s acc=77% dl=3.6  ttft=0.5s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=214/1024 125.7t/s | s4 tg=238/1024 165.4t/s | total 291t/s
+[server] s4 done  pp=15685/15308c 0.2s  tg=690 208.7t/s acc=86% dl=3.3  ttft=0.6s  end=stop
+[server] live | s3 tg=591/1024 158.6t/s | total 159t/s
+[server] s3 done  pp=17655/17109c 0.3s 1898t/s  tg=731 163.9t/s acc=63% dl=2.7  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] s4 done  pp=16040/15681c 0.2s  tg=436 307.3t/s acc=94% dl=6.2  ttft=0.5s  end=stop
+[server] live | s3 tg=463/1024 310.0t/s | total 310t/s
+[server] s3 done  pp=18096/17651c 0.3s  tg=582 284.5t/s acc=100% dl=6.4  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=382/1024 270.3t/s | s4 tg=191/1024 109.8t/s | total 380t/s
+[server] s3 done  pp=18657/18092c 0.3s 1932t/s  tg=470 234.1t/s acc=79% dl=3.9  ttft=0.6s  end=stop
+[server] live | s4 tg=616/1024 164.0t/s | total 164t/s
+[server] s4 done  pp=16457/16036c 0.2s  tg=641 163.6t/s acc=67% dl=2.8  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=215/1024 142.1t/s | s4 tg=391/1024 260.1t/s | total 402t/s
+[server] s4 done  pp=16778/16453c 0.2s  tg=398 221.3t/s acc=87% dl=4.2  ttft=0.5s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=618/1024 175.1t/s | total 175t/s
+[server] s3 done  pp=19095/18653c 0.3s  tg=916 185.8t/s acc=65% dl=2.7  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=88/1024 171.0t/s | s4 tg=95/1024 188.1t/s | total 359t/s
+[server] s4 done  pp=17066/16774c 0.2s  tg=463 208.2t/s acc=83% dl=4.1  ttft=0.5s  end=stop
+[server] s3 done  pp=19525/19091c 0.2s  tg=485 202.1t/s acc=79% dl=3.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=141/1024 262.1t/s | s4 tg=68/1024 128.6t/s | total 391t/s
+[server] s3 done  pp=19871/19521c 0.2s  tg=336 314.0t/s acc=88% dl=5.9  ttft=0.5s  end=stop
+[server] s4 done  pp=17344/17062c 0.2s  tg=453 206.0t/s acc=84% dl=4.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=154/1024 286.3t/s | s2 tg=123/1024 232.6t/s | total 519t/s
+[server] s4 done  pp=17698/17340c 0.2s  tg=356 292.0t/s acc=93% dl=6.0  ttft=0.5s  end=stop
+[server] s3 done  pp=20155/19867c 0.2s  tg=511 293.3t/s acc=100% dl=6.9  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=368/1024 247.0t/s | s4 tg=272/1024 183.7t/s | total 431t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=668/1024 191.1t/s | s4 tg=662/1024 189.9t/s | total 381t/s
+[server] s3 done  pp=20665/20151c 0.3s 1909t/s  tg=758 172.6t/s acc=59% dl=2.9  ttft=0.5s  end=stop
+[server] s4 done  pp=18037/17694c 0.2s  tg=957 181.6t/s acc=67% dl=2.7  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=70/1024 | s4 tg=53/1024 | total 0t/s
+[server] live | s3 tg=415/1024 171.5t/s | s4 tg=538/1024 223.1t/s | total 395t/s
+[server] s4 done  pp=18511/18033c 0.3s  tg=618 211.7t/s acc=89% dl=4.0  ttft=0.6s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=812/1024 182.7t/s | total 183t/s
+[server] s3 done  pp=21288/20661c 0.3s 2036t/s  tg=892 181.4t/s acc=66% dl=2.7  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=482/1024 320.7t/s | s4 tg=350/1024 231.6t/s | total 552t/s
+[server] s3 done  pp=21690/21284c 0.2s  tg=577 285.9t/s acc=94% dl=6.6  ttft=0.5s  end=stop
+[server] s4 done  pp=18867/18507c 0.2s  tg=532 253.4t/s acc=80% dl=5.0  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=413/1024 285.3t/s | s4 tg=209/1024 145.4t/s | total 431t/s
+[server] s3 done  pp=22251/21686c 0.3s 1926t/s  tg=439 282.4t/s acc=87% dl=4.9  ttft=0.6s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s4 tg=626/1024 181.6t/s | total 182t/s
+[server] s4 done  pp=19320/18863c 0.3s  tg=1024 178.8t/s acc=69% dl=2.8  ttft=0.6s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=41/1024 | s4 tg=169/1024 | total 0t/s
+[server] s4 done  pp=19856/19316c 0.3s 1878t/s  tg=263 371.3t/s acc=99% dl=7.5  ttft=0.6s  end=stop
+[server] live | s3 tg=397/1024 161.0t/s | total 161t/s
+[server] live | s3 tg=798/1024 177.9t/s | total 178t/s
+[server] s3 done  pp=22668/22247c 0.2s  tg=830 167.8t/s acc=71% dl=2.6  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=363/1024 214.7t/s | s4 tg=284/1024 168.9t/s | total 384t/s
+[server] s3 done  pp=23052/22664c 0.2s  tg=451 183.7t/s acc=76% dl=3.0  ttft=0.3s  end=stop
+[server] s4 done  pp=20144/20118c 0.1s  tg=530 182.9t/s acc=54% dl=2.8  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=98/1024 188.6t/s | s3 tg=104/1024 196.3t/s | total 385t/s
+[server] s3 done  pp=23366/23048c 0.2s  tg=464 198.7t/s acc=76% dl=3.7  ttft=0.5s  end=stop
+[server] live | s4 tg=470/1024 185.2t/s | total 185t/s
+[server] s4 done  pp=20505/20140c 0.2s  tg=696 194.6t/s acc=63% dl=3.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=197/1024 372.5t/s | s4 tg=51/1024 98.0t/s | total 470t/s
+[server] s4 done  pp=20829/20501c 0.2s  tg=416 196.0t/s acc=90% dl=4.7  ttft=0.5s  end=stop
+[server] live | s3 tg=896/1024 351.7t/s | total 352t/s
+[server] s3 done  pp=23668/23362c 0.2s  tg=968 360.2t/s acc=100% dl=7.8  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=351/1024 235.7t/s | s4 tg=226/1024 152.8t/s | total 388t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=584/1024 166.4t/s | s4 tg=834/1024 238.3t/s | total 405t/s
+[server] s3 done  pp=24178/23664c 0.3s 1904t/s  tg=713 155.2t/s acc=63% dl=2.8  ttft=0.5s  end=stop
+[server] s4 done  pp=21168/20825c 0.2s  tg=1024 224.1t/s acc=79% dl=3.8  ttft=0.5s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=51/1024 74.9t/s | s4 tg=53/1024 | total 75t/s
+[server] live | s3 tg=382/1024 142.1t/s | s4 tg=548/1024 231.7t/s | total 374t/s
+[server] s4 done  pp=21710/21164c 0.3s 1875t/s  tg=605 218.9t/s acc=58% dl=3.5  ttft=0.6s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=779/1024 165.7t/s | total 166t/s
+[server] s3 done  pp=24769/24174c 0.3s 1964t/s  tg=973 166.4t/s acc=67% dl=2.6  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=98/1024 | s4 tg=168/1024 | total 0t/s
+[server] s4 done  pp=22157/21706c 0.3s  tg=433 271.1t/s acc=98% dl=7.2  ttft=0.6s  end=stop
+[server] s3 done  pp=25252/24765c 0.3s  tg=572 323.6t/s acc=97% dl=7.0  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=76/1024 127.0t/s | s3 tg=174/1024 253.2t/s | total 380t/s
+[server] s3 done  pp=25813/25248c 0.3s 1930t/s  tg=434 291.3t/s acc=91% dl=5.9  ttft=0.3s  end=stop
+[server] s4 done  pp=22613/22589c 0.1s  tg=568 236.9t/s acc=61% dl=4.2  ttft=0.4s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=76/1024 | s4 tg=71/1024 | total 0t/s
+[server] s4 done  pp=23115/22609c 0.3s  tg=452 220.5t/s acc=82% dl=3.6  ttft=0.5s  end=stop
+[server] live | s3 tg=406/1024 163.0t/s | total 163t/s
+[server] s3 done  pp=26230/25809c 0.2s  tg=766 162.2t/s acc=71% dl=2.5  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=60/1024 | s4 tg=94/1024 | total 0t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=439/1024 175.8t/s | s4 tg=518/1024 208.2t/s | total 384t/s
+[server] s3 done  pp=26703/26226c 0.3s  tg=557 149.8t/s acc=49% dl=2.7  ttft=0.5s  end=stop
+[server] s4 done  pp=23469/23111c 0.2s  tg=833 203.6t/s acc=68% dl=3.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=124/1024 239.7t/s | s4 tg=81/1024 159.6t/s | total 399t/s
+[server] s3 done  pp=27064/26699c 0.2s  tg=313 229.9t/s acc=83% dl=5.2  ttft=0.5s  end=stop
+[server] s4 done  pp=23814/23465c 0.2s  tg=536 269.3t/s acc=88% dl=5.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=167/1024 313.1t/s | s4 tg=71/1024 135.3t/s | total 448t/s
+[server] s3 done  pp=27371/27060c 0.2s  tg=525 301.6t/s acc=96% dl=7.1  ttft=0.5s  end=stop
+[server] live | s4 tg=545/1024 214.6t/s | total 215t/s
+[server] s4 done  pp=24169/23810c 0.2s  tg=547 214.2t/s acc=94% dl=4.1  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=380/1024 253.0t/s | s4 tg=237/1024 158.8t/s | total 412t/s
+[server] live | s3 tg=645/1024 183.4t/s | s4 tg=621/1024 177.1t/s | total 360t/s
+[server] s3 done  pp=27881/27367c 0.3s 1919t/s  tg=774 174.1t/s acc=56% dl=2.8  ttft=0.5s  end=stop
+[server] s4 done  pp=24508/24165c 0.2s  tg=889 163.2t/s acc=59% dl=2.7  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=46/1024 | s3 tg=44/1024 67.3t/s | total 67t/s
+[server] live | s3 tg=379/1024 142.2t/s | s4 tg=354/1024 152.0t/s | total 294t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] s4 done  pp=25107/24504c 0.3s 1981t/s  tg=714 190.5t/s acc=88% dl=3.0  ttft=0.7s  end=stop
+[server] live | s3 tg=706/1024 151.1t/s | total 151t/s
+[server] s3 done  pp=28570/27877c 0.3s 2140t/s  tg=966 160.6t/s acc=69% dl=2.6  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=168/1024 | s4 tg=159/1024 | total 0t/s
+[server] s4 done  pp=25467/25103c 0.2s  tg=436 334.8t/s acc=98% dl=7.8  ttft=0.5s  end=stop
+[server] s3 done  pp=29046/28566c 0.3s  tg=538 300.7t/s acc=88% dl=7.7  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=137/1024 147.6t/s | s4 tg=213/1024 254.4t/s | total 402t/s
+[server] s4 done  pp=25926/25902c 0.1s  tg=564 316.4t/s acc=92% dl=5.9  ttft=0.2s  end=stop
+[server] live | s3 tg=430/1024 145.7t/s | total 146t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] s3 done  pp=29607/29583c 0.1s  tg=906 207.3t/s acc=98% dl=3.5  ttft=0.1s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=76/1024 | s4 tg=66/1024 | total 0t/s
+[server] s4 done  pp=26429/25922c 0.3s  tg=425 258.4t/s acc=91% dl=4.6  ttft=0.5s  end=stop
+[server] live | s3 tg=388/1024 155.2t/s | total 155t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=786/1024 174.1t/s | total 174t/s
+[server] s3 done  pp=30024/29603c 0.2s  tg=869 161.7t/s acc=65% dl=2.5  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=362/1024 240.5t/s | s4 tg=320/1024 213.8t/s | total 454t/s
+[server] s3 done  pp=30407/30020c 0.2s  tg=446 216.4t/s acc=82% dl=4.2  ttft=0.5s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s4 tg=705/1024 199.8t/s | total 200t/s
+[server] s4 done  pp=26783/26425c 0.2s  tg=806 196.2t/s acc=68% dl=3.0  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] s4 done  pp=27101/26779c 0.2s  tg=326 266.2t/s acc=95% dl=7.2  ttft=0.5s  end=stop
+[server] s3 done  pp=30832/30403c 0.2s  tg=350 247.7t/s acc=86% dl=5.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=246/1024 321.5t/s | s4 tg=78/1024 119.2t/s | total 441t/s
+[server] s4 done  pp=27456/27426c 0.1s  tg=409 240.5t/s acc=92% dl=5.3  ttft=0.3s  end=stop
+[server] s3 done  pp=31133/30828c 0.2s  tg=968 354.0t/s acc=100% dl=7.8  ttft=0.2s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=84/1024 | s4 tg=75/1024 | total 0t/s
+[server] live | s3 tg=496/1024 199.0t/s | s4 tg=381/1024 153.5t/s | total 353t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=764/1024 169.6t/s | s4 tg=815/1024 181.4t/s | total 351t/s
+[server] s3 done  pp=31643/31129c 0.3s 1904t/s  tg=786 169.8t/s acc=58% dl=2.8  ttft=0.5s  end=stop
+[server] s4 done  pp=27795/27452c 0.2s  tg=1024 170.2t/s acc=70% dl=2.8  ttft=0.5s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=56/1024 | s4 tg=54/1024 | total 0t/s
+[server] live | s3 tg=416/1024 173.9t/s | s4 tg=414/1024 173.8t/s | total 348t/s
+[server] live | s3 tg=700/1024 158.9t/s | s4 tg=650/1024 147.9t/s | total 307t/s
+[server] s4 done  pp=28337/27791c 0.3s 1885t/s  tg=724 150.0t/s acc=66% dl=2.6  ttft=0.6s  end=stop
+[server] s3 done  pp=32240/31639c 0.3s 1964t/s  tg=818 148.5t/s acc=65% dl=2.6  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=294/1024 192.8t/s | s4 tg=395/1024 259.1t/s | total 452t/s
+[server] s4 done  pp=28679/28333c 0.2s  tg=434 258.5t/s acc=97% dl=7.8  ttft=0.5s  end=stop
+[server] s3 done  pp=32629/32236c 0.2s  tg=590 229.6t/s acc=100% dl=6.6  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=171/1024 104.2t/s | s4 tg=382/1024 232.9t/s | total 337t/s
+[server] s4 done  pp=29136/29112c 0.1s  tg=565 244.9t/s acc=98% dl=5.7  ttft=0.4s  end=stop
+[server] live | s3 tg=547/1024 149.7t/s | total 150t/s
+[server] s3 done  pp=33190/32625c 0.3s 1926t/s  tg=699 152.5t/s acc=61% dl=2.7  ttft=0.4s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=226/1024 158.9t/s | s4 tg=153/1024 107.6t/s | total 266t/s
+[server] live | s3 tg=502/1024 146.3t/s | s4 tg=403/1024 117.5t/s | total 264t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=795/1024 146.0t/s | s4 tg=663/1024 121.8t/s | total 268t/s
+[server] s4 done  pp=29639/29132c 0.3s  tg=844 123.9t/s acc=66% dl=2.6  ttft=0.6s  end=stop
+[server] s3 done  pp=33765/33186c 0.3s 1952t/s  tg=973 145.1t/s acc=66% dl=2.9  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=43/1024 | s4 tg=103/1024 | total 0t/s
+[server] live | s3 tg=393/1024 157.9t/s | s4 tg=432/1024 173.6t/s | total 331t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] s3 done  pp=34281/33761c 0.3s 1841t/s  tg=610 138.1t/s acc=61% dl=3.1  ttft=0.5s  end=stop
+[server] live | s4 tg=722/1024 160.4t/s | total 160t/s
+[server] s4 done  pp=29997/29635c 0.2s  tg=838 163.6t/s acc=64% dl=3.1  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=214/1024 141.4t/s | s4 tg=299/1024 197.6t/s | total 339t/s
+[server] s4 done  pp=30347/29993c 0.2s  tg=518 219.4t/s acc=100% dl=5.4  ttft=0.5s  end=stop
+[server] s3 done  pp=34690/34277c 0.2s  tg=492 169.7t/s acc=82% dl=4.4  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=141/1024 260.9t/s | s4 tg=50/1024 92.5t/s | total 353t/s
+[server] s3 done  pp=34988/34686c 0.2s  tg=503 228.2t/s acc=100% dl=7.4  ttft=0.5s  end=stop
+[server] s4 done  pp=30702/30343c 0.2s  tg=412 195.6t/s acc=92% dl=5.5  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=68/1024 | s3 tg=67/1024 | total 0t/s
+[server] live | s3 tg=384/1024 154.2t/s | s4 tg=285/1024 114.4t/s | total 269t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=720/1024 159.8t/s | s4 tg=512/1024 113.7t/s | total 274t/s
+[server] live | s3 tg=964/1024 147.9t/s | s4 tg=764/1024 117.2t/s | total 265t/s
+[server] s3 done  pp=35498/34984c 0.3s 1902t/s  tg=996 141.5t/s acc=62% dl=2.9  ttft=0.5s  end=stop
+[server] s4 done  pp=31041/30698c 0.2s  tg=946 120.8t/s acc=60% dl=2.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=55/1024 | s4 tg=60/1024 81.0t/s | total 81t/s
+[server] live | s3 tg=346/1024 142.2t/s | s4 tg=340/1024 123.2t/s | total 265t/s
+[server] s4 done  pp=31504/31037c 0.3s  tg=528 123.6t/s acc=78% dl=2.6  ttft=0.3s  end=stop
+[server] live | s3 tg=604/1024 135.4t/s | total 135t/s
+[server] s3 done  pp=36060/35494c 0.3s 1926t/s  tg=627 137.0t/s acc=61% dl=2.4  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=337/1024 224.3t/s | s4 tg=331/1024 220.3t/s | total 445t/s
+[server] s4 done  pp=31903/31500c 0.2s  tg=469 229.6t/s acc=97% dl=6.6  ttft=0.5s  end=stop
+[server] s3 done  pp=36500/36056c 0.3s  tg=596 216.1t/s acc=83% dl=6.2  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=46/1024 | s4 tg=60/1024 | total 0t/s
+[server] s4 done  pp=32360/31899c 0.3s  tg=531 252.9t/s acc=91% dl=6.2  ttft=0.6s  end=stop
+[server] live | s3 tg=295/1024 121.1t/s | total 121t/s
+[server] s3 done  pp=37080/36496c 0.3s 1967t/s  tg=602 129.9t/s acc=56% dl=2.8  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=55/1024 | s4 tg=50/1024 | total 0t/s
+[server] live | s3 tg=257/1024 104.3t/s | s4 tg=344/1024 139.6t/s | total 244t/s
+[server] s4 done  pp=32863/32356c 0.3s  tg=481 128.3t/s acc=68% dl=3.5  ttft=0.6s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=551/1024 123.0t/s | total 123t/s
+[server] live | s3 tg=997/1024 153.4t/s | total 153t/s
+[server] s3 done  pp=37563/37076c 0.3s  tg=1024 152.4t/s acc=73% dl=2.9  ttft=0.6s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=146/1024 85.3t/s | s4 tg=290/1024 203.7t/s | total 289t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=486/1024 130.1t/s | s4 tg=649/1024 188.3t/s | total 318t/s
+[server] s3 done  pp=38102/37559c 0.3s 1841t/s  tg=754 141.1t/s acc=72% dl=3.2  ttft=0.3s  end=stop
+[server] s4 done  pp=33282/32859c 0.3s  tg=844 164.0t/s acc=73% dl=3.6  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=63/1024 | s3 tg=103/1024 | total 0t/s
+[server] s3 done  pp=38536/38098c 0.3s  tg=293 199.4t/s acc=92% dl=6.5  ttft=0.5s  end=stop
+[server] s4 done  pp=33638/33278c 0.2s  tg=460 240.5t/s acc=91% dl=5.9  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=64/1024 123.3t/s | s3 tg=76/1024 146.3t/s | total 270t/s
+[server] s4 done  pp=33993/33634c 0.2s  tg=379 205.1t/s acc=91% dl=5.7  ttft=0.5s  end=stop
+[server] s3 done  pp=38838/38532c 0.2s  tg=524 216.9t/s acc=93% dl=6.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=49/1024 69.2t/s | s4 tg=76/1024 | total 69t/s
+[server] live | s3 tg=372/1024 136.5t/s | s4 tg=350/1024 142.4t/s | total 279t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=567/1024 119.6t/s | s4 tg=688/1024 153.9t/s | total 273t/s
+[server] s3 done  pp=39348/38834c 0.3s 1857t/s  tg=754 120.1t/s acc=60% dl=2.5  ttft=0.3s  end=stop
+[server] live | s4 tg=967/1024 149.0t/s | total 149t/s
+[server] s4 done  pp=34332/33989c 0.2s  tg=969 148.6t/s acc=72% dl=2.9  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=190/1024 112.6t/s | s4 tg=191/1024 138.3t/s | total 251t/s
+[server] live | s3 tg=422/1024 113.2t/s | s4 tg=490/1024 143.2t/s | total 256t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=688/1024 120.0t/s | s4 tg=865/1024 159.4t/s | total 279t/s
+[server] s4 done  pp=34818/34328c 0.3s  tg=910 152.7t/s acc=72% dl=3.1  ttft=0.6s  end=stop
+[server] s3 done  pp=39975/39344c 0.3s 1997t/s  tg=949 128.5t/s acc=66% dl=2.5  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=71/1024 | s4 tg=113/1024 157.7t/s | total 158t/s
+[server] s4 done  pp=35238/34814c 0.3s  tg=434 206.8t/s acc=97% dl=7.8  ttft=0.3s  end=stop
+[server] s3 done  pp=40490/39971c 0.3s 1784t/s  tg=574 254.0t/s acc=100% dl=7.5  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=89/1024 101.4t/s | s4 tg=197/1024 224.4t/s | total 326t/s
+[server] s4 done  pp=35695/35671c 0.1s  tg=518 265.5t/s acc=100% dl=6.4  ttft=0.1s  end=stop
+[server] live | s3 tg=355/1024 123.0t/s | total 123t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=778/1024 158.4t/s | total 158t/s
+[server] s3 done  pp=41087/41063c 0.1s  tg=1001 156.5t/s acc=61% dl=2.6  ttft=0.1s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=55/1024 | s4 tg=67/1024 | total 0t/s
+[server] s4 done  pp=36198/35691c 0.3s  tg=443 207.7t/s acc=93% dl=5.9  ttft=0.6s  end=stop
+[server] live | s3 tg=340/1024 140.0t/s | total 140t/s
+[server] live | s3 tg=706/1024 159.0t/s | total 159t/s
+[server] s3 done  pp=41599/41083c 0.3s 1863t/s  tg=1024 173.8t/s acc=71% dl=2.8  ttft=0.6s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=51/1024 | s4 tg=65/1024 | total 0t/s
+[server] live | s3 tg=380/1024 155.2t/s | s4 tg=436/1024 178.1t/s | total 333t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=755/1024 168.6t/s | s4 tg=716/1024 159.9t/s | total 329t/s
+[server] s3 done  pp=42166/41595c 0.3s 1871t/s  tg=936 172.0t/s acc=79% dl=4.0  ttft=0.6s  end=stop
+[server] s4 done  pp=36617/36194c 0.3s  tg=864 143.9t/s acc=71% dl=3.4  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=72/1024 | s4 tg=66/1024 | total 0t/s
+[server] s3 done  pp=42614/42162c 0.3s  tg=422 176.0t/s acc=90% dl=5.1  ttft=0.5s  end=stop
+[server] s4 done  pp=36993/36613c 0.2s  tg=542 220.5t/s acc=100% dl=5.5  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=74/1024 143.0t/s | s4 tg=80/1024 154.6t/s | total 298t/s
+[server] s4 done  pp=37348/36989c 0.2s  tg=428 194.5t/s acc=93% dl=5.4  ttft=0.5s  end=stop
+[server] s3 done  pp=42916/42610c 0.2s  tg=524 207.7t/s acc=93% dl=6.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=74/1024 | s3 tg=53/1024 | total 0t/s
+[server] live | s3 tg=402/1024 162.3t/s | s4 tg=320/1024 129.2t/s | total 291t/s
+[server] live | s3 tg=644/1024 143.3t/s | s4 tg=615/1024 136.8t/s | total 280t/s
+[server] s3 done  pp=43426/42912c 0.3s 1855t/s  tg=749 133.6t/s acc=62% dl=2.9  ttft=0.5s  end=stop
+[server] live | s4 tg=904/1024 139.0t/s | total 139t/s
+[server] s4 done  pp=37687/37344c 0.2s  tg=956 142.5t/s acc=64% dl=2.7  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=170/1024 125.9t/s | s4 tg=186/1024 137.7t/s | total 264t/s
+[server] s4 done  pp=38296/37683c 0.3s 1944t/s  tg=486 144.2t/s acc=68% dl=3.3  ttft=0.7s  end=stop
+[server] live | s3 tg=385/1024 114.6t/s | total 115t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=759/1024 141.2t/s | total 141t/s
+[server] s3 done  pp=44067/43422c 0.3s 1996t/s  tg=988 146.8t/s acc=65% dl=2.4  ttft=0.7s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=113/1024 | s4 tg=86/1024 115.0t/s | total 115t/s
+[server] s4 done  pp=38706/38292c 0.3s  tg=448 198.1t/s acc=95% dl=7.1  ttft=0.3s  end=stop
+[server] s3 done  pp=44565/44063c 0.3s  tg=588 250.9t/s acc=98% dl=7.3  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=148/1024 228.0t/s | s3 tg=66/1024 101.6t/s | total 330t/s
+[server] s4 done  pp=39163/38702c 0.3s  tg=514 269.7t/s acc=81% dl=6.9  ttft=0.4s  end=stop
+[server] live | s3 tg=303/1024 114.0t/s | total 114t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=701/1024 150.2t/s | total 150t/s
+[server] live | s3 tg=1015/1024 151.8t/s | total 152t/s
+[server] s3 done  pp=45176/45152c 0.1s  tg=1024 145.2t/s acc=68% dl=2.3  ttft=0.4s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=202/1024 142.3t/s | s4 tg=242/1024 170.5t/s | total 313t/s
+[server] s4 done  pp=39666/39159c 0.3s  tg=421 177.5t/s acc=89% dl=4.9  ttft=0.6s  end=stop
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=559/1024 162.9t/s | total 163t/s
+[server] live | s3 tg=898/1024 164.8t/s | total 165t/s
+[server] s3 done  pp=45712/45172c 0.3s 1812t/s  tg=982 165.8t/s acc=62% dl=2.7  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=163/1024 110.1t/s | s4 tg=320/1024 216.2t/s | total 326t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=491/1024 140.0t/s | s4 tg=688/1024 196.1t/s | total 336t/s
+[server] s4 done  pp=40027/39662c 0.2s  tg=825 184.5t/s acc=80% dl=4.5  ttft=0.5s  end=stop
+[server] s3 done  pp=46208/45708c 0.3s  tg=611 143.5t/s acc=72% dl=3.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=303/1024 175.9t/s | s4 tg=325/1024 222.7t/s | total 399t/s
+[server] s3 done  pp=46636/46204c 0.3s  tg=351 181.7t/s acc=93% dl=5.7  ttft=0.3s  end=stop
+[server] s4 done  pp=40364/40023c 0.2s  tg=381 228.0t/s acc=96% dl=6.3  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=361/1024 232.2t/s | s4 tg=312/1024 200.7t/s | total 433t/s
+[server] s4 done  pp=40719/40360c 0.2s  tg=376 182.5t/s acc=95% dl=6.1  ttft=0.5s  end=stop
+[server] s3 done  pp=46938/46632c 0.2s  tg=517 251.0t/s acc=95% dl=7.1  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=325/1024 188.4t/s | s4 tg=194/1024 134.6t/s | total 323t/s
+[server] s3 done  pp=47448/46934c 0.3s 1846t/s  tg=577 216.7t/s acc=99% dl=5.9  ttft=0.3s  end=stop
+[server] live | s4 tg=485/1024 139.8t/s | total 140t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s4 tg=972/1024 177.3t/s | total 177t/s
+[server] s4 done  pp=41058/40715c 0.2s  tg=1024 175.8t/s acc=78% dl=3.1  ttft=0.6s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=173/1024 90.2t/s | s4 tg=384/1024 242.0t/s | total 332t/s
+[server] s4 done  pp=41600/41054c 0.3s 1834t/s  tg=470 249.4t/s acc=93% dl=5.8  ttft=0.4s  end=stop
+[server] live | s3 tg=588/1024 149.5t/s | total 149t/s
+[server] s3 done  pp=48053/48024c 0.1s  tg=633 156.8t/s acc=77% dl=3.1  ttft=0.1s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=255/1024 147.3t/s | s4 tg=340/1024 236.4t/s | total 384t/s
+[server] s4 done  pp=42021/41596c 0.3s  tg=460 235.2t/s acc=96% dl=7.0  ttft=0.6s  end=stop
+[server] s3 done  pp=48478/48049c 0.3s  tg=650 218.5t/s acc=97% dl=6.3  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=47/1024 | s2 tg=65/1024 | total 0t/s
+[server] s4 done  pp=42478/42017c 0.3s  tg=543 263.4t/s acc=100% dl=6.8  ttft=0.6s  end=stop
+[server] live | s3 tg=303/1024 126.0t/s | total 126t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=735/1024 166.6t/s | total 167t/s
+[server] s3 done  pp=49089/48474c 0.3s 1955t/s  tg=968 160.1t/s acc=65% dl=2.9  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=59/1024 | s4 tg=51/1024 | total 0t/s
+[server] s4 done  pp=42981/42474c 0.3s  tg=409 183.4t/s acc=88% dl=5.0  ttft=0.6s  end=stop
+[server] live | s3 tg=353/1024 145.4t/s | total 145t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=717/1024 161.3t/s | total 161t/s
+[server] s3 done  pp=49568/49085c 0.3s  tg=1024 171.3t/s acc=66% dl=2.8  ttft=0.6s  end=length
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s1 tg=47/1024 | s3 tg=59/1024 | total 0t/s
+[server] live | s3 tg=274/1024 111.2t/s | s4 tg=482/1024 195.7t/s | total 307t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=643/1024 143.0t/s | s4 tg=744/1024 165.5t/s | total 309t/s
+[server] s3 done  pp=50107/49564c 0.3s 1821t/s  tg=694 142.0t/s acc=76% dl=3.5  ttft=0.6s  end=stop
+[server] s4 done  pp=43341/42977c 0.2s  tg=855 167.2t/s acc=70% dl=3.6  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=327/1024 219.5t/s | s4 tg=272/1024 182.6t/s | total 402t/s
+[server] s3 done  pp=50547/50103c 0.3s  tg=351 189.0t/s acc=94% dl=5.8  ttft=0.5s  end=stop
+[server] s4 done  pp=43708/43337c 0.2s  tg=405 215.0t/s acc=92% dl=5.5  ttft=0.5s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] s4 done  pp=44063/43704c 0.2s  tg=328 233.3t/s acc=96% dl=7.1  ttft=0.5s  end=stop
+[server] live | s3 tg=346/1024 193.9t/s | total 194t/s
+[server] s3 done  pp=50849/50543c 0.2s  tg=517 230.2t/s acc=95% dl=6.9  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=147/1024 101.7t/s | s4 tg=235/1024 133.3t/s | total 235t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=398/1024 114.9t/s | s4 tg=532/1024 140.7t/s | total 256t/s
+[server] live | s3 tg=606/1024 110.3t/s | s4 tg=835/1024 143.7t/s | total 254t/s
+[server] s4 done  pp=44402/44059c 0.2s  tg=921 137.4t/s acc=64% dl=2.9  ttft=0.3s  end=stop
+[server] s3 done  pp=51359/50845c 0.3s 1842t/s  tg=766 114.3t/s acc=57% dl=2.2  ttft=0.6s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=51/1024 75.9t/s | s4 tg=46/1024 | total 76t/s
+[server] s4 done  pp=44840/44398c 0.3s  tg=482 227.3t/s acc=92% dl=5.4  ttft=0.6s  end=stop
+[server] live | s3 tg=306/1024 113.5t/s | total 114t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=709/1024 150.9t/s | total 151t/s
+[server] s3 done  pp=51936/51355c 0.3s 1886t/s  tg=955 151.1t/s acc=63% dl=2.6  ttft=0.3s  end=stop
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=54/1024 | s4 tg=56/1024 | total 0t/s
+[server] s4 done  pp=45261/44836c 0.3s  tg=480 230.2t/s acc=94% dl=6.2  ttft=0.6s  end=stop
+[server] live | s3 tg=487/1024 196.1t/s | total 196t/s
+[server] s3 done  pp=52401/51932c 0.3s  tg=699 208.4t/s acc=93% dl=5.5  ttft=0.6s  end=stop
+[server] stopping (Ctrl+C again to force)
+[server] stopped

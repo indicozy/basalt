@@ -1,0 +1,77 @@
+f3-e29ee1f1a identity run: 10 starts (M1-M5, P1-P5). P = pipe f51028a12-style build (pr1636 bin, no --exp), M = main c64.
+Cases n1 n2 n4 s3, 3 rounds each.
+
+A. Per start: rc, 'pipe batch: on' markers, and pipelined windows (sum over cases / windows with pipelined>0)
+  M1       M rc=0 pipe_on=0  pipelined n1:- n2:- n4:- s3:-
+  M2       M rc=0 pipe_on=0  pipelined n1:- n2:- n4:- s3:-
+  M3       M rc=0 pipe_on=0  pipelined n1:- n2:- n4:- s3:-
+  M4       M rc=0 pipe_on=0  pipelined n1:- n2:- n4:- s3:-
+  M5       M rc=0 pipe_on=0  pipelined n1:- n2:- n4:- s3:-
+  P1       P rc=0 pipe_on=1  pipelined n1:0/0 n2:1784/6 n4:2004/6 s3:229/2
+  P2       P rc=0 pipe_on=1  pipelined n1:0/0 n2:1780/6 n4:2273/7 s3:1766/9
+  P3       P rc=0 pipe_on=1  pipelined n1:0/0 n2:1686/6 n4:2269/7 s3:1763/9
+  P4       P rc=0 pipe_on=1  pipelined n1:0/0 n2:1737/6 n4:2259/7 s3:1763/8
+  P5       P rc=0 pipe_on=1  pipelined n1:0/0 n2:1677/6 n4:2266/7 s3:1952/9
+
+Sanity: hashes not matching their text (or missing files): 0
+
+B. Per (case, round, chat). M: distinct hashes with counts over 5 M starts; P: over 5 P starts.
+   P-only = a P hash never seen in M; M-only = an M hash never seen in P; 'P starts' = how many P starts gave it.
+
+n1 r1 c0 | M cb1249aa7348 x5 | P cb1249aa7348 x5
+n1 r2 c0 | M f4840bdb19a2 x5 | P f4840bdb19a2 x5
+n1 r3 c0 | M 1315a6c0d983 x5 | P 1315a6c0d983 x5
+n2 r1 c0 | M cb1249aa7348 x5 | P cb1249aa7348 x5
+n2 r1 c1 | M e56832c35ee0 x4 7735ce619249 x1 | P e56832c35ee0 x3 7735ce619249 x2
+n2 r2 c0 | M f4840bdb19a2 x5 | P f4840bdb19a2 x5
+n2 r2 c1 | M 240c1418df31 x4 49fb74fc8417 x1 | P 240c1418df31 x2 49fb74fc8417 x1 8fb727bbe85a x1 aa82e66e086a x1
+      P-only 8fb727bbe85a: 1 of 5 P starts (P2); first diff char 14 vs closest M text, len P=2282 M=2395
+      P-only aa82e66e086a: 1 of 5 P starts (P4); first diff char 28 vs closest M text, len P=2163 M=2395
+n2 r3 c0 | M d0ce2d5b7dd1 x3 1315a6c0d983 x2 | P 1315a6c0d983 x5
+      M-only d0ce2d5b7dd1: 3 of 5 M starts (M1,M3,M4)
+n2 r3 c1 | M 3487db6001a3 x4 26c611c60932 x1 | P 3487db6001a3 x2 26c611c60932 x1 f57aca01538e x1 aa02697a6613 x1
+      P-only f57aca01538e: 1 of 5 P starts (P2); first diff char 50 vs closest M text, len P=1858 M=1301
+      P-only aa02697a6613: 1 of 5 P starts (P4); first diff char 20 vs closest M text, len P=1664 M=1301
+n4 r1 c0 | M cb1249aa7348 x5 | P cb1249aa7348 x5
+n4 r1 c1 | M 7735ce619249 x5 | P 7735ce619249 x5
+n4 r1 c2 | M 8b54098263b0 x5 | P 8b54098263b0 x5
+n4 r1 c3 | M a18f72f2cb9f x4 0e8c7875c4c5 x1 | P a18f72f2cb9f x3 0e8c7875c4c5 x2
+n4 r2 c0 | M f4840bdb19a2 x5 | P f4840bdb19a2 x5
+n4 r2 c1 | M 8fb727bbe85a x3 49fb74fc8417 x2 | P 8fb727bbe85a x4 49fb74fc8417 x1
+n4 r2 c2 | M 0d9e1cbafe3d x5 | P 0d9e1cbafe3d x5
+n4 r2 c3 | M 4c934917baa6 x4 7851c6d75b0e x1 | P 4c934917baa6 x3 7851c6d75b0e x2
+n4 r3 c0 | M 1315a6c0d983 x5 | P 1315a6c0d983 x5
+n4 r3 c1 | M f97fda6c1643 x3 f074326f8eea x1 26c611c60932 x1 | P f97fda6c1643 x4 26c611c60932 x1
+      M-only f074326f8eea: 1 of 5 M starts (M1)
+n4 r3 c2 | M 56aa2ddd95ba x5 | P 56aa2ddd95ba x5
+n4 r3 c3 | M a885ebcd3764 x4 16ea0f61f04a x1 | P a885ebcd3764 x3 16ea0f61f04a x2
+s3 r1 c0 | M cb1249aa7348 x5 | P cb1249aa7348 x5
+s3 r1 c1 | M 7735ce619249 x5 | P 7735ce619249 x5
+s3 r1 c2 | M 8b54098263b0 x5 | P 8b54098263b0 x4 e3b0c44298fc x1
+      P-only e3b0c44298fc: 1 of 5 P starts (P1); first diff char 0 vs closest M text, len P=0 M=1610 (one is a prefix of the other)
+s3 r2 c0 | M f4840bdb19a2 x5 | P f4840bdb19a2 x4 e3b0c44298fc x1
+      P-only e3b0c44298fc: 1 of 5 P starts (P1); first diff char 0 vs closest M text, len P=0 M=2241 (one is a prefix of the other)
+s3 r2 c1 | M 8fb727bbe85a x5 | P 8fb727bbe85a x4 e3b0c44298fc x1
+      P-only e3b0c44298fc: 1 of 5 P starts (P1); first diff char 0 vs closest M text, len P=0 M=2282 (one is a prefix of the other)
+s3 r2 c2 | M 0d9e1cbafe3d x5 | P 0d9e1cbafe3d x4 e3b0c44298fc x1
+      P-only e3b0c44298fc: 1 of 5 P starts (P1); first diff char 0 vs closest M text, len P=0 M=2320 (one is a prefix of the other)
+s3 r3 c0 | M 1315a6c0d983 x5 | P 1315a6c0d983 x4 e3b0c44298fc x1
+      P-only e3b0c44298fc: 1 of 5 P starts (P1); first diff char 0 vs closest M text, len P=0 M=1343 (one is a prefix of the other)
+s3 r3 c1 | M f97fda6c1643 x5 | P f97fda6c1643 x4 e3b0c44298fc x1
+      P-only e3b0c44298fc: 1 of 5 P starts (P1); first diff char 0 vs closest M text, len P=0 M=2012 (one is a prefix of the other)
+s3 r3 c2 | M 56aa2ddd95ba x5 | P 56aa2ddd95ba x4 a9672781edc2 x1
+      P-only a9672781edc2: 1 of 5 P starts (P1); first diff char 0 vs closest M text, len P=769 M=1703
+
+C. Summary: keys (case,round,chat) 30; keys with a P-only hash 9; of these in round 1: 1
+
+D. Run-to-run variation: keys (round,chat) with more than one distinct hash across the 5 starts of a binary.
+  n1  M: 0 of 3 keys vary
+  n1  P: 0 of 3 keys vary
+  n2  M: 4 of 6 keys vary
+  n2  P: 3 of 6 keys vary
+  n4  M: 5 of 12 keys vary
+  n4  P: 5 of 12 keys vary
+  s3  M: 0 of 9 keys vary
+  s3  P: 7 of 9 keys vary
+
+E. ERR counts in *.errors.txt: M1=0 M2=0 M3=0 M4=0 M5=0 P1=0 P2=0 P3=0 P4=0 P5=0

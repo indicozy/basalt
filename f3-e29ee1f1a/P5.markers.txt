@@ -1,0 +1,96 @@
+12-09 23:48:34 basalt generate: elastic KV: 4096 cells backed per session, the other 2.30 GiB of KV are the expert cache's last 1399 slots until a request needs them
+12-09 23:48:50 basalt verify: window up to 32 tokens, 218.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-09 23:48:50 basalt verify: window up to 32 tokens, 218.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-09 23:48:50 basalt verify: window up to 32 tokens, 218.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-09 23:48:50 basalt verify: window up to 32 tokens, 218.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-09 23:48:51 basalt serve: pipe batch: chain B warmed 32 row counts, 160 MiB cuda0, 198 MiB cuda1
+12-09 23:48:51 basalt serve: pipe batch: every row count up to 32 is captured
+12-09 23:48:52 basalt serve: elastic KV: about 491520 cells fit in the 4 sessions (393216 at full context) before the expert cache reaches the 630 slots (all cards) a prompt chunk needs
+12-09 23:48:56 basalt serve: elastic KV: 25600 cells backed (+174 MiB), the expert cache 4608 -> 4608 slots, in 1.5 ms
+12-09 23:48:56 basalt serve: elastic KV: 25256 cells backed (+208 MiB), the expert cache 5632 -> 5632 slots, in 1.1 ms
+12-09 23:49:01 basalt batch: pipe batch: on (verifier -1 of A0 A1 B0 B1, rows 0)
+12-09 23:49:01 basalt serve: elastic KV: 25600 cells backed (+174 MiB), the expert cache 4608 -> 4608 slots, in 1.6 ms
+12-09 23:49:01 basalt serve: elastic KV: 25256 cells backed (+208 MiB), the expert cache 5632 -> 5632 slots, in 3.5 ms
+12-09 23:49:01 basalt serve: elastic KV: 29352 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.6 ms
+12-09 23:49:01 basalt serve: elastic KV: 29352 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:49:04 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 1.0 ms
+12-09 23:49:04 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-09 23:49:05 basalt serve: elastic KV: 25600 cells backed (+174 MiB), the expert cache 4608 -> 4608 slots, in 1.5 ms
+12-09 23:49:05 basalt serve: elastic KV: 25600 cells backed (+210 MiB), the expert cache 5632 -> 5632 slots, in 1.2 ms
+12-09 23:49:06 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.7 ms
+12-09 23:49:06 basalt serve: elastic KV: 29696 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-09 23:49:08 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:49:08 basalt serve: elastic KV: 29696 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:49:12 basalt serve: elastic KV: 26112 cells backed (+178 MiB), the expert cache 4608 -> 4608 slots, in 1.5 ms
+12-09 23:49:12 basalt serve: elastic KV: 26280 cells backed (+214 MiB), the expert cache 5632 -> 5632 slots, in 7.1 ms
+12-09 23:49:14 basalt serve: elastic KV: 30208 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.8 ms
+12-09 23:49:14 basalt serve: elastic KV: 30208 -> 27696 cells backed, the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-09 23:49:15 basalt serve: elastic KV: 30376 cells backed (+28 MiB), the expert cache 5632 -> 5632 slots, in 0.8 ms
+12-09 23:49:15 basalt serve: elastic KV: 30376 -> 28672 cells backed, the expert cache 5632 -> 5632 slots, in 3.2 ms
+12-09 23:49:17 basalt serve: elastic KV: 28672 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 2.0 ms
+12-09 23:49:20 basalt serve: elastic KV: 28664 -> 25712 cells backed, the expert cache 4608 -> 4608 slots, in 4.3 ms
+12-09 23:49:25 basalt serve: elastic KV: 30208 cells backed (+14 MiB), the expert cache 4608 -> 4608 slots, in 1.1 ms
+12-09 23:49:25 basalt serve: elastic KV: 30208 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-09 23:49:25 basalt serve: elastic KV: 29352 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 3.3 ms
+12-09 23:49:25 basalt serve: elastic KV: 29352 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.5 ms
+12-09 23:49:28 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 3.9 ms
+12-09 23:49:28 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-09 23:49:32 basalt serve: elastic KV: 28664 -> 25600 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:49:33 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.9 ms
+12-09 23:49:33 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-09 23:50:14 basalt serve: elastic KV: 28664 -> 25600 cells backed, the expert cache 4608 -> 4608 slots, in 0.7 ms
+12-09 23:50:14 basalt serve: elastic KV: 27296 -> 25600 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:50:14 basalt serve: elastic KV: 28664 -> 25712 cells backed, the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-09 23:50:15 basalt serve: elastic KV: 30208 cells backed (+14 MiB), the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-09 23:50:15 basalt serve: elastic KV: 30208 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-09 23:50:15 basalt serve: elastic KV: 27696 -> 24568 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:50:15 basalt serve: elastic KV: 27296 -> 24576 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:50:27 basalt serve: elastic KV: 28664 cells backed (+20 MiB), the expert cache 4608 -> 4608 slots, in 0.8 ms
+12-09 23:50:27 basalt serve: elastic KV: 28664 -> 24576 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-09 23:50:27 basalt serve: elastic KV: 28664 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:50:27 basalt serve: elastic KV: 28672 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-09 23:50:31 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.9 ms
+12-09 23:50:31 basalt serve: elastic KV: 29696 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.5 ms
+12-09 23:50:32 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-09 23:50:32 basalt serve: elastic KV: 29696 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:50:34 basalt serve: elastic KV: 28664 -> 27696 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:50:34 basalt serve: elastic KV: 28672 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 1.4 ms
+12-09 23:50:37 basalt serve: elastic KV: 28664 -> 25600 cells backed, the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-09 23:50:37 basalt serve: elastic KV: 27296 -> 25600 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:50:38 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.7 ms
+12-09 23:50:38 basalt serve: elastic KV: 29696 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 1.1 ms
+12-09 23:50:43 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-09 23:50:43 basalt serve: elastic KV: 29696 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:50:48 basalt serve: elastic KV: 31400 cells backed (+20 MiB), the expert cache 5632 -> 5632 slots, in 1.1 ms
+12-09 23:50:48 basalt serve: elastic KV: 31400 -> 28672 cells backed, the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-09 23:50:53 basalt serve: elastic KV: 28672 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:50:57 basalt serve: elastic KV: 31400 cells backed (+20 MiB), the expert cache 5632 -> 5632 slots, in 0.8 ms
+12-09 23:50:57 basalt serve: elastic KV: 31400 -> 28672 cells backed, the expert cache 5632 -> 5632 slots, in 0.9 ms
+12-09 23:51:00 basalt serve: elastic KV: 31400 cells backed (+20 MiB), the expert cache 5632 -> 5632 slots, in 1.0 ms
+12-09 23:51:00 basalt serve: elastic KV: 31400 -> 28672 cells backed, the expert cache 5632 -> 5632 slots, in 0.5 ms
+12-09 23:51:07 basalt serve: elastic KV: 28664 -> 25600 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:51:07 basalt serve: elastic KV: 27296 -> 25600 cells backed, the expert cache 5632 -> 5632 slots, in 1.5 ms
+12-09 23:51:07 basalt serve: elastic KV: 28664 -> 25712 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:51:07 basalt serve: elastic KV: 28672 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-09 23:51:08 basalt serve: elastic KV: 30208 cells backed (+14 MiB), the expert cache 4608 -> 4608 slots, in 0.8 ms
+12-09 23:51:08 basalt serve: elastic KV: 30208 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-09 23:51:08 basalt serve: elastic KV: 27696 -> 24568 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:51:08 basalt serve: elastic KV: 27296 -> 24576 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:51:10 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.8 ms
+12-09 23:51:10 basalt serve: elastic KV: 29696 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-09 23:51:11 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.8 ms
+12-09 23:51:11 basalt serve: elastic KV: 29696 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-09 23:51:14 basalt serve: elastic KV: 28664 cells backed (+20 MiB), the expert cache 4608 -> 4608 slots, in 0.9 ms
+12-09 23:51:14 basalt serve: elastic KV: 28664 -> 24576 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-09 23:51:15 basalt serve: elastic KV: 28664 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.8 ms
+12-09 23:51:15 basalt serve: elastic KV: 28672 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-09 23:51:18 basalt serve: elastic KV: 28664 -> 27696 cells backed, the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-09 23:51:18 basalt serve: elastic KV: 28672 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:51:19 basalt serve: elastic KV: 28664 -> 25600 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:51:19 basalt serve: elastic KV: 27296 -> 25600 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:51:19 basalt serve: elastic KV: 29684 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.9 ms
+12-09 23:51:19 basalt serve: elastic KV: 29696 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-09 23:51:22 basalt serve: elastic KV: 29684 -> 28664 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-09 23:51:22 basalt serve: elastic KV: 29696 -> 27296 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-09 23:51:41 basalt serve: elastic KV: 31400 cells backed (+20 MiB), the expert cache 5632 -> 5632 slots, in 3.9 ms
+12-09 23:51:41 basalt serve: elastic KV: 31400 -> 28672 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms

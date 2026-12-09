@@ -1,0 +1,302 @@
+warm chat 0: ttft 1.91s
+warm chat 1: ttft 1.34s
+HASH r4c3 round 1 chat 0 b0d702fb4c509fe5
+HASH r4c3 round 1 chat 1 9994cd8cdc2ff5c4
+round 1: 1755 tokens in 5.1s = 344.0 tok/s; per chat: 167.4, 181.5
+HASH r4c3 round 2 chat 0 297390b2d6323f29
+HASH r4c3 round 2 chat 1 0700c591efdccddf
+round 2: 1914 tokens in 5.9s = 322.0 tok/s; per chat: 149.9, 185.3
+HASH r4c3 round 3 chat 0 c26ff550f3be57a4
+HASH r4c3 round 3 chat 1 decb37705734838c
+round 3: 1739 tokens in 5.6s = 313.1 tok/s; per chat: 154.2, 178.4
+HASH r4c3 round 4 chat 0 38e0741c97a0c26d
+HASH r4c3 round 4 chat 1 530dbef18ef2460e
+round 4: 1183 tokens in 3.8s = 311.6 tok/s; per chat: 169.3, 173.1
+HASH r4c3 round 5 chat 0 3a476d028233da1f
+HASH r4c3 round 5 chat 1 978a2401e38355d9
+round 5: 1653 tokens in 5.2s = 315.9 tok/s; per chat: 164.3, 178.9
+HASH r4c3 round 6 chat 0 0bc6ad96beac4cc6
+HASH r4c3 round 6 chat 1 d19e85abc7cf76be
+round 6: 1661 tokens in 5.5s = 303.3 tok/s; per chat: 151.5, 166.3
+HASH r4c3 round 7 chat 0 43a2ee4bf2e4eb7d
+HASH r4c3 round 7 chat 1 c8b45fbfe236590c
+round 7: 1475 tokens in 5.2s = 283.3 tok/s; per chat: 188.6, 167.7
+HASH r4c3 round 8 chat 0 2cff9f0fd9112720
+HASH r4c3 round 8 chat 1 f1495e1cb201853c
+round 8: 763 tokens in 2.4s = 313.4 tok/s; per chat: 183.1, 175.8
+HASH r4c3 round 9 chat 0 b0d702fb4c509fe5
+HASH r4c3 round 9 chat 1 a061b24c42539b8c
+round 9: 827 tokens in 2.8s = 297.4 tok/s; per chat: 231.4, 164.0
+HASH r4c3 round 10 chat 0 12b919e0d0b25d45
+HASH r4c3 round 10 chat 1 ff297bdca5060a6d
+round 10: 1849 tokens in 5.3s = 346.2 tok/s; per chat: 192.7, 178.1
+HASH r4c3 round 11 chat 0 91aa11c09aa32be2
+HASH r4c3 round 11 chat 1 ca24f0bcc9efea75
+round 11: 1612 tokens in 5.0s = 319.6 tok/s; per chat: 177.9, 163.6
+HASH r4c3 round 12 chat 0 38e0741c97a0c26d
+HASH r4c3 round 12 chat 1 df3881d56eaeafb8
+round 12: 1130 tokens in 2.7s = 419.2 tok/s; per chat: 247.6, 233.7
+HASH r4c3 round 13 chat 0 3a476d028233da1f
+HASH r4c3 round 13 chat 1 e65b8c53da2b4ef0
+round 13: 1298 tokens in 3.7s = 349.5 tok/s; per chat: 210.0, 156.4
+HASH r4c3 round 14 chat 0 0bc6ad96beac4cc6
+HASH r4c3 round 14 chat 1 8ec1d9c1d498ddb8
+round 14: 1736 tokens in 6.1s = 283.9 tok/s; per chat: 176.5, 161.3
+HASH r4c3 round 15 chat 0 43a2ee4bf2e4eb7d
+HASH r4c3 round 15 chat 1 851b147e15c6e37b
+round 15: 1190 tokens in 4.0s = 297.8 tok/s; per chat: 354.0, 169.7
+HASH r4c3 round 16 chat 0 93b052ff2bfc83d5
+HASH r4c3 round 16 chat 1 3e0e675ca9786d12
+round 16: 1042 tokens in 2.9s = 353.5 tok/s; per chat: 193.7, 186.1
+HASH r4c3 round 17 chat 0 4b9ca49faa88f090
+HASH r4c3 round 17 chat 1 4ced2e7e37c05b55
+round 17: 781 tokens in 2.1s = 369.0 tok/s; per chat: 200.3, 259.5
+HASH r4c3 round 18 chat 0 52a6eb143094b462
+HASH r4c3 round 18 chat 1 df478d6ca4e7055b
+round 18: 1899 tokens in 6.0s = 318.2 tok/s; per chat: 167.3, 179.5
+HASH r4c3 round 19 chat 0 c57fdaf12858e76d
+HASH r4c3 round 19 chat 1 47aeacd38e132683
+round 19: 1606 tokens in 5.5s = 291.9 tok/s; per chat: 184.1, 162.0
+HASH r4c3 round 20 chat 0 269b76a0d8bf4624
+HASH r4c3 round 20 chat 1 8f541d2b99736ed0
+round 20: 1146 tokens in 2.6s = 443.8 tok/s; per chat: 256.7, 264.5
+HASH r4c3 round 21 chat 0 0497af873d3e4615
+HASH r4c3 round 21 chat 1 57f44fbce42c670d
+round 21: 1091 tokens in 4.0s = 275.2 tok/s; per chat: 158.2, 219.7
+HASH r4c3 round 22 chat 0 a1a61bb04044fe26
+HASH r4c3 round 22 chat 1 fae2669ac7d6d99f
+round 22: 1649 tokens in 5.6s = 292.2 tok/s; per chat: 153.9, 155.4
+HASH r4c3 round 23 chat 0 45f1226dbad18678
+HASH r4c3 round 23 chat 1 0f8ad51ac20f3286
+round 23: 1443 tokens in 4.7s = 305.9 tok/s; per chat: 147.9, 188.4
+HASH r4c3 round 24 chat 0 b9531b74d3ddad21
+HASH r4c3 round 24 chat 1 57f02d2c7031b4b4
+round 24: 1207 tokens in 3.8s = 314.3 tok/s; per chat: 200.8, 285.8
+HASH r4c3 round 25 chat 0 fefeb16f98fb97c2
+HASH r4c3 round 25 chat 1 2463c8f5d88fb317
+round 25: 936 tokens in 3.0s = 312.2 tok/s; per chat: 192.7, 337.4
+HASH r4c3 round 26 chat 0 579c54683fa524c9
+HASH r4c3 round 26 chat 1 7aeb2dc79e1cc759
+round 26: 1914 tokens in 6.1s = 312.4 tok/s; per chat: 155.1, 183.8
+HASH r4c3 round 27 chat 0 7fdad0b241a4c4c0
+HASH r4c3 round 27 chat 1 18edd1788f2c976b
+round 27: 1201 tokens in 3.7s = 324.9 tok/s; per chat: 160.5, 234.6
+HASH r4c3 round 28 chat 0 921e797e4d2ebfc6
+HASH r4c3 round 28 chat 1 8f541d2b99736ed0
+round 28: 986 tokens in 1.7s = 596.1 tok/s; per chat: 290.3, 333.7
+HASH r4c3 round 29 chat 0 3b813c3e24d8d009
+HASH r4c3 round 29 chat 1 605283cb1cf97f92
+round 29: 806 tokens in 2.2s = 362.6 tok/s; per chat: 190.3, 215.8
+HASH r4c3 round 30 chat 0 0e9236dd63f0cc7e
+HASH r4c3 round 30 chat 1 4ee9a648606a4f39
+round 30: 1777 tokens in 5.7s = 312.6 tok/s; per chat: 156.1, 168.3
+HASH r4c3 round 31 chat 0 d8dee7aa65d5f366
+HASH r4c3 round 31 chat 1 5c160c6d95734c09
+round 31: 1223 tokens in 3.9s = 315.1 tok/s; per chat: 185.1, 210.4
+HASH r4c3 round 32 chat 0 616cc53c80139fae
+HASH r4c3 round 32 chat 1 57f02d2c7031b4b4
+round 32: 1359 tokens in 4.3s = 314.8 tok/s; per chat: 209.2, 278.1
+HASH r4c3 round 33 chat 0 ad00bc69e5191ee1
+HASH r4c3 round 33 chat 1 2463c8f5d88fb317
+round 33: 817 tokens in 2.0s = 413.8 tok/s; per chat: 235.0, 345.7
+HASH r4c3 round 34 chat 0 f5bbe09cdddd7ad2
+HASH r4c3 round 34 chat 1 c9363cb4fca3c349
+round 34: 1783 tokens in 5.7s = 310.6 tok/s; per chat: 139.2, 182.5
+HASH r4c3 round 35 chat 0 0db5afe3c44ec424
+HASH r4c3 round 35 chat 1 c071e70868250e0c
+round 35: 1473 tokens in 5.7s = 260.6 tok/s; per chat: 149.0, 207.0
+HASH r4c3 round 36 chat 0 921e797e4d2ebfc6
+HASH r4c3 round 36 chat 1 8f541d2b99736ed0
+round 36: 1012 tokens in 2.7s = 369.0 tok/s; per chat: 280.4, 225.3
+HASH r4c3 round 37 chat 0 2fcab1c11922274e
+HASH r4c3 round 37 chat 1 b2b9cb08b32931da
+round 37: 1265 tokens in 5.8s = 216.5 tok/s; per chat: 143.8, 177.3
+HASH r4c3 round 38 chat 0 ff46a545a2e845a7
+HASH r4c3 round 38 chat 1 5a2fa7e58e0aedc5
+round 38: 1638 tokens in 6.5s = 250.7 tok/s; per chat: 128.5, 136.6
+HASH r4c3 round 39 chat 0 88c81443867d00a3
+HASH r4c3 round 39 chat 1 f9ab3205540cb620
+round 39: 1007 tokens in 3.8s = 265.6 tok/s; per chat: 150.9, 170.0
+HASH r4c3 round 40 chat 0 8dea574bcd52f7b8
+HASH r4c3 round 40 chat 1 57f02d2c7031b4b4
+round 40: 880 tokens in 2.9s = 305.0 tok/s; per chat: 176.4, 285.6
+HASH r4c3 round 41 chat 0 38d06fe30a3db2fc
+HASH r4c3 round 41 chat 1 2463c8f5d88fb317
+round 41: 831 tokens in 2.4s = 344.9 tok/s; per chat: 198.4, 276.8
+HASH r4c3 round 42 chat 0 bb9db9ca8045ed24
+HASH r4c3 round 42 chat 1 71b2b271ea93df0a
+round 42: 1433 tokens in 5.9s = 243.9 tok/s; per chat: 127.5, 127.3
+HASH r4c3 round 43 chat 0 fd16309d52898224
+HASH r4c3 round 43 chat 1 6c473770b2215216
+round 43: 1750 tokens in 6.1s = 287.2 tok/s; per chat: 143.6, 167.7
+HASH r4c3 round 44 chat 0 3bd3ff6984c42377
+HASH r4c3 round 44 chat 1 8f541d2b99736ed0
+round 44: 1084 tokens in 2.9s = 375.9 tok/s; per chat: 224.4, 216.4
+HASH r4c3 round 45 chat 0 2fcab1c11922274e
+HASH r4c3 round 45 chat 1 b2b9cb08b32931da
+round 45: 1216 tokens in 4.2s = 290.4 tok/s; per chat: 205.1, 194.2
+HASH r4c3 round 46 chat 0 c4d659ef7c715812
+HASH r4c3 round 46 chat 1 ba6f5f293e26c26f
+round 46: 1745 tokens in 7.2s = 240.9 tok/s; per chat: 139.4, 132.7
+HASH r4c3 round 47 chat 0 45a4f226cccdd9ef
+HASH r4c3 round 47 chat 1 12065c13c269c9ae
+round 47: 1085 tokens in 3.8s = 286.2 tok/s; per chat: 139.5, 192.7
+HASH r4c3 round 48 chat 0 1a79284c99e031a8
+HASH r4c3 round 48 chat 1 57f02d2c7031b4b4
+round 48: 1253 tokens in 4.2s = 295.9 tok/s; per chat: 221.3, 205.0
+HASH r4c3 round 49 chat 0 9cd78e394ca3dc25
+HASH r4c3 round 49 chat 1 2463c8f5d88fb317
+round 49: 844 tokens in 2.1s = 409.3 tok/s; per chat: 233.8, 259.8
+HASH r4c3 round 50 chat 0 533ccbe0d9bd1652
+HASH r4c3 round 50 chat 1 cb8d817f0e7252d3
+round 50: 2019 tokens in 6.8s = 295.1 tok/s; per chat: 147.6, 149.7
+HASH r4c3 round 51 chat 0 fd16309d52898224
+HASH r4c3 round 51 chat 1 91b075fc0ab3df15
+round 51: 1503 tokens in 4.7s = 317.5 tok/s; per chat: 184.8, 204.4
+HASH r4c3 round 52 chat 0 11aa32ab635c5dfa
+HASH r4c3 round 52 chat 1 8f541d2b99736ed0
+round 52: 1422 tokens in 4.4s = 324.7 tok/s; per chat: 192.5, 259.4
+HASH r4c3 round 53 chat 0 5af68e13751bd932
+HASH r4c3 round 53 chat 1 47d2957b15a97950
+round 53: 1199 tokens in 4.2s = 284.3 tok/s; per chat: 194.9, 203.8
+HASH r4c3 round 54 chat 0 dcdf0fef24810b59
+HASH r4c3 round 54 chat 1 1f6ff3400cdbda85
+round 54: 1774 tokens in 6.9s = 255.4 tok/s; per chat: 126.3, 135.6
+HASH r4c3 round 55 chat 0 87c96cf0645f5d75
+HASH r4c3 round 55 chat 1 acc68add76621d20
+round 55: 874 tokens in 2.7s = 321.2 tok/s; per chat: 148.9, 210.8
+HASH r4c3 round 56 chat 0 b1e9a930927e6271
+HASH r4c3 round 56 chat 1 57f02d2c7031b4b4
+round 56: 1157 tokens in 3.7s = 315.1 tok/s; per chat: 214.1, 262.0
+HASH r4c3 round 57 chat 0 846333e59288f599
+HASH r4c3 round 57 chat 1 2463c8f5d88fb317
+round 57: 1117 tokens in 3.5s = 316.7 tok/s; per chat: 212.7, 264.9
+HASH r4c3 round 58 chat 0 bf8198ee227a0628
+HASH r4c3 round 58 chat 1 d9df5bafc4b08dfd
+round 58: 1595 tokens in 6.4s = 249.2 tok/s; per chat: 154.2, 127.6
+HASH r4c3 round 59 chat 0 6bdb57f0328d65bc
+HASH r4c3 round 59 chat 1 f740a7aeed6f0d28
+round 59: 1251 tokens in 4.3s = 289.5 tok/s; per chat: 136.5, 196.8
+HASH r4c3 round 60 chat 0 f6d52bee1998a2d6
+HASH r4c3 round 60 chat 1 8f541d2b99736ed0
+round 60: 1344 tokens in 3.5s = 378.9 tok/s; per chat: 225.6, 264.6
+HASH r4c3 round 61 chat 0 fc877d699199808d
+HASH r4c3 round 61 chat 1 b2b9cb08b32931da
+round 61: 1154 tokens in 4.8s = 239.0 tok/s; per chat: 171.9, 242.2
+HASH r4c3 round 62 chat 0 52f8dcee150673e5
+HASH r4c3 round 62 chat 1 5d19cc1839740ace
+round 62: 1750 tokens in 6.7s = 259.8 tok/s; per chat: 138.3, 137.2
+HASH r4c3 round 63 chat 0 10265a59e614195c
+HASH r4c3 round 63 chat 1 12065c13c269c9ae
+round 63: 1137 tokens in 4.2s = 267.8 tok/s; per chat: 160.8, 178.6
+HASH r4c3 round 64 chat 0 e642411885315526
+HASH r4c3 round 64 chat 1 57f02d2c7031b4b4
+round 64: 884 tokens in 2.8s = 317.9 tok/s; per chat: 210.8, 227.5
+HASH r4c3 round 65 chat 0 bf216b572293bf5c
+HASH r4c3 round 65 chat 1 2463c8f5d88fb317
+round 65: 859 tokens in 2.1s = 405.4 tok/s; per chat: 267.0, 205.3
+HASH r4c3 round 66 chat 0 51e9938378cb723e
+HASH r4c3 round 66 chat 1 23590eea043a29ff
+round 66: 1843 tokens in 7.0s = 264.3 tok/s; per chat: 146.9, 132.5
+HASH r4c3 round 67 chat 0 9de6286ccde3f134
+HASH r4c3 round 67 chat 1 6c473770b2215216
+round 67: 1582 tokens in 5.4s = 293.6 tok/s; per chat: 138.9, 167.8
+HASH r4c3 round 68 chat 0 f6d52bee1998a2d6
+HASH r4c3 round 68 chat 1 8f541d2b99736ed0
+round 68: 1142 tokens in 2.6s = 434.3 tok/s; per chat: 224.1, 220.6
+HASH r4c3 round 69 chat 0 142fd21402720d87
+HASH r4c3 round 69 chat 1 b2b9cb08b32931da
+round 69: 1262 tokens in 5.0s = 254.4 tok/s; per chat: 194.7, 186.0
+HASH r4c3 round 70 chat 0 9b5d57b4d69ff215
+HASH r4c3 round 70 chat 1 1c133c085d8146c9
+round 70: 1337 tokens in 5.4s = 249.0 tok/s; per chat: 292.3, 190.7
+HASH r4c3 round 71 chat 0 a252421c90830816
+HASH r4c3 round 71 chat 1 f9ab3205540cb620
+round 71: 1247 tokens in 4.4s = 283.7 tok/s; per chat: 150.2, 174.3
+HASH r4c3 round 72 chat 0 83217367696bb085
+HASH r4c3 round 72 chat 1 57f02d2c7031b4b4
+round 72: 1362 tokens in 5.0s = 274.4 tok/s; per chat: 159.5, 195.2
+HASH r4c3 round 73 chat 0 bf216b572293bf5c
+HASH r4c3 round 73 chat 1 2463c8f5d88fb317
+round 73: 907 tokens in 2.2s = 416.9 tok/s; per chat: 232.6, 213.9
+HASH r4c3 round 74 chat 0 b0aee147e67574bc
+HASH r4c3 round 74 chat 1 8c4b7eeabe7bcfed
+round 74: 2048 tokens in 7.0s = 290.9 tok/s; per chat: 146.5, 145.5
+HASH r4c3 round 75 chat 0 6e10738a3b4ecef1
+HASH r4c3 round 75 chat 1 5ae59e25eb4908e8
+round 75: 1522 tokens in 6.3s = 240.6 tok/s; per chat: 151.7, 185.5
+HASH r4c3 round 76 chat 0 e8de69a468ab8fdb
+HASH r4c3 round 76 chat 1 8f541d2b99736ed0
+round 76: 1157 tokens in 2.9s = 405.3 tok/s; per chat: 201.8, 229.5
+HASH r4c3 round 77 chat 0 fc0681a3006104a0
+HASH r4c3 round 77 chat 1 b2b9cb08b32931da
+round 77: 912 tokens in 3.0s = 301.8 tok/s; per chat: 183.7, 225.6
+HASH r4c3 round 78 chat 0 aa031d1a796c2d4e
+HASH r4c3 round 78 chat 1 5b040eb42411fbdc
+round 78: 1632 tokens in 5.9s = 276.0 tok/s; per chat: 152.9, 173.2
+HASH r4c3 round 79 chat 0 d61b9f1da04b0b90
+HASH r4c3 round 79 chat 1 eca4da4ca50e30d1
+round 79: 1565 tokens in 4.8s = 327.5 tok/s; per chat: 205.4, 147.3
+HASH r4c3 round 80 chat 0 57fe7cbe30da93b4
+HASH r4c3 round 80 chat 1 57f02d2c7031b4b4
+round 80: 1218 tokens in 3.6s = 339.4 tok/s; per chat: 192.6, 215.3
+HASH r4c3 round 81 chat 0 bf216b572293bf5c
+HASH r4c3 round 81 chat 1 2463c8f5d88fb317
+round 81: 921 tokens in 2.5s = 375.3 tok/s; per chat: 223.3, 249.7
+HASH r4c3 round 82 chat 0 4d14e0d1ae35e679
+HASH r4c3 round 82 chat 1 44b7eb3aacacac51
+round 82: 1813 tokens in 6.8s = 266.6 tok/s; per chat: 150.6, 135.6
+HASH r4c3 round 83 chat 0 9a1c815da8b9e2df
+HASH r4c3 round 83 chat 1 c28565f4e9f0fe5f
+round 83: 1574 tokens in 4.8s = 326.7 tok/s; per chat: 185.8, 199.2
+HASH r4c3 round 84 chat 0 e8de69a468ab8fdb
+HASH r4c3 round 84 chat 1 8f541d2b99736ed0
+round 84: 1165 tokens in 2.8s = 414.8 tok/s; per chat: 212.6, 230.0
+HASH r4c3 round 85 chat 0 6c67c8bc8edce9df
+HASH r4c3 round 85 chat 1 d517a32ccdba043a
+round 85: 861 tokens in 2.4s = 352.9 tok/s; per chat: 197.6, 187.0
+HASH r4c3 round 86 chat 0 3e5e5e51d23fb423
+HASH r4c3 round 86 chat 1 7b5558eca5af124b
+round 86: 1808 tokens in 7.6s = 236.7 tok/s; per chat: 128.7, 131.3
+HASH r4c3 round 87 chat 0 463deb973d2196b0
+HASH r4c3 round 87 chat 1 6c8a364a616d9dc7
+round 87: 1409 tokens in 4.7s = 300.4 tok/s; per chat: 177.0, 132.8
+HASH r4c3 round 88 chat 0 0c3a88f9d9a6e37f
+HASH r4c3 round 88 chat 1 57f02d2c7031b4b4
+round 88: 1355 tokens in 4.6s = 296.0 tok/s; per chat: 200.3, 217.7
+HASH r4c3 round 89 chat 0 bf216b572293bf5c
+HASH r4c3 round 89 chat 1 2463c8f5d88fb317
+round 89: 979 tokens in 2.8s = 349.0 tok/s; per chat: 218.1, 258.8
+HASH r4c3 round 90 chat 0 51b52b9cf4b06d5a
+HASH r4c3 round 90 chat 1 d2cb83b911b5613e
+round 90: 1974 tokens in 7.7s = 257.9 tok/s; per chat: 132.9, 133.8
+HASH r4c3 round 91 chat 0 b1cae3452e04adb2
+HASH r4c3 round 91 chat 1 5ae59e25eb4908e8
+round 91: 1374 tokens in 4.7s = 294.3 tok/s; per chat: 183.6, 253.6
+HASH r4c3 round 92 chat 0 e8de69a468ab8fdb
+HASH r4c3 round 92 chat 1 8f541d2b99736ed0
+round 92: 1076 tokens in 2.4s = 441.0 tok/s; per chat: 242.1, 225.4
+HASH r4c3 round 93 chat 0 41fbf9a3fbdd38ab
+HASH r4c3 round 93 chat 1 0f7b7fc1fe0b7157
+round 93: 958 tokens in 3.4s = 281.3 tok/s; per chat: 168.5, 178.9
+HASH r4c3 round 94 chat 0 94000104be6d1281
+HASH r4c3 round 94 chat 1 62de9c1a73b526d2
+round 94: 1749 tokens in 7.0s = 249.5 tok/s; per chat: 127.6, 131.1
+HASH r4c3 round 95 chat 0 cd399107505f0ccf
+HASH r4c3 round 95 chat 1 42622f3ec7375e11
+round 95: 1259 tokens in 4.7s = 265.9 tok/s; per chat: 178.7, 156.1
+HASH r4c3 round 96 chat 0 8a36928d672e8213
+HASH r4c3 round 96 chat 1 57f02d2c7031b4b4
+round 96: 943 tokens in 2.4s = 399.6 tok/s; per chat: 200.9, 215.0
+HASH r4c3 round 97 chat 0 bf216b572293bf5c
+HASH r4c3 round 97 chat 1 2463c8f5d88fb317
+round 97: 945 tokens in 2.7s = 344.8 tok/s; per chat: 209.1, 254.6
+HASH r4c3 round 98 chat 0 8beb069d0f101a0e
+HASH r4c3 round 98 chat 1 21a5c5f96dbb4780
+round 98: 2021 tokens in 8.0s = 253.9 tok/s; per chat: 130.2, 145.8
+HASH r4c3 round 99 chat 0 e370c7365f36212b
+HASH r4c3 round 99 chat 1 5ae59e25eb4908e8
+round 99: 1469 tokens in 6.2s = 237.5 tok/s; per chat: 162.4, 229.1
+HASH r4c3 round 100 chat 0 e8de69a468ab8fdb
+HASH r4c3 round 100 chat 1 8f541d2b99736ed0
+round 100: 1076 tokens in 2.4s = 448.3 tok/s; per chat: 242.3, 229.1

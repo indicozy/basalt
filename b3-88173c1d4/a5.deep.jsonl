@@ -1,0 +1,3 @@
+{"label": "a5-d", "n": 2, "i": 0, "round": 1, "tokens": 866, "usage_tokens": true, "ttft": 0.2084, "maxgap": 0.357, "t_first": 147249.048607048, "t_end": 147259.986308317, "sha256": "6dd2490b9275b35ee462402f361038501ed96061b54ed24f1251a0a6f32b1488", "tps": 79.084}
+{"label": "a5-d", "n": 2, "i": 1, "round": 1, "tokens": 764, "usage_tokens": true, "ttft": 0.4004, "maxgap": 0.301, "t_first": 147249.238877478, "t_end": 147259.552981988, "sha256": "d0301485394697e5d060d9bc7cdd84b5b497f78397f152b78dc506719270c677", "tps": 73.976}
+{"label": "a5-d", "n": 2, "round": 1, "agg": true, "tokens": 1630, "span": 10.9377, "agg_tps": 149.026}

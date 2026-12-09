@@ -1,0 +1,731 @@
+12-10 00:32:26 basalt: system: Linux, CUDA driver 13.5 / runtime 13.2
+12-10 00:32:26 basalt: gpus: split; RTX 5060 Ti (nvidia-smi 0) main, share 0.49; RTX 5060 Ti (nvidia-smi 1) split, share 0.51 (free VRAM)
+12-10 00:32:26 basalt: gpu stack limit: 720 bytes a thread
+12-10 00:32:26 basalt generate: VRAM reserve: 700 MiB (the model's default)
+12-10 00:32:26 basalt generate: experts NVFP4/NVFP4, layers 0-39: decode device-planned tail + grouped kernels, prefill MMQ, CPU tier dot
+12-10 00:32:26 basalt generate: PCIe probe: 13.8 GB/s host->device (best of 13.8 13.7 13.7 13.8) -> pcie_frac 0.38 (default 0.55)
+12-10 00:32:26 basalt generate: warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+12-10 00:32:26 basalt load: planning
+12-10 00:32:26 basalt generate: ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt experts (largest blob 1.77 MB), token embedding Q8_0 in mapped host memory (515 MiB, 0.1 s), its first 8192 rows in VRAM (17.0 MiB)
+12-10 00:32:26 basalt generate: profile /mnt/ai_models/llm-bench/src/basalt-pr1636/data/profiles/qwen4exp-40x256.prof: 10240 ranked pairs, built for 10240 slots
+12-10 00:32:26 basalt generate: layer split: K=18 by the shares; dense weights and sessions 1.0 GiB, 1.0 GiB, the rest expert cache
+12-10 00:32:26 basalt generate: layer split: CUDA0 loads the dense weights of layers 0-17 only
+12-10 00:32:26 basalt generate: 76 MiB of weights from ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt laid out in 0.0 s (516 tensors skipped: served from the source tensors)
+12-10 00:32:26 basalt generate: 0 native projection matrices, 0.00 MiB of weights, in 0.0 s
+12-10 00:32:26 basalt generate: dense_i8: 612 MiB of int8 projections
+12-10 00:32:26 basalt generate: the SSD is kept awake while rows are read: one page of the table after 40 ms without a read, until 60 s after the last request 
+12-10 00:32:26 basalt generate: layer split: CUDA1 loads the dense weights of layers 18-39 only
+12-10 00:32:26 basalt generate: layer split: CUDA1 holds 743 MiB of int8 projections
+12-10 00:32:26 basalt generate: layer split: CUDA1 PCIe probe 7.0 GB/s (best of 7.0 7.0 7.0 7.0) -> pcie_frac 0.19
+12-10 00:32:26 basalt generate: layer split: CUDA1 holds its weights; 14.38 GiB free (its session follows the split search)
+12-10 00:32:27 basalt generate: PLE on, table 160003584 rows of ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt
+12-10 00:32:27 basalt load: kv cuda1 43883008 262144
+12-10 00:32:27 basalt generate: layer split: CUDA1 holds its weights, session [18, 40) and the head; 13.83 GiB free
+12-10 00:32:27 basalt generate: slots: slot 0 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: slot 1 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: slot 2 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: slot 3 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: 4 slot sessions on CUDA0 (0.12 GiB in all); 13.78 GiB free
+12-10 00:32:27 basalt generate: slots: slot 0 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: slot 1 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: slot 2 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: slot 3 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:32:27 basalt generate: slots: 4 slot sessions on CUDA1 (0.13 GiB in all); 13.83 GiB free
+12-10 00:32:27 basalt load: kv slot cuda0 0 262144
+12-10 00:32:27 basalt load: kv slot cuda0 0 262144
+12-10 00:32:27 basalt load: kv slot cuda0 0 262144
+12-10 00:32:27 basalt load: kv slot cuda0 0 262144
+12-10 00:32:27 basalt load: kv slot cuda1 0 262144
+12-10 00:32:27 basalt load: kv slot cuda1 0 262144
+12-10 00:32:27 basalt load: kv slot cuda1 0 262144
+12-10 00:32:27 basalt load: kv slot cuda1 0 262144
+12-10 00:32:27 basalt generate: 4 slots: 0.03 GiB of KV cache and state per slot (262144 tokens), 0.12 GiB in all; the slots beyond the solo one take 0.12 GiB of VRAM on CUDA0 that the expert cache would otherwise hold
+12-10 00:32:27 basalt load: kv cuda0 66750208 262144
+12-10 00:32:27 basalt load: kv draft cuda0 310382048 262144
+12-10 00:32:27 basalt mtp: draft layer loaded, 580 MiB of VRAM (experts 216, dense 0), files read in 0.02 s (13354 MiB/s)
+12-10 00:32:27 basalt generate: GPU 0: NVIDIA GeForce RTX 5060 Ti, compute capability 12.0
+12-10 00:32:27 basalt generate: experts via mmap (--mmap-experts)
+12-10 00:32:27 basalt generate: elastic KV: 4096 cells backed per session, the other 5.96 GiB of KV are the expert cache's last 3615 slots until a request needs them
+12-10 00:32:27 basalt generate: expert cache 4608 slots, 7.59 GiB of VRAM; policy is
+12-10 00:32:27 basalt generate: the GPU computes the experts in the cache; it rounds differently from the CPU,
+12-10 00:32:27                  so a reply can differ slightly from a run without the cache (same quality).
+12-10 00:32:27                  PROFILE, ranked by routing frequency, no eviction.
+12-10 00:32:27 basalt generate: pre-filled 4608 of 4608 slots from the profile (8154 MB, read in the start's pass; slot 0 verified after it)
+12-10 00:32:27 basalt generate: layer split, CUDA1: 13.83 GiB free of 15.54, room for experts 12.62 GiB
+12-10 00:32:27 basalt generate: layer split: CUDA1 runs layers 18-39, expert cache 5632 slots (9.28 GiB), 5632 of its 5632 profiled pairs; slot 0 verified
+12-10 00:32:27 basalt generate: layer split: CUDA0 runs layers 0-17
+12-10 00:32:27 basalt generate: R4 hit path ON - resident experts are computed on the GPU
+12-10 00:32:27 basalt generate: session is up (engine 0.7.2)
+12-10 00:32:27 basalt generate: token graph hit path: 10240 resident experts, decided on the device
+12-10 00:32:29 basalt generate: 7 expert-pool workers + the host thread
+12-10 00:32:29 basalt generate: RAM floor 4.6 GiB (0.0 file cache) of 19.6 GiB free, 0.0 GiB experts on SSD, RAM copy target 0.0 GiB
+12-10 00:32:29 basalt: FileExpertSource: allocating 14.70 GiB page-locked cache complement
+12-10 00:32:29 basalt: FileExpertSource: 384 free places for the adaptive swaps (1 blob sizes, 650 MiB)
+12-10 00:32:29 basalt load: total 28810444816
+12-10 00:32:29 basalt load: weights 0 28810444816
+12-10 00:32:29 basalt load: share cuda0 0 9824769536
+12-10 00:32:29 basalt load: share cuda1 0 11535480320
+12-10 00:32:29 basalt load: share ram 0 7450194960
+12-10 00:32:29 basalt load: stages cuda0, cuda1, ram
+12-10 00:32:29 basalt load: into cuda0
+12-10 00:32:29 basalt load: weights 293923968 28810444816
+12-10 00:32:29 basalt load: share cuda0 75820160 9824769536
+12-10 00:32:29 basalt load: weights 582045696 28810444816
+12-10 00:32:29 basalt load: share cuda0 129060864 9824769536
+12-10 00:32:29 basalt load: weights 871388160 28810444816
+12-10 00:32:29 basalt load: share cuda0 331043840 9824769536
+12-10 00:32:29 basalt load: weights 1172383744 28810444816
+12-10 00:32:29 basalt load: share cuda0 632039424 9824769536
+12-10 00:32:29 basalt load: weights 1462634496 28810444816
+12-10 00:32:29 basalt load: share cuda0 922290176 9824769536
+12-10 00:32:29 basalt load: weights 1752092160 28810444816
+12-10 00:32:29 basalt load: share cuda0 1211747840 9824769536
+12-10 00:32:29 basalt load: weights 2054082048 28810444816
+12-10 00:32:29 basalt load: share cuda0 1513737728 9824769536
+12-10 00:32:29 basalt load: weights 2342255264 28810444816
+12-10 00:32:29 basalt load: share cuda0 1801910944 9824769536
+12-10 00:32:29 basalt load: weights 2630681808 28810444816
+12-10 00:32:29 basalt load: share cuda0 2090337488 9824769536
+12-10 00:32:29 basalt load: weights 2919108352 28810444816
+12-10 00:32:29 basalt load: share cuda0 2378764032 9824769536
+12-10 00:32:29 basalt load: weights 3207534896 28810444816
+12-10 00:32:29 basalt load: share cuda0 2667190576 9824769536
+12-10 00:32:30 basalt load: weights 3495961440 28810444816
+12-10 00:32:30 basalt load: share cuda0 2955617120 9824769536
+12-10 00:32:30 basalt load: weights 3784387984 28810444816
+12-10 00:32:30 basalt load: share cuda0 3244043664 9824769536
+12-10 00:32:30 basalt load: weights 4072814528 28810444816
+12-10 00:32:30 basalt load: share cuda0 3532470208 9824769536
+12-10 00:32:30 basalt load: weights 4361241072 28810444816
+12-10 00:32:30 basalt load: share cuda0 3820896752 9824769536
+12-10 00:32:30 basalt load: weights 4649667616 28810444816
+12-10 00:32:30 basalt load: share cuda0 4109323296 9824769536
+12-10 00:32:30 basalt load: weights 4938094160 28810444816
+12-10 00:32:30 basalt load: share cuda0 4397749840 9824769536
+12-10 00:32:30 basalt load: weights 5226520704 28810444816
+12-10 00:32:30 basalt load: share cuda0 4686176384 9824769536
+12-10 00:32:30 basalt load: weights 5514947248 28810444816
+12-10 00:32:30 basalt load: share cuda0 4974602928 9824769536
+12-10 00:32:30 basalt load: weights 5803373792 28810444816
+12-10 00:32:30 basalt load: share cuda0 5263029472 9824769536
+12-10 00:32:30 basalt load: weights 6091800336 28810444816
+12-10 00:32:30 basalt load: share cuda0 5551456016 9824769536
+12-10 00:32:30 basalt load: weights 6380226880 28810444816
+12-10 00:32:30 basalt load: share cuda0 5839882560 9824769536
+12-10 00:32:30 basalt load: weights 6668653424 28810444816
+12-10 00:32:30 basalt load: share cuda0 6128309104 9824769536
+12-10 00:32:30 basalt load: weights 6957079968 28810444816
+12-10 00:32:30 basalt load: share cuda0 6416735648 9824769536
+12-10 00:32:31 basalt load: weights 7245506512 28810444816
+12-10 00:32:31 basalt load: share cuda0 6705162192 9824769536
+12-10 00:32:31 basalt load: weights 7533933056 28810444816
+12-10 00:32:31 basalt load: share cuda0 6993588736 9824769536
+12-10 00:32:31 basalt load: weights 7822359600 28810444816
+12-10 00:32:31 basalt load: share cuda0 7282015280 9824769536
+12-10 00:32:31 basalt load: weights 8110786144 28810444816
+12-10 00:32:31 basalt load: share cuda0 7570441824 9824769536
+12-10 00:32:31 basalt load: weights 8399212688 28810444816
+12-10 00:32:31 basalt load: share cuda0 7858868368 9824769536
+12-10 00:32:31 basalt load: weights 8687639232 28810444816
+12-10 00:32:31 basalt load: share cuda0 8147294912 9824769536
+12-10 00:32:31 basalt load: weights 8976065776 28810444816
+12-10 00:32:31 basalt load: share cuda0 8435721456 9824769536
+12-10 00:32:31 basalt load: weights 9264492320 28810444816
+12-10 00:32:31 basalt load: share cuda0 8724148000 9824769536
+12-10 00:32:31 basalt load: weights 9552918864 28810444816
+12-10 00:32:31 basalt load: share cuda0 9012574544 9824769536
+12-10 00:32:31 basalt load: weights 9841345408 28810444816
+12-10 00:32:31 basalt load: share cuda0 9301001088 9824769536
+12-10 00:32:31 basalt load: weights 10129771952 28810444816
+12-10 00:32:31 basalt load: share cuda0 9589427632 9824769536
+12-10 00:32:31 basalt load: share cuda0 9824769536 9824769536
+12-10 00:32:31 basalt load: into cuda1
+12-10 00:32:31 basalt load: weights 10427685760 28810444816
+12-10 00:32:31 basalt load: share cuda1 62571904 11535480320
+12-10 00:32:31 basalt load: weights 10715939328 28810444816
+12-10 00:32:31 basalt load: share cuda1 350825472 11535480320
+12-10 00:32:32 basalt load: weights 11009558016 28810444816
+12-10 00:32:32 basalt load: share cuda1 644444160 11535480320
+12-10 00:32:32 basalt load: weights 11301833216 28810444816
+12-10 00:32:32 basalt load: share cuda1 936719360 11535480320
+12-10 00:32:32 basalt load: weights 11593057280 28810444816
+12-10 00:32:32 basalt load: share cuda1 1227943424 11535480320
+12-10 00:32:32 basalt load: weights 11884571696 28810444816
+12-10 00:32:32 basalt load: share cuda1 1519457840 11535480320
+12-10 00:32:32 basalt load: weights 12173718640 28810444816
+12-10 00:32:32 basalt load: share cuda1 1808604784 11535480320
+12-10 00:32:32 basalt load: weights 12462145184 28810444816
+12-10 00:32:32 basalt load: share cuda1 2097031328 11535480320
+12-10 00:32:32 basalt load: weights 12750571728 28810444816
+12-10 00:32:32 basalt load: share cuda1 2385457872 11535480320
+12-10 00:32:32 basalt load: weights 13038998272 28810444816
+12-10 00:32:32 basalt load: share cuda1 2673884416 11535480320
+12-10 00:32:32 basalt load: weights 13327424816 28810444816
+12-10 00:32:32 basalt load: share cuda1 2962310960 11535480320
+12-10 00:32:32 basalt load: weights 13615851360 28810444816
+12-10 00:32:32 basalt load: share cuda1 3250737504 11535480320
+12-10 00:32:32 basalt load: weights 13904277904 28810444816
+12-10 00:32:32 basalt load: share cuda1 3539164048 11535480320
+12-10 00:32:32 basalt load: weights 14192704448 28810444816
+12-10 00:32:32 basalt load: share cuda1 3827590592 11535480320
+12-10 00:32:32 basalt load: weights 14481130992 28810444816
+12-10 00:32:32 basalt load: share cuda1 4116017136 11535480320
+12-10 00:32:32 basalt load: weights 14769557536 28810444816
+12-10 00:32:32 basalt load: share cuda1 4404443680 11535480320
+12-10 00:32:33 basalt load: weights 15057984080 28810444816
+12-10 00:32:33 basalt load: share cuda1 4692870224 11535480320
+12-10 00:32:33 basalt load: weights 15346410624 28810444816
+12-10 00:32:33 basalt load: share cuda1 4981296768 11535480320
+12-10 00:32:33 basalt load: weights 15634837168 28810444816
+12-10 00:32:33 basalt load: share cuda1 5269723312 11535480320
+12-10 00:32:33 basalt load: weights 15923263712 28810444816
+12-10 00:32:33 basalt load: share cuda1 5558149856 11535480320
+12-10 00:32:33 basalt load: weights 16211690256 28810444816
+12-10 00:32:33 basalt load: share cuda1 5846576400 11535480320
+12-10 00:32:33 basalt load: weights 16500116800 28810444816
+12-10 00:32:33 basalt load: share cuda1 6135002944 11535480320
+12-10 00:32:33 basalt load: weights 16788543344 28810444816
+12-10 00:32:33 basalt load: share cuda1 6423429488 11535480320
+12-10 00:32:33 basalt load: weights 17076969888 28810444816
+12-10 00:32:33 basalt load: share cuda1 6711856032 11535480320
+12-10 00:32:33 basalt load: weights 17365396432 28810444816
+12-10 00:32:33 basalt load: share cuda1 7000282576 11535480320
+12-10 00:32:33 basalt load: weights 17653822976 28810444816
+12-10 00:32:33 basalt load: share cuda1 7288709120 11535480320
+12-10 00:32:33 basalt load: weights 17942249520 28810444816
+12-10 00:32:33 basalt load: share cuda1 7577135664 11535480320
+12-10 00:32:33 basalt load: weights 18230676064 28810444816
+12-10 00:32:33 basalt load: share cuda1 7865562208 11535480320
+12-10 00:32:33 basalt load: weights 18519102608 28810444816
+12-10 00:32:33 basalt load: share cuda1 8153988752 11535480320
+12-10 00:32:34 basalt load: weights 18807529152 28810444816
+12-10 00:32:34 basalt load: share cuda1 8442415296 11535480320
+12-10 00:32:34 basalt load: weights 19095955696 28810444816
+12-10 00:32:34 basalt load: share cuda1 8730841840 11535480320
+12-10 00:32:34 basalt load: weights 19384382240 28810444816
+12-10 00:32:34 basalt load: share cuda1 9019268384 11535480320
+12-10 00:32:34 basalt load: weights 19672808784 28810444816
+12-10 00:32:34 basalt load: share cuda1 9307694928 11535480320
+12-10 00:32:34 basalt load: weights 19961235328 28810444816
+12-10 00:32:34 basalt load: share cuda1 9596121472 11535480320
+12-10 00:32:34 basalt load: weights 20249661872 28810444816
+12-10 00:32:34 basalt load: share cuda1 9884548016 11535480320
+12-10 00:32:34 basalt load: weights 20538088416 28810444816
+12-10 00:32:34 basalt load: share cuda1 10172974560 11535480320
+12-10 00:32:34 basalt load: weights 20826514960 28810444816
+12-10 00:32:34 basalt load: share cuda1 10461401104 11535480320
+12-10 00:32:34 basalt load: weights 21114941504 28810444816
+12-10 00:32:34 basalt load: share cuda1 10749827648 11535480320
+12-10 00:32:34 basalt load: weights 21403368048 28810444816
+12-10 00:32:34 basalt load: share cuda1 11038254192 11535480320
+12-10 00:32:34 basalt load: weights 21691794592 28810444816
+12-10 00:32:34 basalt load: share cuda1 11326680736 11535480320
+12-10 00:32:34 basalt load: share cuda1 11535480320 11535480320
+12-10 00:32:34 basalt load: into ram
+12-10 00:32:34 basalt loader: the cards' share is read (19.89 GiB in 5.7 s); RAM next
+12-10 00:32:35 basalt load: weights 21900594176 28810444816
+12-10 00:32:35 basalt load: share ram 540344320 7450194960
+12-10 00:32:37 basalt load: weights 21902363664 28810444816
+12-10 00:32:37 basalt load: share ram 542113808 7450194960
+12-10 00:32:37 basalt load: weights 22190790208 28810444816
+12-10 00:32:37 basalt load: share ram 830540352 7450194960
+12-10 00:32:37 basalt load: weights 22479216752 28810444816
+12-10 00:32:37 basalt load: share ram 1118966896 7450194960
+12-10 00:32:37 basalt load: weights 22767643296 28810444816
+12-10 00:32:37 basalt load: share ram 1407393440 7450194960
+12-10 00:32:37 basalt load: weights 23056069840 28810444816
+12-10 00:32:37 basalt load: share ram 1695819984 7450194960
+12-10 00:32:37 basalt load: weights 23344496384 28810444816
+12-10 00:32:37 basalt load: share ram 1984246528 7450194960
+12-10 00:32:37 basalt load: weights 23632922928 28810444816
+12-10 00:32:37 basalt load: share ram 2272673072 7450194960
+12-10 00:32:37 basalt load: weights 23921349472 28810444816
+12-10 00:32:37 basalt load: share ram 2561099616 7450194960
+12-10 00:32:37 basalt load: weights 24209776016 28810444816
+12-10 00:32:37 basalt load: share ram 2849526160 7450194960
+12-10 00:32:37 basalt load: weights 24498202560 28810444816
+12-10 00:32:37 basalt load: share ram 3137952704 7450194960
+12-10 00:32:37 basalt load: weights 24786629104 28810444816
+12-10 00:32:37 basalt load: share ram 3426379248 7450194960
+12-10 00:32:37 basalt load: weights 25075055648 28810444816
+12-10 00:32:37 basalt load: share ram 3714805792 7450194960
+12-10 00:32:37 basalt load: weights 25363482192 28810444816
+12-10 00:32:37 basalt load: share ram 4003232336 7450194960
+12-10 00:32:38 basalt load: weights 25651908736 28810444816
+12-10 00:32:38 basalt load: share ram 4291658880 7450194960
+12-10 00:32:38 basalt load: weights 25940335280 28810444816
+12-10 00:32:38 basalt load: share ram 4580085424 7450194960
+12-10 00:32:38 basalt load: weights 26228761824 28810444816
+12-10 00:32:38 basalt load: share ram 4868511968 7450194960
+12-10 00:32:38 basalt load: weights 26517188368 28810444816
+12-10 00:32:38 basalt load: share ram 5156938512 7450194960
+12-10 00:32:38 basalt load: weights 26805614912 28810444816
+12-10 00:32:38 basalt load: share ram 5445365056 7450194960
+12-10 00:32:38 basalt load: weights 27094041456 28810444816
+12-10 00:32:38 basalt load: share ram 5733791600 7450194960
+12-10 00:32:38 basalt load: weights 27382468000 28810444816
+12-10 00:32:38 basalt load: share ram 6022218144 7450194960
+12-10 00:32:38 basalt load: weights 27670894544 28810444816
+12-10 00:32:38 basalt load: share ram 6310644688 7450194960
+12-10 00:32:38 basalt load: weights 27959321088 28810444816
+12-10 00:32:38 basalt load: share ram 6599071232 7450194960
+12-10 00:32:38 basalt load: weights 28247747632 28810444816
+12-10 00:32:38 basalt load: share ram 6887497776 7450194960
+12-10 00:32:38 basalt load: weights 28536174176 28810444816
+12-10 00:32:38 basalt load: share ram 7175924320 7450194960
+12-10 00:32:38 basalt load: share ram 7450194960 7450194960
+12-10 00:32:39 basalt load: weights 28810444816 28810444816
+12-10 00:32:39 basalt: FileExpertSource: cache complement: allocation 0.0 s, registration 0.4 s, 15.06 GB read in the start's pass (unbuffered)
+12-10 00:32:39 basalt: FileExpertSource: mapped pinned cache complement ready: resident 14.70 GiB, pinned 14.70 GiB in 10 s; page-locked and mapped
+12-10 00:32:39 basalt: FileExpertSource: 4608 of the prompt path's 4608 lendable slots keep their experts in RAM too
+12-10 00:32:39 basalt: FileExpertSource: 1727 experts held only by another GPU are not kept here (read from the file when needed)
+12-10 00:32:39 basalt generate: resident RAM mode: 14.70 GiB of experts in RAM (page-locked), 4608 in the GPU cache; adaptive swaps exchange them with the GPU cache (no file reads)
+12-10 00:32:39 basalt generate: prompt path lends at most 85% of the cache (83% of the expert bytes pinned)
+12-10 00:32:39 basalt: gpus: RTX 5060 Ti layers 0-17, 4608 experts (7.6 GiB); RTX 5060 Ti layers 18-39, 5632 experts (9.3 GiB)
+12-10 00:32:39 basalt serve: prompt chunk auto: 48384 tokens, a 384-slot ring
+12-10 00:32:39 basalt serve: the prompt path borrows 3905 CUDA0 cache slots (6.44 GiB)
+12-10 00:32:39 basalt serve:   CUDA1 prompt path borrows 3905 of its 5632 slots (6.44 GiB)
+12-10 00:32:40 basalt hc: CUDA1: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-10 00:32:40 basalt verify: side branches at stream priority -5
+12-10 00:32:40 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:32:40 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:32:40 basalt verify: side branches at stream priority -5
+12-10 00:32:40 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:32:40 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:32:40 basalt serve: pipelined windows: on
+12-10 00:32:40 basalt serve: layer split: layers 0-17 (CUDA0), 18-39 (CUDA1), one hand-off per window
+12-10 00:32:40 basalt hc: CUDA0: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-10 00:32:40 basalt verify: side branches at stream priority -5
+12-10 00:32:40 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:32:40 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:32:40 basalt mtp: draft head over 106568 tokens (rows read from the main head)
+12-10 00:32:40 basalt mtp: draft head context rows: 512
+12-10 00:32:40 basalt mtp: draft head tiers: 40282 base rows, 65774 added rows read after an added token
+12-10 00:32:40 basalt verify: side branches at stream priority -5
+12-10 00:32:40 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:32:40 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:32:40 basalt verify: batch windows of up to 4 sequences (layers [0, 18))
+12-10 00:32:40 basalt verify: batch windows of up to 4 sequences (layers [18, 40))
+12-10 00:32:40 basalt verify: batch windows of up to 4 sequences (layers [0, 18))
+12-10 00:32:40 basalt verify: batch windows of up to 4 sequences (layers [18, 40))
+12-10 00:32:40 basalt generate: experts live in VRAM 16.9 GiB (100%), peer GPU 0.0 GiB (0%), RAM 0.0 GiB (0%), file (SSD) 0.0 GiB (0%); 16.9 GiB in all
+12-10 00:32:40 basalt serve: RAM 5.69 GiB free
+12-10 00:32:40 basalt load: weights 28810444816 28810444816
+12-10 00:32:40 basalt verify: captured the batch window for 1 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 1 rows (0.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 1 rows (10.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 1 rows (12.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 2 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 2 rows (0.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 3 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 3 rows (0.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 3 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 3 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 4 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 5 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 6 rows (6.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 7 rows (0.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 8 rows (0.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 9 rows (6.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 9 rows (2.0 MiB)
+12-10 00:32:40 basalt: i8 gemm: CUDA1 (L2 32 MB) raster tokens fastest
+12-10 00:32:40 basalt verify: captured the batch window for 9 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 9 rows (6.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 10 rows (0.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 11 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 11 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 12 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 12 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 12 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 12 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 13 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 14 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 15 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 16 rows (6.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 17 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 18 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 19 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 19 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 19 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 19 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 22 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 22 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 22 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 22 rows (8.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 23 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 24 rows (0.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 25 rows (6.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 25 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 25 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 25 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 27 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 28 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 28 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 28 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 28 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 29 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 30 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 30 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 30 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 30 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 31 rows (4.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 32 rows (6.0 MiB)
+12-10 00:32:40 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 00:32:40 basalt serve: pipe batch: chain B warmed 32 row counts, 160 MiB cuda0, 198 MiB cuda1
+12-10 00:32:40 basalt serve: pipe batch: every row count up to 32 is captured
+12-10 00:32:41 basalt serve: checkpoint pool: 24 checkpoints of 63.2 MiB and one for a save, 1579 MiB page-locked
+12-10 00:32:41 basalt serve: elastic KV: about 1310720 cells fit in the 4 sessions (1048576 at full context) before the expert cache reaches the 680 slots (all cards) a prompt chunk needs
+12-10 00:32:41 basalt serve: 4364 MiB of VRAM free with everything loaded
+12-10 00:32:45 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:32:45 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5632 -> 5632 slots, in 0.5 ms
+12-10 00:32:45 basalt: i8 gemm: CUDA0 (L2 32 MB) raster tokens fastest
+12-10 00:32:46 basalt batch: slot 0 takes 5967 tokens (copied in 0.4 ms)
+12-10 00:32:46 basalt batch: pipe batch: on (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:32:46 basalt serve: prompt 5967 tokens = 0 reused + 5967 read in 1316 ms (4533.5 tok/s), 16 generated in 74 ms (217.5 tok/s), drafts accepted 10 of 12, 2 checkpoints
+12-10 00:32:46 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-10 00:32:46 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 00:32:46 basalt: prompt experts on the fused flat NVFP4 kernels (GPU-grouped)
+12-10 00:32:47 basalt batch: slot 1 takes 6320 tokens (copied in 0.5 ms)
+12-10 00:32:47 basalt serve: prompt 6321 tokens = 0 reused + 6321 read in 1186 ms (5331.3 tok/s), 16 generated in 64 ms (251.5 tok/s), drafts accepted 11 of 13, 2 checkpoints
+12-10 00:32:47 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:32:47 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 00:32:47 basalt batch: slot 0 gave back 5963 tokens of this conversation (its turn checkpoint) in 20.2 ms
+12-10 00:32:48 basalt batch: slot 2 takes 6013 tokens (copied in 0.6 ms)
+12-10 00:32:48 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:32:48 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 00:32:48 basalt batch: slot 1 gave back 6317 tokens of this conversation (its turn checkpoint) in 20.5 ms
+12-10 00:32:48 basalt batch: slot 3 takes 6367 tokens (copied in 0.8 ms)
+12-10 00:32:48 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 4.1 ms
+12-10 00:32:48 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 00:32:48 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:32:48 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 1.8 ms
+12-10 00:32:49 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:32:49 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 4.2 ms
+12-10 00:32:51 basalt serve: prompt 6014 tokens = 5963 reused + 51 read in 126 ms (405.4 tok/s), 496 generated in 3145 ms (157.7 tok/s), drafts accepted 287 of 442, 3 checkpoints
+12-10 00:32:51 basalt batch: 451 windows, 3.21 rows each: window 11.96 ms (commit 0.42, draft 1.45), between windows 0.06 ms, round upkeep 0.00 ms, stage0 4.58 ms, stage1 6.69 ms, pipelined 418 (chain A 209, chain B 209), s0 4.54 ms, s1 6.62 ms, drains 3 (0 for upkeep)
+12-10 00:32:51 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:32:51 basalt batch: per window: 1.00 slots, 2.48 tokens kept, 1.94 drafts offered, 1.22 accepted
+12-10 00:32:51 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:32:51 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 00:32:51 basalt batch: slot 2 takes 6525 tokens (copied in 0.0 ms)
+12-10 00:32:51 basalt serve: prompt 6368 tokens = 6317 reused + 51 read in 124 ms (409.8 tok/s), 496 generated in 3322 ms (149.3 tok/s), drafts accepted 274 of 448, 3 checkpoints
+12-10 00:32:51 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:32:51 basalt batch: slot 3 takes 6863 tokens (copied in 0.4 ms)
+12-10 00:32:52 basalt serve: prompt 6526 tokens = 6509 reused + 17 read in 32 ms (532.9 tok/s), 317 generated in 1717 ms (184.6 tok/s), drafts accepted 207 of 286, 3 checkpoints
+12-10 00:32:53 basalt batch: 256 windows, 3.82 rows each: window 12.39 ms (commit 0.41, draft 1.85), between windows 0.34 ms, round upkeep 0.00 ms, stage0 4.86 ms, stage1 6.93 ms, pipelined 218 (chain A 109, chain B 109), s0 4.80 ms, s1 6.88 ms, drains 2 (0 for upkeep)
+12-10 00:32:53 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:32:53 basalt batch: per window: 1.00 slots, 2.89 tokens kept, 2.77 drafts offered, 1.83 accepted
+12-10 00:32:53 basalt serve: prompt 6864 tokens = 6863 reused + 1 read in 0 ms (2311.3 tok/s), 430 generated in 2297 ms (187.2 tok/s), drafts accepted 281 of 458, 3 checkpoints
+12-10 00:32:54 basalt batch: slot 2 takes 6356 tokens (copied in 0.4 ms)
+12-10 00:32:54 basalt batch: slot 3 takes 6849 tokens (copied in 0.4 ms)
+12-10 00:32:54 basalt serve: elastic KV: 200192 cells backed (+918 MiB), the expert cache 4608 -> 4608 slots, in 3.8 ms
+12-10 00:32:54 basalt serve: elastic KV: 200020 cells backed (+1314 MiB), the expert cache 5632 -> 5632 slots, in 4.1 ms
+12-10 00:33:11 basalt batch: slot 0 takes 199832 tokens (copied in 43.1 ms)
+12-10 00:33:11 basalt serve: prompt 199832 tokens = 0 reused + 199832 read in 16951 ms (11788.8 tok/s), 16 generated in 134 ms (119.6 tok/s), drafts accepted 11 of 14, 2 checkpoints
+12-10 00:33:11 basalt serve: elastic KV: 230912 cells backed (+1056 MiB), the expert cache 4608 -> 4608 slots, in 4.2 ms
+12-10 00:33:11 basalt serve: elastic KV: slot 1 grows +1520 MiB past 1084 MiB free beside 3 other slots' cells; taking the cache's tail toward its 340-slot floor
+12-10 00:33:11 basalt serve: elastic KV: 230740 cells backed (+1520 MiB), the expert cache 5632 -> 5374 slots, in 9.1 ms
+12-10 00:33:31 basalt verify: layers [18, 40) have experts out of VRAM: the doorbell graph runs the windows, its experts planned on the host
+12-10 00:33:31 basalt verify: captured the batch window for 8 rows (4.0 MiB)
+12-10 00:33:31 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 00:33:31 basalt verify: captured the batch window for 3 rows (2.0 MiB)
+12-10 00:33:31 basalt batch: slot 1 takes 230609 tokens (copied in 45.9 ms)
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:33:31 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt verify: captured the batch window for 9 rows (6.0 MiB)
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt verify: captured the batch window for 12 rows (4.0 MiB)
+12-10 00:33:31 basalt serve: prompt 230610 tokens = 0 reused + 230610 read in 19725 ms (11691.5 tok/s), 16 generated in 150 ms (106.4 tok/s), drafts accepted 13 of 15, 2 checkpoints
+12-10 00:33:31 basalt serve: decode expert cache hit rate: 99.6% (8411 hits / 8443 lookups); 5 more read by the GPU over PCIe or from another GPU (0.1% of all 8448 routed)
+12-10 00:33:31 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:33:31 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt serve: KV pool: slot 0's idle conversation of 199847 tokens stays in VRAM: neither RAM (2521 MiB above the 2560 MiB floor) nor the disk tier keeps it; elastic KV: slot 0 backs 200020 cells, the expert cache 4608 of 4608 slots, CUDA1 5374 of 5632
+12-10 00:33:31 basalt serve: elastic KV: 234828 cells backed (+26 MiB), the expert cache 5374 -> 5344 slots, in 1.2 ms
+12-10 00:33:31 basalt serve: elastic KV: 234828 -> 232096 cells backed, the expert cache 5344 -> 5344 slots, in 0.2 ms
+12-10 00:33:31 basalt batch: slot 1 takes 230656 tokens (copied in 15.0 ms)
+12-10 00:33:31 basalt verify: captured the batch window for 1 rows (4.0 MiB)
+12-10 00:33:31 basalt batch: slot 0 takes 199879 tokens (copied in 14.7 ms)
+12-10 00:33:31 basalt verify: captured the batch window for 11 rows (2.0 MiB)
+12-10 00:33:31 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:33:31 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 00:33:32 basalt verify: captured the batch window for 18 rows (6.0 MiB)
+12-10 00:33:32 basalt verify: captured the batch window for 19 rows (2.0 MiB)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt verify: captured the batch window for 14 rows (4.0 MiB)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt serve: elastic KV: 204116 cells backed (+26 MiB), the expert cache 5350 -> 5320 slots, in 1.2 ms
+12-10 00:33:32 basalt serve: elastic KV: 204116 -> 200704 cells backed, the expert cache 5320 -> 5320 slots, in 0.2 ms
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt verify: captured the batch window for 17 rows (4.0 MiB)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt serve: elastic KV: 235008 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:34 basalt serve: elastic KV: 235008 -> 233464 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt serve: elastic KV: 204288 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:35 basalt serve: elastic KV: 204288 -> 200704 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt verify: captured the batch window for 20 rows (4.0 MiB)
+12-10 00:33:37 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: 256 windows, 9.45 rows each: window 21.83 ms (commit 0.60, draft 5.08), between windows 5.90 ms, round upkeep 0.05 ms, stage0 8.52 ms, stage1 12.84 ms, pipelined 17 (chain A 9, chain B 8), s0 5.26 ms, s1 7.72 ms, drains 3 (0 for upkeep)
+12-10 00:33:37 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.09, activations 0.00, jobs 0.00, CPU run 0.15), stage 0.00; per layer: 0.04 CPU experts (0.05 entries), 38.00 VRAM hits, 0.01 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:33:37 basalt batch: per window: 3.16 slots, 7.26 tokens kept, 5.81 drafts offered, 3.61 accepted
+12-10 00:33:37 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt serve: prompt 6850 tokens = 6364 reused + 486 read in 258 ms (1885.8 tok/s), 496 generated in 43748 ms (11.3 tok/s), drafts accepted 289 of 455, 3 checkpoints
+12-10 00:33:38 basalt serve: decode expert cache hit rate: 99.9% (394180 hits / 394680 lookups); 88 more read by the GPU over PCIe or from another GPU (0.0% of all 394768 routed)
+12-10 00:33:38 basalt batch: slot 3 takes 7361 tokens (copied in 0.0 ms)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt serve: prompt 199879 tokens = 199828 reused + 51 read in 144 ms (354.8 tok/s), 496 generated in 7315 ms (67.8 tok/s), drafts accepted 277 of 433, 3 checkpoints
+12-10 00:33:39 basalt serve: decode expert cache hit rate: 99.9% (459786 hits / 460324 lookups); 92 more read by the GPU over PCIe or from another GPU (0.0% of all 460416 routed)
+12-10 00:33:39 basalt serve: elastic KV: 200704 -> 200696 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:39 basalt batch: slot 0 takes 200375 tokens (copied in 0.4 ms)
+12-10 00:33:39 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt serve: prompt 230657 tokens = 230606 reused + 51 read in 151 ms (337.4 tok/s), 496 generated in 7784 ms (63.7 tok/s), drafts accepted 266 of 422, 3 checkpoints
+12-10 00:33:39 basalt serve: decode expert cache hit rate: 99.9% (476855 hits / 477396 lookups); 92 more read by the GPU over PCIe or from another GPU (0.0% of all 477488 routed)
+12-10 00:33:39 basalt serve: prompt 6357 tokens = 6010 reused + 347 read in 226 ms (1534.0 tok/s), 496 generated in 45455 ms (10.9 tok/s), drafts accepted 248 of 413, 3 checkpoints
+12-10 00:33:39 basalt serve: decode expert cache hit rate: 99.9% (487553 hits / 488127 lookups); 97 more read by the GPU over PCIe or from another GPU (0.0% of all 488224 routed)
+12-10 00:33:39 basalt batch: slot 2 takes 6852 tokens (copied in 0.4 ms)
+12-10 00:33:39 basalt batch: slot 1 takes 231168 tokens (copied in 0.5 ms)
+12-10 00:33:39 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt verify: captured the batch window for 22 rows (4.0 MiB)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt serve: elastic KV: 204792 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:42 basalt serve: elastic KV: 204792 -> 200704 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 00:33:42 basalt serve: elastic KV: 204792 cells backed (+16 MiB), the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:42 basalt serve: elastic KV: 204792 cells backed (+26 MiB), the expert cache 5333 -> 5307 slots, in 1.0 ms
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt serve: prompt 231169 tokens = 231152 reused + 17 read in 43 ms (398.0 tok/s), 180 generated in 2822 ms (63.8 tok/s), drafts accepted 99 of 154, 3 checkpoints
+12-10 00:33:42 basalt serve: decode expert cache hit rate: 99.9% (192421 hits / 192528 lookups); 16 more read by the GPU over PCIe or from another GPU (0.0% of all 192544 routed)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt serve: elastic KV: 12280 cells backed (+24 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:42 basalt serve: elastic KV: 12280 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt serve: prompt 200375 tokens = 200374 reused + 1 read in 1 ms (1333.9 tok/s), 294 generated in 3803 ms (77.3 tok/s), drafts accepted 182 of 289, 3 checkpoints
+12-10 00:33:43 basalt serve: decode expert cache hit rate: 99.9% (251166 hits / 251310 lookups); 18 more read by the GPU over PCIe or from another GPU (0.0% of all 251328 routed)
+12-10 00:33:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt serve: prompt 6853 tokens = 6852 reused + 1 read in 0 ms (5401.4 tok/s), 281 generated in 3628 ms (77.5 tok/s), drafts accepted 172 of 277, 3 checkpoints (cancelled)
+12-10 00:33:43 basalt serve: decode expert cache hit rate: 99.9% (239727 hits / 239870 lookups); 18 more read by the GPU over PCIe or from another GPU (0.0% of all 239888 routed)
+12-10 00:33:43 basalt serve: prompt 7362 tokens = 7345 reused + 17 read in 35 ms (484.4 tok/s), 425 generated in 5032 ms (84.5 tok/s), drafts accepted 275 of 382, 3 checkpoints (cancelled)
+12-10 00:33:43 basalt serve: decode expert cache hit rate: 99.9% (332752 hits / 332965 lookups); 27 more read by the GPU over PCIe or from another GPU (0.0% of all 332992 routed)
+12-10 00:33:43 basalt serve: elastic KV: 7836 -> 6144 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:43 basalt serve: elastic KV: 8184 -> 6144 cells backed, the expert cache 5307 -> 5307 slots, in 0.1 ms
+12-10 00:33:43 basalt batch: slot 2 takes 5966 tokens (copied in 0.3 ms)
+12-10 00:33:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt serve: prompt 5967 tokens = 5945 reused + 22 read in 71 ms (309.2 tok/s), 16 generated in 96 ms (166.8 tok/s), drafts accepted 12 of 13, 2 checkpoints
+12-10 00:33:43 basalt serve: decode expert cache hit rate: 100.0% (3520 hits / 3520 lookups)
+12-10 00:33:43 basalt serve: elastic KV: 8184 -> 6656 cells backed, the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:43 basalt serve: elastic KV: 8184 -> 6484 cells backed, the expert cache 5314 -> 5314 slots, in 0.1 ms
+12-10 00:33:43 basalt batch: slot 3 takes 6320 tokens (copied in 0.4 ms)
+12-10 00:33:43 basalt serve: prompt 6321 tokens = 6299 reused + 22 read in 71 ms (310.3 tok/s), 16 generated in 85 ms (188.7 tok/s), drafts accepted 11 of 14, 2 checkpoints
+12-10 00:33:43 basalt serve: decode expert cache hit rate: 100.0% (3520 hits / 3520 lookups)
+12-10 00:33:43 basalt batch: slot 3 takes 6367 tokens (copied in 0.3 ms)
+12-10 00:33:43 basalt batch: slot 2 takes 6013 tokens (copied in 0.3 ms)
+12-10 00:33:43 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 5320 -> 5305 slots, in 0.9 ms
+12-10 00:33:43 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 5305 -> 5305 slots, in 0.1 ms
+12-10 00:33:44 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:44 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 5314 -> 5299 slots, in 0.8 ms
+12-10 00:33:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:44 basalt serve: prompt 6014 tokens = 5963 reused + 51 read in 125 ms (409.2 tok/s), 112 generated in 915 ms (122.4 tok/s), drafts accepted 64 of 103, 3 checkpoints
+12-10 00:33:44 basalt serve: decode expert cache hit rate: 100.0% (51558 hits / 51568 lookups)
+12-10 00:33:44 basalt serve: prompt 6368 tokens = 6317 reused + 51 read in 125 ms (407.9 tok/s), 112 generated in 1040 ms (107.7 tok/s), drafts accepted 64 of 94, 3 checkpoints
+12-10 00:33:44 basalt serve: decode expert cache hit rate: 100.0% (51558 hits / 51568 lookups)
+12-10 00:33:44 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.7 ms
+12-10 00:33:44 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 5299 -> 5299 slots, in 0.2 ms
+12-10 00:33:44 basalt batch: slot 2 takes 6141 tokens (copied in 0.0 ms)
+12-10 00:33:44 basalt batch: 256 windows, 10.09 rows each: window 21.50 ms (commit 0.59, draft 5.25), between windows 5.76 ms, round upkeep 0.03 ms, stage0 8.46 ms, stage1 13.01 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 00:33:44 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.10, activations 0.00, jobs 0.01, CPU run 0.08), stage 0.00; per layer: 0.02 CPU experts (0.03 entries), 44.38 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:33:44 basalt batch: per window: 2.96 slots, 7.83 tokens kept, 6.50 drafts offered, 4.23 accepted
+12-10 00:33:44 basalt batch: slot 3 takes 6495 tokens (copied in 0.0 ms)
+12-10 00:33:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:45 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 00:33:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt serve: prompt 6142 tokens = 6125 reused + 17 read in 38 ms (451.8 tok/s), 128 generated in 1187 ms (107.8 tok/s), drafts accepted 67 of 119, 3 checkpoints
+12-10 00:33:45 basalt serve: decode expert cache hit rate: 100.0% (62464 hits / 62479 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 62480 routed)
+12-10 00:33:45 basalt serve: prompt 6496 tokens = 6479 reused + 17 read in 35 ms (490.3 tok/s), 128 generated in 1125 ms (113.7 tok/s), drafts accepted 68 of 114, 3 checkpoints
+12-10 00:33:45 basalt serve: decode expert cache hit rate: 100.0% (61584 hits / 61599 lookups); 1 more read by the GPU over PCIe or from another GPU (0.0% of all 61600 routed)
+12-10 00:33:45 basalt serve: elastic KV: 8184 -> 6656 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:33:46 basalt batch: slot 3 takes 6522 tokens (copied in 0.3 ms)
+12-10 00:33:46 basalt batch: slot 2 takes 6168 tokens (copied in 0.3 ms)
+12-10 00:33:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:46 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:46 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:47 basalt serve: prompt 6523 tokens = 6364 reused + 159 read in 167 ms (950.7 tok/s), 112 generated in 1164 ms (96.2 tok/s), drafts accepted 64 of 104, 3 checkpoints
+12-10 00:33:47 basalt serve: decode expert cache hit rate: 100.0% (52441 hits / 52448 lookups)
+12-10 00:33:47 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:47 basalt batch: slot 3 takes 6650 tokens (copied in 0.0 ms)
+12-10 00:33:47 basalt serve: prompt 6169 tokens = 6010 reused + 159 read in 165 ms (965.0 tok/s), 112 generated in 1086 ms (103.2 tok/s), drafts accepted 55 of 94, 3 checkpoints
+12-10 00:33:47 basalt serve: decode expert cache hit rate: 100.0% (54905 hits / 54912 lookups)
+12-10 00:33:47 basalt batch: slot 2 takes 6296 tokens (copied in 0.0 ms)
+12-10 00:33:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:48 basalt serve: prompt 6297 tokens = 6280 reused + 17 read in 35 ms (491.0 tok/s), 128 generated in 852 ms (150.3 tok/s), drafts accepted 90 of 124, 3 checkpoints
+12-10 00:33:48 basalt serve: decode expert cache hit rate: 100.0% (52080 hits / 52096 lookups)
+12-10 00:33:48 basalt serve: prompt 6651 tokens = 6634 reused + 17 read in 35 ms (483.2 tok/s), 128 generated in 1008 ms (126.9 tok/s), drafts accepted 79 of 105, 3 checkpoints
+12-10 00:33:48 basalt serve: decode expert cache hit rate: 100.0% (57711 hits / 57728 lookups)

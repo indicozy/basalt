@@ -1,0 +1,5 @@
+warm chat 0: ttft 0.48s
+warm chat 1: ttft 0.01s
+HASH r4a round 1 chat 0 e3b0c44298fc1c14
+HASH r4a round 1 chat 1 e3b0c44298fc1c14
+round 1: 0 tokens in 0.0s = 0.0 tok/s; per chat: 0.0, 0.0

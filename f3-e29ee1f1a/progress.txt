@@ -1,0 +1,36 @@
+F3 (brief 9) progress, 2026-12-09 23:27. Written at handoff (context ~91k).
+
+DONE
+- Dir: /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a (lib.sh, multichat_stagger.py copied from rb/probe; f3.sh driver written).
+- lib.sh edits (only these): RB -> this dir; MTREE -> basalt-main-new; PBIN -> basalt-pr1636/bin/basalt;
+  PROF -> basalt-main-new profile (sha ac2ea85465dc, same as pr1636 profile). Nothing else changed.
+- Trees checked: main-new e4c59959f, pr1636 e29ee1f1a, both have bin/ and serve/ and tools/, git clean on pr1636.
+- Stray rb/E2 dir I made by mistake was moved to rb/f3-e29ee1f1a and removed.
+
+IN FLIGHT
+- Driver f3.sh (pid 2189227), started 23:26:22 with setsid nohup, log /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/driver.out and /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/driver.log.
+- Order: M1 P1 M2 P2 M3 P3 M4 P4 M5 P5, each one serve under gpu.lock, --expert-cache 4608, no --exp,
+  cases n1 n2 n4 s3, 3 rounds. Kind X (no P gate). Each arm ~4-5 min, total ~45 min.
+- Writes /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/ALL.done (max rc) when finished.
+
+NEXT STEPS (in order)
+1. Poll (bounded, 4 min per call): [ -f /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/ALL.done ] && cat /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/ALL.done; tail -3 /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/driver.log; grep -c ERR /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/*.errors.txt.
+   If the driver is gone with no ALL.done: check pgrep for f3.sh and the serve PIDs; do not restart without reading driver.log.
+2. Per arm rc: /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/<ID>.rc must be 0. Any other rc is a failed arm; record it, do not rerun blindly (2 failures with different causes -> blocked).
+3. Write /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/analyze.py: copy rb/probe/analyze.py; set PROBE=/mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a, RUN2 unused; STARTS = M1..M5 (group M) and P1..P5 (group P), no R2;
+   CASES = n1 n2 n4 s3; output /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/table.txt. Run: python3 -I /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/analyze.py.
+   Add section D: for n2 and n4 separately and per binary, count (round,chat) keys with more than one distinct hash across starts / total keys.
+4. Write /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/f3-e29ee1f1a/RESULTS.md: headline = how often each binary's replies vary run to run at 2 and 4 chats; whether P has replies M never gives (P-only, with starts count).
+   Compare with probe/table.txt (brief 0, earlier head 91662a98c/f51028a12): P-only at n2 r3 c1 (2 of 7 starts), n4 r3 c1 etc.
+5. Return to the owner's caller: done/blocked with the headline counts (max 10 lines).
+
+STATE TO CARRY VERBATIM
+- ai-resources: gpus 0,1, cpus 0-19 (mode away). Power mode not changed by me. No powermode lock.
+- Port 8080 was free at start. No ComfyUI started. No serve running at 23:26 before the driver.
+- Expert cache 4608 (from run2-f51028a12/diag-P.slots).
+- Nothing committed, pushed or posted. No code changes in any tree.
+- No commit of this dir (it is not a git repo).
+
+REJECTED / NOTES
+- Earlier probe in rb/probe used P tree tree-P (f51028a12 build) and --exp qwen4_pipe_batch=1; this run uses the real pr1636 bin with no --exp, as the brief asks.
+- Brief said E2/final/repeat; the task said E2/f3-e29ee1f1a, E2 = rb. Used rb/f3-e29ee1f1a.

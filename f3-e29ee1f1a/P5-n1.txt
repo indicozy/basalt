@@ -1,0 +1,7 @@
+warm chat 0: ttft 6.76s
+HASH P5-n1 round 1 chat 0 cb1249aa73486eff
+round 1: 608 tokens in 4.0s = 151.9 tok/s; per chat: 151.9
+HASH P5-n1 round 2 chat 0 f4840bdb19a2788a
+round 2: 1024 tokens in 6.2s = 164.4 tok/s; per chat: 164.4
+HASH P5-n1 round 3 chat 0 1315a6c0d98392c2
+round 3: 794 tokens in 4.8s = 164.8 tok/s; per chat: 164.8

@@ -1,0 +1,1326 @@
+12-10 00:48:44 basalt: system: Linux, CUDA driver 13.5 / runtime 13.2
+12-10 00:48:44 basalt: gpus: split; RTX 5060 Ti (nvidia-smi 0) main, share 0.49; RTX 5060 Ti (nvidia-smi 1) split, share 0.51 (free VRAM)
+12-10 00:48:44 basalt: gpu stack limit: 720 bytes a thread
+12-10 00:48:44 basalt generate: VRAM reserve: 4096 MiB (--vram-reserve-mib)
+12-10 00:48:44 basalt generate: experts NVFP4/NVFP4, layers 0-39: decode device-planned tail + grouped kernels, prefill MMQ, CPU tier dot
+12-10 00:48:44 basalt generate: PCIe probe: 13.8 GB/s host->device (best of 13.8 13.8 13.8 13.8) -> pcie_frac 0.38 (default 0.55)
+12-10 00:48:44 basalt generate: warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+12-10 00:48:44 basalt load: planning
+12-10 00:48:44 basalt generate: ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt experts (largest blob 1.77 MB), token embedding Q8_0 in mapped host memory (515 MiB, 0.1 s), its first 8192 rows in VRAM (17.0 MiB)
+12-10 00:48:44 basalt generate: profile /mnt/ai_models/llm-bench/src/basalt-pr1636/data/profiles/qwen4exp-40x256.prof: 10240 ranked pairs, built for 10240 slots
+12-10 00:48:44 basalt generate: layer split: K=18 by the shares; dense weights and sessions 1.0 GiB, 1.0 GiB, the rest expert cache
+12-10 00:48:44 basalt generate: layer split: CUDA0 loads the dense weights of layers 0-17 only
+12-10 00:48:44 basalt generate: 76 MiB of weights from ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt laid out in 0.0 s (516 tensors skipped: served from the source tensors)
+12-10 00:48:44 basalt generate: 0 native projection matrices, 0.00 MiB of weights, in 0.0 s
+12-10 00:48:44 basalt generate: dense_i8: 612 MiB of int8 projections
+12-10 00:48:44 basalt generate: the SSD is kept awake while rows are read: one page of the table after 40 ms without a read, until 60 s after the last request 
+12-10 00:48:44 basalt generate: layer split: CUDA1 loads the dense weights of layers 18-39 only
+12-10 00:48:44 basalt generate: layer split: CUDA1 holds 743 MiB of int8 projections
+12-10 00:48:44 basalt generate: layer split: CUDA1 PCIe probe 7.0 GB/s (best of 7.0 7.0 7.0 7.0) -> pcie_frac 0.19
+12-10 00:48:44 basalt generate: layer split: CUDA1 holds its weights; 14.38 GiB free (its session follows the split search)
+12-10 00:48:44 basalt generate: PLE on, table 160003584 rows of ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt
+12-10 00:48:45 basalt load: kv cuda1 43883008 262144
+12-10 00:48:45 basalt generate: layer split: CUDA1 holds its weights, session [18, 40) and the head; 13.83 GiB free
+12-10 00:48:45 basalt generate: slots: slot 0 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: slot 1 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: slot 2 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: slot 3 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: 4 slot sessions on CUDA0 (0.12 GiB in all); 13.78 GiB free
+12-10 00:48:45 basalt generate: slots: slot 0 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: slot 1 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: slot 2 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: slot 3 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 00:48:45 basalt generate: slots: 4 slot sessions on CUDA1 (0.13 GiB in all); 13.83 GiB free
+12-10 00:48:45 basalt load: kv slot cuda0 0 262144
+12-10 00:48:45 basalt load: kv slot cuda0 0 262144
+12-10 00:48:45 basalt load: kv slot cuda0 0 262144
+12-10 00:48:45 basalt load: kv slot cuda0 0 262144
+12-10 00:48:45 basalt load: kv slot cuda1 0 262144
+12-10 00:48:45 basalt load: kv slot cuda1 0 262144
+12-10 00:48:45 basalt load: kv slot cuda1 0 262144
+12-10 00:48:45 basalt load: kv slot cuda1 0 262144
+12-10 00:48:45 basalt generate: 4 slots: 0.03 GiB of KV cache and state per slot (262144 tokens), 0.12 GiB in all; the slots beyond the solo one take 0.12 GiB of VRAM on CUDA0 that the expert cache would otherwise hold
+12-10 00:48:45 basalt load: kv cuda0 66750208 262144
+12-10 00:48:45 basalt load: kv draft cuda0 310382048 262144
+12-10 00:48:45 basalt mtp: draft layer loaded, 580 MiB of VRAM (experts 216, dense 0), files read in 0.23 s (940 MiB/s)
+12-10 00:48:45 basalt generate: GPU 0: NVIDIA GeForce RTX 5060 Ti, compute capability 12.0
+12-10 00:48:45 basalt generate: experts via mmap (--mmap-experts)
+12-10 00:48:45 basalt generate: elastic KV: 4096 cells backed per session, the other 5.96 GiB of KV are the expert cache's last 3615 slots until a request needs them
+12-10 00:48:45 basalt generate: expert cache 4608 slots, 7.59 GiB of VRAM; policy is
+12-10 00:48:45 basalt generate: the GPU computes the experts in the cache; it rounds differently from the CPU,
+12-10 00:48:45                  so a reply can differ slightly from a run without the cache (same quality).
+12-10 00:48:45                  PROFILE, ranked by routing frequency, no eviction.
+12-10 00:48:45 basalt generate: pre-filled 4608 of 4608 slots from the profile (8154 MB, read in the start's pass; slot 0 verified after it)
+12-10 00:48:45 basalt generate: layer split, CUDA1: 13.83 GiB free of 15.54, room for experts 9.31 GiB
+12-10 00:48:45 basalt generate: layer split: CUDA1 runs layers 18-39, expert cache 5632 slots (9.28 GiB), 5632 of its 5632 profiled pairs; slot 0 verified
+12-10 00:48:45 basalt generate: layer split: CUDA0 runs layers 0-17
+12-10 00:48:45 basalt generate: R4 hit path ON - resident experts are computed on the GPU
+12-10 00:48:45 basalt generate: session is up (engine 0.7.2)
+12-10 00:48:45 basalt generate: token graph hit path: 10240 resident experts, decided on the device
+12-10 00:48:47 basalt generate: 7 expert-pool workers + the host thread
+12-10 00:48:47 basalt generate: RAM floor 4.6 GiB (0.0 file cache) of 19.6 GiB free, 0.0 GiB experts on SSD, RAM copy target 0.0 GiB
+12-10 00:48:47 basalt: FileExpertSource: allocating 14.70 GiB page-locked cache complement
+12-10 00:48:47 basalt: FileExpertSource: 384 free places for the adaptive swaps (1 blob sizes, 650 MiB)
+12-10 00:48:47 basalt load: total 28810444816
+12-10 00:48:47 basalt load: weights 0 28810444816
+12-10 00:48:47 basalt load: share cuda0 0 9824769536
+12-10 00:48:47 basalt load: share cuda1 0 11535480320
+12-10 00:48:47 basalt load: share ram 0 7450194960
+12-10 00:48:47 basalt load: stages cuda0, cuda1, ram
+12-10 00:48:47 basalt load: into cuda0
+12-10 00:48:47 basalt load: weights 288342912 28810444816
+12-10 00:48:47 basalt load: share cuda0 70239104 9824769536
+12-10 00:48:47 basalt load: weights 585022976 28810444816
+12-10 00:48:47 basalt load: share cuda0 81706496 9824769536
+12-10 00:48:47 basalt load: weights 888200192 28810444816
+12-10 00:48:47 basalt load: share cuda0 347855872 9824769536
+12-10 00:48:47 basalt load: weights 1190197248 28810444816
+12-10 00:48:47 basalt load: share cuda0 649852928 9824769536
+12-10 00:48:47 basalt load: weights 1479411712 28810444816
+12-10 00:48:47 basalt load: share cuda0 939067392 9824769536
+12-10 00:48:47 basalt load: weights 1768869376 28810444816
+12-10 00:48:47 basalt load: share cuda0 1228525056 9824769536
+12-10 00:48:48 basalt load: weights 2070859264 28810444816
+12-10 00:48:48 basalt load: share cuda0 1530514944 9824769536
+12-10 00:48:48 basalt load: weights 2359950144 28810444816
+12-10 00:48:48 basalt load: share cuda0 1819605824 9824769536
+12-10 00:48:48 basalt load: weights 2648376688 28810444816
+12-10 00:48:48 basalt load: share cuda0 2108032368 9824769536
+12-10 00:48:48 basalt load: weights 2936803232 28810444816
+12-10 00:48:48 basalt load: share cuda0 2396458912 9824769536
+12-10 00:48:48 basalt load: weights 3225229776 28810444816
+12-10 00:48:48 basalt load: share cuda0 2684885456 9824769536
+12-10 00:48:48 basalt load: weights 3513656320 28810444816
+12-10 00:48:48 basalt load: share cuda0 2973312000 9824769536
+12-10 00:48:48 basalt load: weights 3802082864 28810444816
+12-10 00:48:48 basalt load: share cuda0 3261738544 9824769536
+12-10 00:48:48 basalt load: weights 4090509408 28810444816
+12-10 00:48:48 basalt load: share cuda0 3550165088 9824769536
+12-10 00:48:48 basalt load: weights 4378935952 28810444816
+12-10 00:48:48 basalt load: share cuda0 3838591632 9824769536
+12-10 00:48:48 basalt load: weights 4667362496 28810444816
+12-10 00:48:48 basalt load: share cuda0 4127018176 9824769536
+12-10 00:48:48 basalt load: weights 4955789040 28810444816
+12-10 00:48:48 basalt load: share cuda0 4415444720 9824769536
+12-10 00:48:48 basalt load: weights 5244215584 28810444816
+12-10 00:48:48 basalt load: share cuda0 4703871264 9824769536
+12-10 00:48:48 basalt load: weights 5532642128 28810444816
+12-10 00:48:48 basalt load: share cuda0 4992297808 9824769536
+12-10 00:48:49 basalt load: weights 5821068672 28810444816
+12-10 00:48:49 basalt load: share cuda0 5280724352 9824769536
+12-10 00:48:49 basalt load: weights 6109495216 28810444816
+12-10 00:48:49 basalt load: share cuda0 5569150896 9824769536
+12-10 00:48:49 basalt load: weights 6397921760 28810444816
+12-10 00:48:49 basalt load: share cuda0 5857577440 9824769536
+12-10 00:48:49 basalt load: weights 6686348304 28810444816
+12-10 00:48:49 basalt load: share cuda0 6146003984 9824769536
+12-10 00:48:49 basalt load: weights 6974774848 28810444816
+12-10 00:48:49 basalt load: share cuda0 6434430528 9824769536
+12-10 00:48:49 basalt load: weights 7263201392 28810444816
+12-10 00:48:49 basalt load: share cuda0 6722857072 9824769536
+12-10 00:48:49 basalt load: weights 7551627936 28810444816
+12-10 00:48:49 basalt load: share cuda0 7011283616 9824769536
+12-10 00:48:49 basalt load: weights 7840054480 28810444816
+12-10 00:48:49 basalt load: share cuda0 7299710160 9824769536
+12-10 00:48:49 basalt load: weights 8128481024 28810444816
+12-10 00:48:49 basalt load: share cuda0 7588136704 9824769536
+12-10 00:48:49 basalt load: weights 8416907568 28810444816
+12-10 00:48:49 basalt load: share cuda0 7876563248 9824769536
+12-10 00:48:49 basalt load: weights 8705334112 28810444816
+12-10 00:48:49 basalt load: share cuda0 8164989792 9824769536
+12-10 00:48:49 basalt load: weights 8993760656 28810444816
+12-10 00:48:49 basalt load: share cuda0 8453416336 9824769536
+12-10 00:48:49 basalt load: weights 9282187200 28810444816
+12-10 00:48:49 basalt load: share cuda0 8741842880 9824769536
+12-10 00:48:50 basalt load: weights 9570613744 28810444816
+12-10 00:48:50 basalt load: share cuda0 9030269424 9824769536
+12-10 00:48:50 basalt load: weights 9859040288 28810444816
+12-10 00:48:50 basalt load: share cuda0 9318695968 9824769536
+12-10 00:48:50 basalt load: weights 10147466832 28810444816
+12-10 00:48:50 basalt load: share cuda0 9607122512 9824769536
+12-10 00:48:50 basalt load: share cuda0 9824769536 9824769536
+12-10 00:48:50 basalt load: into cuda1
+12-10 00:48:50 basalt load: weights 10435680384 28810444816
+12-10 00:48:50 basalt load: share cuda1 70566528 11535480320
+12-10 00:48:50 basalt load: weights 10733740544 28810444816
+12-10 00:48:50 basalt load: share cuda1 368626688 11535480320
+12-10 00:48:50 basalt load: weights 11028510208 28810444816
+12-10 00:48:50 basalt load: share cuda1 663396352 11535480320
+12-10 00:48:50 basalt load: weights 11322132992 28810444816
+12-10 00:48:50 basalt load: share cuda1 957019136 11535480320
+12-10 00:48:50 basalt load: weights 11626611712 28810444816
+12-10 00:48:50 basalt load: share cuda1 1261497856 11535480320
+12-10 00:48:50 basalt load: weights 11923369008 28810444816
+12-10 00:48:50 basalt load: share cuda1 1558255152 11535480320
+12-10 00:48:50 basalt load: weights 12212647376 28810444816
+12-10 00:48:50 basalt load: share cuda1 1847533520 11535480320
+12-10 00:48:50 basalt load: weights 12501073920 28810444816
+12-10 00:48:50 basalt load: share cuda1 2135960064 11535480320
+12-10 00:48:50 basalt load: weights 12789500464 28810444816
+12-10 00:48:50 basalt load: share cuda1 2424386608 11535480320
+12-10 00:48:51 basalt load: weights 13077927008 28810444816
+12-10 00:48:51 basalt load: share cuda1 2712813152 11535480320
+12-10 00:48:51 basalt load: weights 13366353552 28810444816
+12-10 00:48:51 basalt load: share cuda1 3001239696 11535480320
+12-10 00:48:51 basalt load: weights 13654780096 28810444816
+12-10 00:48:51 basalt load: share cuda1 3289666240 11535480320
+12-10 00:48:51 basalt load: weights 13943206640 28810444816
+12-10 00:48:51 basalt load: share cuda1 3578092784 11535480320
+12-10 00:48:51 basalt load: weights 14231633184 28810444816
+12-10 00:48:51 basalt load: share cuda1 3866519328 11535480320
+12-10 00:48:51 basalt load: weights 14520059728 28810444816
+12-10 00:48:51 basalt load: share cuda1 4154945872 11535480320
+12-10 00:48:51 basalt load: weights 14808486272 28810444816
+12-10 00:48:51 basalt load: share cuda1 4443372416 11535480320
+12-10 00:48:51 basalt load: weights 15096912816 28810444816
+12-10 00:48:51 basalt load: share cuda1 4731798960 11535480320
+12-10 00:48:51 basalt load: weights 15385339360 28810444816
+12-10 00:48:51 basalt load: share cuda1 5020225504 11535480320
+12-10 00:48:51 basalt load: weights 15673765904 28810444816
+12-10 00:48:51 basalt load: share cuda1 5308652048 11535480320
+12-10 00:48:51 basalt load: weights 15962192448 28810444816
+12-10 00:48:51 basalt load: share cuda1 5597078592 11535480320
+12-10 00:48:51 basalt load: weights 16250618992 28810444816
+12-10 00:48:51 basalt load: share cuda1 5885505136 11535480320
+12-10 00:48:51 basalt load: weights 16539045536 28810444816
+12-10 00:48:51 basalt load: share cuda1 6173931680 11535480320
+12-10 00:48:52 basalt load: weights 16827472080 28810444816
+12-10 00:48:52 basalt load: share cuda1 6462358224 11535480320
+12-10 00:48:52 basalt load: weights 17115898624 28810444816
+12-10 00:48:52 basalt load: share cuda1 6750784768 11535480320
+12-10 00:48:52 basalt load: weights 17404325168 28810444816
+12-10 00:48:52 basalt load: share cuda1 7039211312 11535480320
+12-10 00:48:52 basalt load: weights 17692751712 28810444816
+12-10 00:48:52 basalt load: share cuda1 7327637856 11535480320
+12-10 00:48:52 basalt load: weights 17981178256 28810444816
+12-10 00:48:52 basalt load: share cuda1 7616064400 11535480320
+12-10 00:48:52 basalt load: weights 18269604800 28810444816
+12-10 00:48:52 basalt load: share cuda1 7904490944 11535480320
+12-10 00:48:52 basalt load: weights 18558031344 28810444816
+12-10 00:48:52 basalt load: share cuda1 8192917488 11535480320
+12-10 00:48:52 basalt load: weights 18846457888 28810444816
+12-10 00:48:52 basalt load: share cuda1 8481344032 11535480320
+12-10 00:48:52 basalt load: weights 19134884432 28810444816
+12-10 00:48:52 basalt load: share cuda1 8769770576 11535480320
+12-10 00:48:52 basalt load: weights 19423310976 28810444816
+12-10 00:48:52 basalt load: share cuda1 9058197120 11535480320
+12-10 00:48:52 basalt load: weights 19711737520 28810444816
+12-10 00:48:52 basalt load: share cuda1 9346623664 11535480320
+12-10 00:48:52 basalt load: weights 20000164064 28810444816
+12-10 00:48:52 basalt load: share cuda1 9635050208 11535480320
+12-10 00:48:52 basalt load: weights 20288590608 28810444816
+12-10 00:48:52 basalt load: share cuda1 9923476752 11535480320
+12-10 00:48:53 basalt load: weights 20577017152 28810444816
+12-10 00:48:53 basalt load: share cuda1 10211903296 11535480320
+12-10 00:48:53 basalt load: weights 20865443696 28810444816
+12-10 00:48:53 basalt load: share cuda1 10500329840 11535480320
+12-10 00:48:53 basalt load: weights 21153870240 28810444816
+12-10 00:48:53 basalt load: share cuda1 10788756384 11535480320
+12-10 00:48:53 basalt load: weights 21442296784 28810444816
+12-10 00:48:53 basalt load: share cuda1 11077182928 11535480320
+12-10 00:48:53 basalt load: weights 21730723328 28810444816
+12-10 00:48:53 basalt load: share cuda1 11365609472 11535480320
+12-10 00:48:53 basalt load: share cuda1 11535480320 11535480320
+12-10 00:48:53 basalt load: into ram
+12-10 00:48:53 basalt loader: the cards' share is read (19.89 GiB in 5.9 s); RAM next
+12-10 00:48:53 basalt load: weights 21900594176 28810444816
+12-10 00:48:53 basalt load: share ram 540344320 7450194960
+12-10 00:48:55 basalt load: weights 21902363664 28810444816
+12-10 00:48:55 basalt load: share ram 542113808 7450194960
+12-10 00:48:55 basalt load: weights 22190790208 28810444816
+12-10 00:48:55 basalt load: share ram 830540352 7450194960
+12-10 00:48:55 basalt load: weights 22479216752 28810444816
+12-10 00:48:55 basalt load: share ram 1118966896 7450194960
+12-10 00:48:55 basalt load: weights 22767643296 28810444816
+12-10 00:48:55 basalt load: share ram 1407393440 7450194960
+12-10 00:48:55 basalt load: weights 23056069840 28810444816
+12-10 00:48:55 basalt load: share ram 1695819984 7450194960
+12-10 00:48:55 basalt load: weights 23344496384 28810444816
+12-10 00:48:55 basalt load: share ram 1984246528 7450194960
+12-10 00:48:55 basalt load: weights 23632922928 28810444816
+12-10 00:48:55 basalt load: share ram 2272673072 7450194960
+12-10 00:48:56 basalt load: weights 23921349472 28810444816
+12-10 00:48:56 basalt load: share ram 2561099616 7450194960
+12-10 00:48:56 basalt load: weights 24209776016 28810444816
+12-10 00:48:56 basalt load: share ram 2849526160 7450194960
+12-10 00:48:56 basalt load: weights 24498202560 28810444816
+12-10 00:48:56 basalt load: share ram 3137952704 7450194960
+12-10 00:48:56 basalt load: weights 24786629104 28810444816
+12-10 00:48:56 basalt load: share ram 3426379248 7450194960
+12-10 00:48:56 basalt load: weights 25075055648 28810444816
+12-10 00:48:56 basalt load: share ram 3714805792 7450194960
+12-10 00:48:56 basalt load: weights 25363482192 28810444816
+12-10 00:48:56 basalt load: share ram 4003232336 7450194960
+12-10 00:48:56 basalt load: weights 25651908736 28810444816
+12-10 00:48:56 basalt load: share ram 4291658880 7450194960
+12-10 00:48:56 basalt load: weights 25940335280 28810444816
+12-10 00:48:56 basalt load: share ram 4580085424 7450194960
+12-10 00:48:56 basalt load: weights 26228761824 28810444816
+12-10 00:48:56 basalt load: share ram 4868511968 7450194960
+12-10 00:48:56 basalt load: weights 26517188368 28810444816
+12-10 00:48:56 basalt load: share ram 5156938512 7450194960
+12-10 00:48:56 basalt load: weights 26805614912 28810444816
+12-10 00:48:56 basalt load: share ram 5445365056 7450194960
+12-10 00:48:56 basalt load: weights 27094041456 28810444816
+12-10 00:48:56 basalt load: share ram 5733791600 7450194960
+12-10 00:48:56 basalt load: weights 27382468000 28810444816
+12-10 00:48:56 basalt load: share ram 6022218144 7450194960
+12-10 00:48:57 basalt load: weights 27670894544 28810444816
+12-10 00:48:57 basalt load: share ram 6310644688 7450194960
+12-10 00:48:57 basalt load: weights 27959321088 28810444816
+12-10 00:48:57 basalt load: share ram 6599071232 7450194960
+12-10 00:48:57 basalt load: weights 28247747632 28810444816
+12-10 00:48:57 basalt load: share ram 6887497776 7450194960
+12-10 00:48:57 basalt load: weights 28536174176 28810444816
+12-10 00:48:57 basalt load: share ram 7175924320 7450194960
+12-10 00:48:57 basalt load: share ram 7450194960 7450194960
+12-10 00:48:57 basalt load: weights 28810444816 28810444816
+12-10 00:48:57 basalt: FileExpertSource: cache complement: allocation 0.2 s, registration 0.5 s, 15.06 GB read in the start's pass (unbuffered)
+12-10 00:48:57 basalt: FileExpertSource: mapped pinned cache complement ready: resident 14.70 GiB, pinned 14.70 GiB in 11 s; page-locked and mapped
+12-10 00:48:57 basalt: FileExpertSource: 4608 of the prompt path's 4608 lendable slots keep their experts in RAM too
+12-10 00:48:57 basalt: FileExpertSource: 1727 experts held only by another GPU are not kept here (read from the file when needed)
+12-10 00:48:57 basalt generate: resident RAM mode: 14.70 GiB of experts in RAM (page-locked), 4608 in the GPU cache; adaptive swaps exchange them with the GPU cache (no file reads)
+12-10 00:48:57 basalt generate: prompt path lends at most 85% of the cache (83% of the expert bytes pinned)
+12-10 00:48:57 basalt: gpus: RTX 5060 Ti layers 0-17, 4608 experts (7.6 GiB); RTX 5060 Ti layers 18-39, 5632 experts (9.3 GiB)
+12-10 00:48:57 basalt serve: prompt chunk auto: 48384 tokens, a 384-slot ring
+12-10 00:48:57 basalt serve: the prompt path borrows 3905 CUDA0 cache slots (6.44 GiB)
+12-10 00:48:57 basalt serve:   CUDA1 prompt path borrows 3905 of its 5632 slots (6.44 GiB)
+12-10 00:48:58 basalt hc: CUDA1: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-10 00:48:59 basalt verify: side branches at stream priority -5
+12-10 00:48:59 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:48:59 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:48:59 basalt verify: side branches at stream priority -5
+12-10 00:48:59 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:48:59 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:48:59 basalt serve: pipelined windows: on
+12-10 00:48:59 basalt serve: layer split: layers 0-17 (CUDA0), 18-39 (CUDA1), one hand-off per window
+12-10 00:48:59 basalt hc: CUDA0: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-10 00:48:59 basalt verify: side branches at stream priority -5
+12-10 00:48:59 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:48:59 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:48:59 basalt mtp: draft head over 106568 tokens (rows read from the main head)
+12-10 00:48:59 basalt mtp: draft head context rows: 512
+12-10 00:48:59 basalt mtp: draft head tiers: 40282 base rows, 65774 added rows read after an added token
+12-10 00:48:59 basalt verify: side branches at stream priority -5
+12-10 00:48:59 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 00:48:59 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 00:48:59 basalt verify: batch windows of up to 4 sequences (layers [0, 18))
+12-10 00:48:59 basalt verify: batch windows of up to 4 sequences (layers [18, 40))
+12-10 00:48:59 basalt verify: batch windows of up to 4 sequences (layers [0, 18))
+12-10 00:48:59 basalt verify: batch windows of up to 4 sequences (layers [18, 40))
+12-10 00:48:59 basalt generate: experts live in VRAM 16.9 GiB (100%), peer GPU 0.0 GiB (0%), RAM 0.0 GiB (0%), file (SSD) 0.0 GiB (0%); 16.9 GiB in all
+12-10 00:48:59 basalt serve: RAM 5.55 GiB free
+12-10 00:48:59 basalt load: weights 28810444816 28810444816
+12-10 00:48:59 basalt verify: captured the batch window for 1 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 1 rows (0.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 1 rows (10.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 1 rows (12.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 2 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 2 rows (0.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 3 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 3 rows (0.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 3 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 3 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 4 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 5 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 6 rows (6.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 7 rows (0.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 8 rows (0.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 9 rows (6.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 9 rows (2.0 MiB)
+12-10 00:48:59 basalt: i8 gemm: CUDA1 (L2 32 MB) raster tokens fastest
+12-10 00:48:59 basalt verify: captured the batch window for 9 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 9 rows (6.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 10 rows (0.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 11 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 11 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 12 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 12 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 12 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 12 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 13 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 14 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 15 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 16 rows (6.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 17 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 18 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 19 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 19 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 19 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 19 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 22 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 22 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 22 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 22 rows (8.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 23 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 24 rows (0.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 25 rows (6.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 25 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 25 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 25 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 27 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 28 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 28 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 28 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 28 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 29 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 30 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 30 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 30 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 30 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 31 rows (4.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 32 rows (6.0 MiB)
+12-10 00:48:59 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 00:48:59 basalt serve: pipe batch: chain B warmed 32 row counts, 160 MiB cuda0, 198 MiB cuda1
+12-10 00:48:59 basalt serve: pipe batch: every row count up to 32 is captured
+12-10 00:49:00 basalt serve: checkpoint pool: 24 checkpoints of 63.2 MiB and one for a save, 1579 MiB page-locked
+12-10 00:49:00 basalt serve: elastic KV: about 1196544 cells fit in the 4 sessions (1048576 at full context) before the expert cache reaches the 680 slots (all cards) a prompt chunk needs
+12-10 00:49:00 basalt serve: 4364 MiB of VRAM free with everything loaded
+12-10 00:49:02 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4608 -> 4494 slots, in 3.0 ms
+12-10 00:49:02 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5632 -> 5202 slots, in 8.5 ms
+12-10 00:49:02 basalt: i8 gemm: CUDA0 (L2 32 MB) raster tokens fastest
+12-10 00:49:04 basalt verify: layers [0, 18) have experts out of VRAM: the doorbell graph runs the windows, its experts planned on the host
+12-10 00:49:04 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 00:49:04 basalt verify: layers [18, 40) have experts out of VRAM: the doorbell graph runs the windows, its experts planned on the host
+12-10 00:49:04 basalt verify: captured the batch window for 8 rows (4.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 2 rows (4.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 3 rows (4.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 3 rows (2.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 1 rows (2.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 1 rows (2.0 MiB)
+12-10 00:49:04 basalt batch: slot 0 takes 5967 tokens (copied in 1.2 ms)
+12-10 00:49:04 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:04 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 4 rows (6.0 MiB)
+12-10 00:49:04 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:04 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 00:49:04 basalt verify: captured the batch window for 5 rows (4.0 MiB)
+12-10 00:49:04 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:04 basalt serve: prompt 5967 tokens = 0 reused + 5967 read in 1534 ms (3889.0 tok/s), 16 generated in 116 ms (137.4 tok/s), drafts accepted 10 of 12, 2 checkpoints
+12-10 00:49:04 basalt serve: decode expert cache hit rate: 99.8% (6063 hits / 6076 lookups); 4 more read by the GPU over PCIe or from another GPU (0.1% of all 6080 routed)
+12-10 00:49:04 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4494 -> 4443 slots, in 2.7 ms
+12-10 00:49:04 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5202 -> 5141 slots, in 2.5 ms
+12-10 00:49:04 basalt: prompt experts on the fused flat NVFP4 kernels (GPU-grouped)
+12-10 00:49:05 basalt batch: slot 1 takes 6320 tokens (copied in 0.9 ms)
+12-10 00:49:05 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:05 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:05 basalt serve: prompt 6321 tokens = 0 reused + 6321 read in 1286 ms (4915.1 tok/s), 16 generated in 63 ms (253.3 tok/s), drafts accepted 12 of 12, 2 checkpoints
+12-10 00:49:05 basalt serve: decode expert cache hit rate: 99.9% (5114 hits / 5120 lookups)
+12-10 00:49:05 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4443 -> 4402 slots, in 2.8 ms
+12-10 00:49:05 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5141 -> 5094 slots, in 2.6 ms
+12-10 00:49:05 basalt batch: slot 1 gave back 6317 tokens of this conversation (its turn checkpoint) in 20.2 ms
+12-10 00:49:05 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:49:05 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 00:49:05 basalt batch: slot 2 takes 6367 tokens (copied in 0.9 ms)
+12-10 00:49:05 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4402 -> 4359 slots, in 1.7 ms
+12-10 00:49:05 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5094 -> 5046 slots, in 1.6 ms
+12-10 00:49:05 basalt batch: slot 0 gave back 5963 tokens of this conversation (its turn checkpoint) in 19.8 ms
+12-10 00:49:05 basalt batch: slot 3 takes 6013 tokens (copied in 0.8 ms)
+12-10 00:49:05 basalt verify: captured the batch window for 12 rows (6.0 MiB)
+12-10 00:49:05 basalt verify: captured the batch window for 12 rows (2.0 MiB)
+12-10 00:49:05 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 00:49:06 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:49:06 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 5046 -> 5026 slots, in 1.6 ms
+12-10 00:49:06 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 5026 -> 5026 slots, in 0.2 ms
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:49:06 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt verify: captured the batch window for 9 rows (2.0 MiB)
+12-10 00:49:06 basalt verify: captured the batch window for 9 rows (2.0 MiB)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 4359 -> 4337 slots, in 1.7 ms
+12-10 00:49:06 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 5036 -> 5018 slots, in 1.3 ms
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:06 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4337 -> 4324 slots, in 2.4 ms
+12-10 00:49:07 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4324 -> 4324 slots, in 0.2 ms
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:07 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:08 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt serve: prompt 6368 tokens = 6317 reused + 51 read in 159 ms (320.1 tok/s), 475 generated in 4030 ms (117.9 tok/s), drafts accepted 291 of 395, 3 checkpoints
+12-10 00:49:09 basalt serve: decode expert cache hit rate: 99.6% (352625 hits / 353911 lookups); 329 more read by the GPU over PCIe or from another GPU (0.1% of all 354240 routed)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:09 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: 256 windows, 5.39 rows each: window 16.57 ms (commit 0.35, draft 2.49), between windows 2.87 ms, round upkeep 0.11 ms, stage0 6.09 ms, stage1 9.52 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 00:49:10 basalt batch: per window: GPU-reach wait 5.75 ms, host per layer 0.17 ms (plan 0.11, activations 0.01, jobs 0.01, CPU run 0.28), stage 0.53; per layer: 0.12 CPU experts (0.15 entries), 42.91 VRAM hits, 0.02 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:49:10 basalt batch: per window: 1.73 slots, 4.43 tokens kept, 3.19 drafts offered, 2.23 accepted
+12-10 00:49:10 basalt serve: prompt 6014 tokens = 5963 reused + 51 read in 144 ms (354.1 tok/s), 496 generated in 4494 ms (110.4 tok/s), drafts accepted 270 of 407, 3 checkpoints
+12-10 00:49:10 basalt serve: decode expert cache hit rate: 99.7% (388115 hits / 389430 lookups); 330 more read by the GPU over PCIe or from another GPU (0.1% of all 389760 routed)
+12-10 00:49:10 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 4331 -> 4331 slots, in 0.5 ms
+12-10 00:49:10 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 5018 -> 5018 slots, in 0.2 ms
+12-10 00:49:10 basalt batch: slot 3 takes 6525 tokens (copied in 0.0 ms)
+12-10 00:49:10 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:10 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:11 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:12 basalt serve: prompt 6526 tokens = 6509 reused + 17 read in 43 ms (398.6 tok/s), 406 generated in 2369 ms (171.4 tok/s), drafts accepted 260 of 406, 3 checkpoints
+12-10 00:49:12 basalt serve: decode expert cache hit rate: 99.7% (176109 hits / 176587 lookups); 53 more read by the GPU over PCIe or from another GPU (0.0% of all 176640 routed)
+12-10 00:49:13 basalt batch: slot 3 takes 6445 tokens (copied in 0.3 ms)
+12-10 00:49:13 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4339 -> 4339 slots, in 0.1 ms
+12-10 00:49:13 basalt batch: slot 2 takes 6594 tokens (copied in 0.4 ms)
+12-10 00:49:13 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:13 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:14 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: 256 windows, 4.89 rows each: window 15.42 ms (commit 0.28, draft 2.39), between windows 2.68 ms, round upkeep 0.05 ms, stage0 5.82 ms, stage1 9.14 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 00:49:15 basalt batch: per window: GPU-reach wait 5.55 ms, host per layer 0.11 ms (plan 0.08, activations 0.00, jobs 0.01, CPU run 0.18), stage 0.45; per layer: 0.08 CPU experts (0.10 entries), 38.98 VRAM hits, 0.01 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:49:15 basalt batch: per window: 1.39 slots, 3.85 tokens kept, 3.42 drafts offered, 2.38 accepted
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:15 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:16 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt serve: prompt 6595 tokens = 6364 reused + 231 read in 197 ms (1172.8 tok/s), 496 generated in 3795 ms (130.7 tok/s), drafts accepted 315 of 417, 3 checkpoints
+12-10 00:49:17 basalt serve: decode expert cache hit rate: 99.8% (368329 hits / 369089 lookups); 191 more read by the GPU over PCIe or from another GPU (0.1% of all 369280 routed)
+12-10 00:49:17 basalt batch: slot 2 takes 7106 tokens (copied in 0.0 ms)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:17 basalt serve: prompt 6446 tokens = 6010 reused + 436 read in 288 ms (1516.1 tok/s), 496 generated in 4805 ms (103.2 tok/s), drafts accepted 279 of 435, 3 checkpoints
+12-10 00:49:17 basalt serve: decode expert cache hit rate: 99.8% (444655 hits / 445557 lookups); 203 more read by the GPU over PCIe or from another GPU (0.0% of all 445760 routed)
+12-10 00:49:17 basalt batch: slot 3 takes 6941 tokens (copied in 0.5 ms)
+12-10 00:49:18 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:18 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt serve: prompt 6942 tokens = 6941 reused + 1 read in 0 ms (2287.6 tok/s), 195 generated in 2038 ms (95.7 tok/s), drafts accepted 99 of 169, 3 checkpoints
+12-10 00:49:20 basalt serve: decode expert cache hit rate: 99.9% (205236 hits / 205427 lookups); 13 more read by the GPU over PCIe or from another GPU (0.0% of all 205440 routed)
+12-10 00:49:20 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt serve: prompt 7107 tokens = 7090 reused + 17 read in 37 ms (460.7 tok/s), 453 generated in 3015 ms (150.3 tok/s), drafts accepted 309 of 414, 3 checkpoints
+12-10 00:49:20 basalt serve: decode expert cache hit rate: 99.9% (292118 hits / 292455 lookups); 25 more read by the GPU over PCIe or from another GPU (0.0% of all 292480 routed)
+12-10 00:49:20 basalt batch: slot 2 takes 7076 tokens (copied in 0.3 ms)
+12-10 00:49:20 basalt batch: slot 3 takes 6877 tokens (copied in 0.4 ms)
+12-10 00:49:20 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:20 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: 256 windows, 6.22 rows each: window 16.89 ms (commit 0.36, draft 3.20), between windows 3.58 ms, round upkeep 0.03 ms, stage0 6.44 ms, stage1 9.85 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 00:49:21 basalt batch: per window: GPU-reach wait 6.13 ms, host per layer 0.11 ms (plan 0.11, activations 0.00, jobs 0.01, CPU run 0.14), stage 0.59; per layer: 0.06 CPU experts (0.06 entries), 49.68 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:49:21 basalt batch: per window: 1.91 slots, 4.85 tokens kept, 4.23 drafts offered, 2.87 accepted
+12-10 00:49:21 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:21 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:22 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:23 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt serve: prompt 6878 tokens = 6442 reused + 436 read in 259 ms (1681.1 tok/s), 496 generated in 3628 ms (136.7 tok/s), drafts accepted 334 of 438, 3 checkpoints
+12-10 00:49:24 basalt serve: decode expert cache hit rate: 99.8% (372641 hits / 373337 lookups); 103 more read by the GPU over PCIe or from another GPU (0.0% of all 373440 routed)
+12-10 00:49:24 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: slot 3 takes 7389 tokens (copied in 0.0 ms)
+12-10 00:49:24 basalt serve: prompt 7077 tokens = 6591 reused + 486 read in 276 ms (1760.7 tok/s), 496 generated in 4185 ms (118.5 tok/s), drafts accepted 320 of 425, 3 checkpoints
+12-10 00:49:24 basalt serve: decode expert cache hit rate: 99.8% (393111 hits / 393817 lookups); 103 more read by the GPU over PCIe or from another GPU (0.0% of all 393920 routed)
+12-10 00:49:24 basalt batch: slot 2 takes 7588 tokens (copied in 0.0 ms)
+12-10 00:49:24 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:24 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:25 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt serve: elastic KV: 6144 -> 0 cells backed, the expert cache 4339 -> 4339 slots, in 0.4 ms
+12-10 00:49:26 basalt serve: elastic KV: 6144 -> 0 cells backed, the expert cache 5026 -> 5026 slots, in 0.3 ms
+12-10 00:49:26 basalt serve: KV pool: slot 0's idle conversation of 5982 tokens left VRAM to RAM (263 MiB, 0 MiB of the tier page-locked) in 63 ms; elastic KV: slot 0 backs 0 cells, the expert cache 4339 of 4608 slots, CUDA1 5026 of 5632
+12-10 00:49:26 basalt serve: KV pool: 1 idle conversations left VRAM for the experts (elastic KV: slot 2 backs 7836 cells, the expert cache 4339 of 4608 slots, CUDA1 5026 of 5632)
+12-10 00:49:26 basalt serve: elastic KV: 12280 cells backed (+24 MiB), the expert cache 4339 -> 4339 slots, in 0.2 ms
+12-10 00:49:26 basalt serve: elastic KV: 12280 -> 8184 cells backed, the expert cache 4339 -> 4339 slots, in 0.1 ms
+12-10 00:49:26 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:49:26 basalt batch: 256 windows, 6.50 rows each: window 17.26 ms (commit 0.37, draft 3.45), between windows 4.14 ms, round upkeep 0.04 ms, stage0 6.63 ms, stage1 10.05 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 00:49:26 basalt batch: per window: GPU-reach wait 6.31 ms, host per layer 0.11 ms (plan 0.12, activations 0.00, jobs 0.01, CPU run 0.17), stage 0.57; per layer: 0.07 CPU experts (0.08 entries), 51.91 VRAM hits, 0.01 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:49:26 basalt batch: per window: 1.97 slots, 5.30 tokens kept, 4.42 drafts offered, 3.22 accepted
+12-10 00:49:26 basalt serve: prompt 7589 tokens = 7572 reused + 17 read in 36 ms (467.5 tok/s), 247 generated in 2014 ms (122.7 tok/s), drafts accepted 149 of 215, 3 checkpoints
+12-10 00:49:26 basalt serve: decode expert cache hit rate: 99.9% (179367 hits / 179513 lookups); 7 more read by the GPU over PCIe or from another GPU (0.0% of all 179520 routed)
+12-10 00:49:26 basalt serve: prompt 7390 tokens = 7373 reused + 17 read in 37 ms (465.7 tok/s), 233 generated in 2427 ms (96.0 tok/s), drafts accepted 112 of 182, 3 checkpoints
+12-10 00:49:26 basalt serve: decode expert cache hit rate: 99.9% (206554 hits / 206713 lookups); 7 more read by the GPU over PCIe or from another GPU (0.0% of all 206720 routed)
+12-10 00:52:02 basalt serve: elastic KV: 6656 -> 0 cells backed, the expert cache 4371 -> 4371 slots, in 0.4 ms
+12-10 00:52:02 basalt serve: elastic KV: 6484 -> 0 cells backed, the expert cache 5067 -> 5067 slots, in 0.3 ms
+12-10 00:52:02 basalt serve: KV pool: slot 1's idle conversation of 6336 tokens left VRAM to RAM (268 MiB, 0 MiB of the tier page-locked) in 88 ms; elastic KV: slot 0 backs 0 cells, the expert cache 4371 of 4608 slots, CUDA1 5067 of 5632
+12-10 00:52:02 basalt serve: KV pool: 1 idle conversations left VRAM for the experts (elastic KV: slot 0 backs 0 cells, the expert cache 4371 of 4608 slots, CUDA1 5067 of 5632)
+12-10 00:52:02 basalt serve: elastic KV: 200192 cells backed (+986 MiB), the expert cache 4371 -> 3828 slots, in 12.8 ms
+12-10 00:52:02 basalt serve: elastic KV: 200020 cells backed (+1392 MiB), the expert cache 5067 -> 4289 slots, in 17.9 ms
+12-10 00:52:19 basalt batch: slot 0 takes 199832 tokens (copied in 42.9 ms)
+12-10 00:52:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:19 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:19 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:19 basalt serve: prompt 199832 tokens = 0 reused + 199832 read in 16388 ms (12193.5 tok/s), 16 generated in 139 ms (114.8 tok/s), drafts accepted 9 of 19, 2 checkpoints
+12-10 00:52:19 basalt serve: decode expert cache hit rate: 98.5% (8460 hits / 8590 lookups); 50 more read by the GPU over PCIe or from another GPU (0.6% of all 8640 routed)
+12-10 00:52:19 basalt serve: elastic KV: 8184 -> 0 cells backed, the expert cache 3828 -> 3828 slots, in 0.5 ms
+12-10 00:52:19 basalt serve: elastic KV: 8184 -> 0 cells backed, the expert cache 4289 -> 4289 slots, in 0.4 ms
+12-10 00:52:19 basalt serve: KV pool: slot 2's idle conversation of 7835 tokens left VRAM to RAM (349 MiB, 0 MiB of the tier page-locked) in 86 ms; elastic KV: slot 0 backs 200020 cells, the expert cache 3828 of 4608 slots, CUDA1 4289 of 5632
+12-10 00:52:19 basalt serve: elastic KV: 7836 -> 0 cells backed, the expert cache 3828 -> 3828 slots, in 0.4 ms
+12-10 00:52:19 basalt serve: elastic KV: 8184 -> 0 cells backed, the expert cache 4289 -> 4289 slots, in 0.4 ms
+12-10 00:52:19 basalt serve: KV pool: slot 3's idle conversation of 7622 tokens left VRAM to RAM (347 MiB, 0 MiB of the tier page-locked) in 76 ms; elastic KV: slot 0 backs 200020 cells, the expert cache 3828 of 4608 slots, CUDA1 4289 of 5632
+12-10 00:52:19 basalt serve: KV pool: 2 idle conversations left VRAM for the experts (elastic KV: slot 1 backs 0 cells, the expert cache 3828 of 4608 slots, CUDA1 4289 of 5632)
+12-10 00:52:19 basalt serve: elastic KV: 230912 cells backed (+1126 MiB), the expert cache 3828 -> 3252 slots, in 14.5 ms
+12-10 00:52:19 basalt serve: elastic KV: 230740 cells backed (+1600 MiB), the expert cache 4289 -> 3448 slots, in 20.4 ms
+12-10 00:52:41 basalt batch: slot 1 takes 230609 tokens (copied in 54.8 ms)
+12-10 00:52:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:41 basalt serve: prompt 230610 tokens = 0 reused + 230610 read in 21921 ms (10519.9 tok/s), 16 generated in 133 ms (120.6 tok/s), drafts accepted 11 of 15, 2 checkpoints
+12-10 00:52:41 basalt serve: decode expert cache hit rate: 95.9% (5905 hits / 6160 lookups); 240 more read by the GPU over PCIe or from another GPU (3.8% of all 6400 routed)
+12-10 00:52:41 basalt serve: conversation cache: RAM admission short, shed 4 parked conversations (0 handed to the disk tier) and retried (need 2521 MiB plus 2560 MiB floor)
+12-10 00:52:41 basalt serve: KV pool: slot 0's idle conversation of 199847 tokens stays in VRAM: neither RAM (2521 MiB above the 2560 MiB floor) nor the disk tier keeps it; elastic KV: slot 0 backs 200020 cells, the expert cache 3252 of 4608 slots, CUDA1 3448 of 5632
+12-10 00:52:41 basalt serve: elastic KV: 234828 cells backed (+26 MiB), the expert cache 3448 -> 3432 slots, in 2.0 ms
+12-10 00:52:41 basalt serve: elastic KV: 234828 -> 232096 cells backed, the expert cache 3432 -> 3432 slots, in 0.2 ms
+12-10 00:52:41 basalt batch: slot 1 takes 230656 tokens (copied in 15.1 ms)
+12-10 00:52:42 basalt batch: slot 0 takes 199879 tokens (copied in 39.2 ms)
+12-10 00:52:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt serve: elastic KV: 204116 cells backed (+26 MiB), the expert cache 3438 -> 3423 slots, in 1.5 ms
+12-10 00:52:43 basalt serve: elastic KV: 204116 -> 200704 cells backed, the expert cache 3423 -> 3423 slots, in 0.2 ms
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt serve: elastic KV: 235008 cells backed (+18 MiB), the expert cache 3252 -> 3242 slots, in 1.5 ms
+12-10 00:52:44 basalt serve: elastic KV: 235008 -> 233464 cells backed, the expert cache 3242 -> 3242 slots, in 0.1 ms
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt serve: elastic KV: 204288 cells backed (+18 MiB), the expert cache 3246 -> 3236 slots, in 1.3 ms
+12-10 00:52:45 basalt serve: elastic KV: 204288 -> 200704 cells backed, the expert cache 3236 -> 3236 slots, in 0.1 ms
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: 256 windows, 5.54 rows each: window 21.08 ms (commit 0.38, draft 3.33), between windows 4.29 ms, round upkeep 0.47 ms, stage0 7.66 ms, stage1 12.86 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 00:52:47 basalt batch: per window: GPU-reach wait 6.93 ms, host per layer 0.53 ms (plan 0.12, activations 0.02, jobs 0.01, CPU run 1.20), stage 0.54; per layer: 0.57 CPU experts (0.62 entries), 43.34 VRAM hits, 0.24 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:52:47 basalt batch: per window: 1.82 slots, 4.35 tokens kept, 3.25 drafts offered, 2.05 accepted
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt serve: prompt 230657 tokens = 230606 reused + 51 read in 217 ms (235.5 tok/s), 496 generated in 6092 ms (81.4 tok/s), drafts accepted 270 of 438, 3 checkpoints
+12-10 00:52:48 basalt serve: decode expert cache hit rate: 98.8% (400769 hits / 405620 lookups); 2380 more read by the GPU over PCIe or from another GPU (0.6% of all 408000 routed)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt serve: prompt 199879 tokens = 199828 reused + 51 read in 212 ms (240.5 tok/s), 496 generated in 5884 ms (84.3 tok/s), drafts accepted 264 of 403, 3 checkpoints
+12-10 00:52:48 basalt serve: decode expert cache hit rate: 98.8% (406565 hits / 411408 lookups); 2352 more read by the GPU over PCIe or from another GPU (0.6% of all 413760 routed)
+12-10 00:52:48 basalt batch: slot 1 takes 231168 tokens (copied in 0.3 ms)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt serve: elastic KV: 200704 -> 200696 cells backed, the expert cache 3244 -> 3244 slots, in 0.2 ms
+12-10 00:52:48 basalt batch: slot 0 takes 200375 tokens (copied in 0.2 ms)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:48 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:49 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:50 basalt serve: elastic KV: 204792 cells backed (+18 MiB), the expert cache 3245 -> 3235 slots, in 1.1 ms
+12-10 00:52:50 basalt serve: elastic KV: 204792 -> 200704 cells backed, the expert cache 3235 -> 3235 slots, in 0.1 ms
+12-10 00:52:50 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt serve: elastic KV: 204792 cells backed (+16 MiB), the expert cache 3244 -> 3235 slots, in 1.0 ms
+12-10 00:52:51 basalt serve: elastic KV: 204792 cells backed (+26 MiB), the expert cache 3436 -> 3421 slots, in 1.0 ms
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt serve: prompt 200375 tokens = 200374 reused + 1 read in 2 ms (570.0 tok/s), 269 generated in 2981 ms (90.2 tok/s), drafts accepted 157 of 232, 3 checkpoints
+12-10 00:52:51 basalt serve: decode expert cache hit rate: 99.1% (226058 hits / 228174 lookups); 946 more read by the GPU over PCIe or from another GPU (0.4% of all 229120 routed)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:51 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:52 basalt serve: prompt 231169 tokens = 231152 reused + 17 read in 54 ms (312.6 tok/s), 451 generated in 4324 ms (104.3 tok/s), drafts accepted 269 of 435, 3 checkpoints
+12-10 00:52:52 basalt serve: decode expert cache hit rate: 99.0% (303020 hits / 305988 lookups); 1212 more read by the GPU over PCIe or from another GPU (0.4% of all 307200 routed)
+12-10 00:52:52 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 3235 -> 3194 slots, in 3.1 ms
+12-10 00:52:52 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 3421 -> 3374 slots, in 3.0 ms
+12-10 00:52:54 basalt batch: slot 2 takes 5966 tokens (copied in 2.0 ms)
+12-10 00:52:54 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:54 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:54 basalt serve: prompt 5967 tokens = 0 reused + 5967 read in 1786 ms (3341.6 tok/s), 16 generated in 101 ms (157.7 tok/s), drafts accepted 11 of 13, 2 checkpoints
+12-10 00:52:54 basalt serve: decode expert cache hit rate: 97.4% (5546 hits / 5694 lookups); 66 more read by the GPU over PCIe or from another GPU (1.1% of all 5760 routed)
+12-10 00:52:54 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 3194 -> 3153 slots, in 2.3 ms
+12-10 00:52:54 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 3374 -> 3327 slots, in 2.0 ms
+12-10 00:52:56 basalt batch: slot 3 takes 6320 tokens (copied in 2.0 ms)
+12-10 00:52:56 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:56 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:56 basalt serve: prompt 6321 tokens = 0 reused + 6321 read in 1782 ms (3548.0 tok/s), 16 generated in 92 ms (173.2 tok/s), drafts accepted 11 of 13, 2 checkpoints
+12-10 00:52:56 basalt serve: decode expert cache hit rate: 98.6% (5664 hits / 5747 lookups); 13 more read by the GPU over PCIe or from another GPU (0.2% of all 5760 routed)
+12-10 00:52:56 basalt batch: slot 3 takes 6367 tokens (copied in 0.5 ms)
+12-10 00:52:56 basalt batch: slot 2 takes 6013 tokens (copied in 0.5 ms)
+12-10 00:52:56 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:56 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:56 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:56 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 3327 -> 3312 slots, in 1.8 ms
+12-10 00:52:57 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 3312 -> 3312 slots, in 0.2 ms
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 3153 -> 3140 slots, in 1.8 ms
+12-10 00:52:57 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 3321 -> 3306 slots, in 1.4 ms
+12-10 00:52:57 basalt batch: 256 windows, 5.34 rows each: window 19.51 ms (commit 0.32, draft 2.96), between windows 3.31 ms, round upkeep 0.45 ms, stage0 7.06 ms, stage1 11.99 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 00:52:57 basalt batch: per window: GPU-reach wait 6.48 ms, host per layer 0.41 ms (plan 0.11, activations 0.02, jobs 0.01, CPU run 0.95), stage 0.44; per layer: 0.46 CPU experts (0.50 entries), 41.93 VRAM hits, 0.18 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:52:57 basalt batch: per window: 1.55 slots, 4.19 tokens kept, 3.26 drafts offered, 2.11 accepted
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:57 basalt serve: prompt 6368 tokens = 6317 reused + 51 read in 169 ms (302.1 tok/s), 112 generated in 1287 ms (87.0 tok/s), drafts accepted 61 of 93, 3 checkpoints
+12-10 00:52:57 basalt serve: decode expert cache hit rate: 98.9% (90672 hits / 91697 lookups); 463 more read by the GPU over PCIe or from another GPU (0.5% of all 92160 routed)
+12-10 00:52:57 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt serve: prompt 6014 tokens = 5963 reused + 51 read in 167 ms (304.8 tok/s), 112 generated in 1147 ms (97.6 tok/s), drafts accepted 59 of 95, 3 checkpoints
+12-10 00:52:58 basalt serve: decode expert cache hit rate: 98.9% (91924 hits / 92971 lookups); 469 more read by the GPU over PCIe or from another GPU (0.5% of all 93440 routed)
+12-10 00:52:58 basalt batch: slot 3 takes 6495 tokens (copied in 0.0 ms)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 3140 -> 3140 slots, in 0.3 ms
+12-10 00:52:58 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 3306 -> 3306 slots, in 0.2 ms
+12-10 00:52:58 basalt batch: slot 2 takes 6141 tokens (copied in 0.0 ms)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 3148 -> 3135 slots, in 1.3 ms
+12-10 00:52:58 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 3135 -> 3135 slots, in 0.1 ms
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:58 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt serve: prompt 6142 tokens = 6125 reused + 17 read in 48 ms (352.2 tok/s), 128 generated in 1239 ms (103.3 tok/s), drafts accepted 71 of 103, 3 checkpoints
+12-10 00:52:59 basalt serve: decode expert cache hit rate: 98.7% (97927 hits / 99248 lookups); 592 more read by the GPU over PCIe or from another GPU (0.6% of all 99840 routed)
+12-10 00:52:59 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:52:59 basalt serve: prompt 6496 tokens = 6479 reused + 17 read in 44 ms (390.6 tok/s), 128 generated in 1377 ms (93.0 tok/s), drafts accepted 67 of 103, 3 checkpoints
+12-10 00:52:59 basalt serve: decode expert cache hit rate: 98.7% (102355 hits / 103722 lookups); 598 more read by the GPU over PCIe or from another GPU (0.6% of all 104320 routed)
+12-10 00:52:59 basalt serve: elastic KV: 8184 -> 6656 cells backed, the expert cache 3142 -> 3142 slots, in 0.4 ms
+12-10 00:52:59 basalt batch: slot 3 takes 6522 tokens (copied in 0.5 ms)
+12-10 00:52:59 basalt batch: slot 2 takes 6168 tokens (copied in 0.5 ms)
+12-10 00:52:59 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 3148 -> 3135 slots, in 1.8 ms
+12-10 00:53:00 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 3135 -> 3135 slots, in 0.1 ms
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:00 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt serve: prompt 6523 tokens = 6364 reused + 159 read in 283 ms (562.1 tok/s), 112 generated in 1560 ms (71.8 tok/s), drafts accepted 59 of 109, 3 checkpoints
+12-10 00:53:01 basalt serve: decode expert cache hit rate: 98.6% (102323 hits / 103789 lookups); 851 more read by the GPU over PCIe or from another GPU (0.8% of all 104640 routed)
+12-10 00:53:01 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 3142 -> 3142 slots, in 0.2 ms
+12-10 00:53:01 basalt batch: slot 3 takes 6650 tokens (copied in 0.0 ms)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt serve: prompt 6169 tokens = 6010 reused + 159 read in 277 ms (573.8 tok/s), 112 generated in 1382 ms (81.1 tok/s), drafts accepted 55 of 113, 3 checkpoints
+12-10 00:53:01 basalt serve: decode expert cache hit rate: 98.5% (104436 hits / 105985 lookups); 895 more read by the GPU over PCIe or from another GPU (0.8% of all 106880 routed)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: slot 2 takes 6296 tokens (copied in 0.0 ms)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:01 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt serve: prompt 6297 tokens = 6280 reused + 17 read in 45 ms (375.6 tok/s), 128 generated in 1339 ms (95.6 tok/s), drafts accepted 89 of 119, 3 checkpoints
+12-10 00:53:02 basalt serve: decode expert cache hit rate: 97.5% (95124 hits / 97546 lookups); 1974 more read by the GPU over PCIe or from another GPU (2.0% of all 99520 routed)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:02 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:03 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:03 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:53:03 basalt serve: prompt 6651 tokens = 6634 reused + 17 read in 43 ms (398.2 tok/s), 128 generated in 1715 ms (74.7 tok/s), drafts accepted 67 of 135, 3 checkpoints
+12-10 00:53:03 basalt serve: decode expert cache hit rate: 97.7% (110249 hits / 112854 lookups); 2026 more read by the GPU over PCIe or from another GPU (1.8% of all 114880 routed)

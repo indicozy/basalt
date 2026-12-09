@@ -1,0 +1,57 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] ready    http://127.0.0.1:8080/v1  openai+anthropic  stats http://127.0.0.1:8080/
+[server] Qwen4-35B-A3B  kv=int8 expert-cache=4608 expert-profile=/mnt/ai_models/llm-bench/src/basalt-pr1636/data/profiles/qwen4exp-40x256.prof ctx=262144 reserve=6144MiB max-running=4 spec=8 temp=1.0 top_p=0.95 top_k=20
+[server] engine log: ~/.cache/basalt/2b6e2668d86e1b56/engine.log
+[server] warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+[server] planning weight allocation
+[server] warning: layer split: --expert-cache 4608 leaves no room for the prompt path's buffers (0 MiB) and the 6144 MiB reserve on CUDA0: 4047 slots instead (a smaller --vram-reserve-mib leaves more of them)
+[server] auto     ram-experts=14.9GB pool-affinity=auto pool=7
+[server] ram      floor 4.6 GiB (0.0 file cache) of 19.4 GiB free, 0.0 GiB experts on SSD, RAM copy target 2.5 GiB
+[server] placed   cuda0 8.2GiB 2.6s
+[server] placed   cuda1 9.2GiB 5.2s
+[server] placed   ram 8.6GiB 10.2s
+[server] warning: the device-planned MoE tail is off: an expert format the kernels do not cover
+[server] warning: the device-planned MoE tail is off: an expert format the kernels do not cover
+[server] loaded   26.0GiB 12.4s  cuda0=8.2GiB cuda1=9.2GiB ram=8.6GiB
+[server] kv       0.0/6.8GiB cuda1 elastic solo=262144 slots=4 ceiling=1006080
+[server] kv       0.4/5.1GiB cuda0 elastic solo=262144 slots=4 ceiling=1006080
+[server] slots    slots 4 × up to 262144 ctx, others queue
+[server] weights  loaded, ctx=262144 images=off
+[server] s1 read  pp=25068/25082 4879t/s 5s
+[server] s1 done  pp=25082/0c 5.2s 4801t/s  tg=16 116.8t/s acc=75% dl=2.7  ttft=5.3s  end=length  hit=97.2%  pcie=1.4%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] live | s2 tg=1/16 | total 0t/s
+[server] s2 done  pp=25618/0c 4.4s 5797t/s  tg=16 141.2t/s acc=69% dl=2.7  ttft=4.5s  end=length  hit=98.8%  pcie=0.2%
+[server] warning: max tokens reached while thinking, no answer (set reasoning_budget_tokens, or start with --reasoning-budget-tokens)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=148/1024 93.8t/s | s4 tg=135/1024 85.6t/s | total 179t/s
+[server] live | s3 tg=342/1024 94.6t/s | s4 tg=321/1024 88.8t/s | total 183t/s
+[server] live | s3 tg=558/1024 99.2t/s | s4 tg=520/1024 92.4t/s | total 192t/s
+[server] s4 done  pp=25665/25614c 0.2s  tg=651 94.5t/s acc=67% dl=2.4  ttft=0.4s  end=stop  hit=99.2%  pcie=0.3%
+[server] s3 done  pp=25129/25078c 0.2s  tg=737 98.4t/s acc=68% dl=2.4  ttft=0.4s  end=stop  hit=99.1%  pcie=0.3%
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=29/1024 | s4 tg=32/1024 | total 0t/s
+[server] live | s3 tg=198/1024 86.8t/s | s4 tg=226/1024 99.1t/s | total 186t/s
+[server] live | s3 tg=390/1024 90.3t/s | s4 tg=430/1024 99.5t/s | total 190t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=571/1024 90.0t/s | s4 tg=654/1024 103.1t/s | total 193t/s
+[server] live | s3 tg=783/1024 93.7t/s | s4 tg=836/1024 100.1t/s | total 194t/s
+[server] live | s3 tg=1000/1024 96.2t/s | s4 tg=1008/1024 96.9t/s | total 193t/s
+[server] s4 done  pp=26006/25661c 0.3s  tg=1024 92.8t/s acc=65% dl=2.2  ttft=0.7s  end=length  hit=99.3%  pcie=0.3%
+[server] s3 done  pp=25571/25125c 0.4s  tg=1024 95.9t/s acc=67% dl=2.2  ttft=0.7s  end=length  hit=99.3%  pcie=0.2%
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] thinking budget 496 tokens, output cap 1024 (answer-room auto)
+[server] live | s3 tg=122/1024 102.8t/s | s4 tg=112/1024 94.4t/s | total 197t/s
+[server] live | s3 tg=308/1024 96.3t/s | s4 tg=313/1024 97.9t/s | total 194t/s
+[server] thinking budget reached (496 tokens), wrapping up
+[server] thinking budget reached (496 tokens), wrapping up
+[server] live | s3 tg=526/1024 100.9t/s | s4 tg=512/1024 98.2t/s | total 199t/s
+[server] live | s3 tg=686/1024 94.9t/s | s4 tg=688/1024 95.2t/s | total 190t/s
+[server] s4 done  pp=26548/26002c 0.4s 1300t/s  tg=921 94.3t/s acc=69% dl=2.2  ttft=0.9s  end=stop  hit=99.6%  pcie=0.1%
+[server] live | s3 tg=879/1024 94.7t/s | total 95t/s
+[server] s3 done  pp=26113/25567c 0.4s 1354t/s  tg=895 94.1t/s acc=62% dl=2.1  ttft=0.9s  end=stop  hit=99.6%  pcie=0.1%
+[server] stopping (Ctrl+C again to force)
+[server] stopped

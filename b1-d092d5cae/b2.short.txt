@@ -1,0 +1,8 @@
+warm chat 0: ttft 1.81s
+warm chat 1: ttft 1.80s
+HASH b2-r round 1 chat 0 c86ddaa75b14d8aa
+HASH b2-r round 1 chat 1 c7261c59c7b6ada3
+round 1: 512 tokens in 2.5s = 201.9 tok/s; per chat: 103.4, 100.9
+HASH b2-r round 2 chat 0 cffb620646195a8a
+HASH b2-r round 2 chat 1 8c097004c91b1a4f
+round 2: 512 tokens in 3.0s = 167.9 tok/s; per chat: 92.3, 83.9

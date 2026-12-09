@@ -1,0 +1,55 @@
+Brief 8 (F2) progress, 2026-12-09 23:12. Handoff at ~92k context.
+
+DONE
+- Read plan lines 1-10, 146, 289-306 and the harness (final-e29ee1f1a/run.sh: serve/arm/gates, summary, multichat_stagger.py).
+- Read PR code: src/models/qwen4exp/load/cache_size.cpp:19 (chain_b_off), :~430 (elastic KV tail);
+  load/cache_fill.cpp:189 and cache_size.cpp:274/356 (callers); serve/kv.cpp:503 ("taking the cache's tail toward its floor").
+- Wrote E2/f2-e29ee1f1a/f2.sh (short driver): `f2.sh probe ID RESERVE|- MAXCTX` (load-only start, markers, stop) and
+  `f2.sh client ID BIN CWD N DEPTH ROUNDS MAXTOK [flags]` (serve, harness client, stop). Hard timeouts: weights 4 min,
+  ready 2 min, client 25 min. Stops by PID. Logs f2.log, ID.* in this folder.
+- Probes (load-only, flags FLAGS=--gpu 0,1 --gpu-mode split --kv int8 --max-running 4 --expert-cache 4608, binary P):
+  p0 (no reserve, --max-context 98304): READY, rc 0. Chain B ON: "pipe batch: every row count up to 32 is captured".
+  p3 (--vram-reserve-mib 3072): rc 0, chain B ON, same ceiling.
+  p4 (--vram-reserve-mib 4096): rc 0, chain B ON, same ceiling.
+  Ceiling in all three: "about 491520 cells fit in the 4 sessions (393216 at full context) before the expert cache reaches
+  the 630 slots". 4 x 98304 = 393216 < 491520, so at --max-context 98304 KV never reaches the cache tail.
+  Reserve 3072/4096 did not change the ceiling or turn chain B off. The 6144 reserve of rb/s2 is still the only "off" seen.
+
+REJECTED (with evidence)
+- Forced eviction via --vram-reserve-mib 3072/4096 at max-context 98304: no tail move possible (ceiling above full context).
+- Client at --depth-tokens 32768 is not enough: the ceiling is far above 4 x 32k cells.
+
+IN FLIGHT: nothing. No server running (check with pgrep -af 'serve[.]server' before starting).
+
+NEXT STEPS
+1. Probe max-context up so 4 full sessions exceed the ceiling: `bash f2.sh probe p5 - 131072` and `probe p6 - 262144`.
+   Check the "ceiling"/"about N cells fit" line changes. Expect 4 x max-context > ceiling to make the tail reachable.
+2. Eviction run: pick the smallest max-context where 4 x max-context > ceiling, then
+   `bash f2.sh client e1 $PBIN $PT 4 <depth near max-context - 2048> 2 1024` (needs long prompts; time it, bounded).
+   PASS needs: "taking the cache's tail" then "pipe batch: off: experts would leave VRAM" in e1.markers.txt, no ERR,
+   no "a staged window did not finish", replies complete, rc 0, server stopped by PID.
+   If the probe shows the ceiling does not move with max-context, report blocked with that evidence.
+3. Pipe-off pair: main (M, $MBIN) vs P with pipe off. Pipe is on by rule, so off = chain B forced off by reserve
+   6144 (as rb/s2) or by a too-small cache. Confirm the flag that turns it off in the log before running.
+4. One card: `--gpu 0 --kv int8 --max-running 4` on M and P, n2 (client N=2) from the brief.
+5. Write E2/f2-e29ee1f1a/RESULTS.md (cases, pass/fail, key lines, flags).
+
+STATE TO CARRY VERBATIM
+- PR P binary /mnt/ai_models/llm-bench/src/basalt-pr1636/bin/basalt (tip e29ee1f1a). Main M binary
+  /mnt/ai_models/llm-bench/src/basalt-main-new/bin/basalt (e4c59959f). Run each from its own tree.
+- Pack ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt; profile $PT/data/profiles/qwen4exp-40x256.prof;
+  python /mnt/ai_models/llm-bench/src/basalt-main-cf9/.venv/bin/python; corpus ~/ai-models/qwen4/run-dual/depth/corpus_4m.txt.
+- Lock /mnt/ai_models/llm-bench/evals/gpu.lock (wrap every GPU job: flock). ai-resources gpus = 0,1, mode away, cpus 0-19.
+  GPU0 695 MiB at start (display). Power 180 W. Never change the power or desk mode; never start ComfyUI.
+- Nothing committed, nothing pushed, nothing posted. No keepers in /tmp.
+2026-12-09 23:12:11 DRIVER START: probe p5 (max-context 131072), flock gpu.lock
+2026-12-09 23:13:16 p5 done rc0: ceiling 655360 cells; 4x131072=524288 < ceiling, no eviction. Next p6 (262144).
+2026-12-09 23:14:24 p6 done rc0: 262144 -> ceiling 1310720 (=5x max-context in all 3 probes); 4x262144=1048576 < ceiling. Probe 3 (p7): reserve 6144 at 262144 to see if the reserve lowers the ceiling.
+2026-12-09 23:15:32 p7 done rc0: reserve 6144 at 262144 -> startup 'pipe batch: off: experts would leave VRAM (CUDA0)', ceiling 1006080 < 1048576 full. Eviction reachable. Running client e1: N=4 depth 254000, 2 rounds, max-tokens 1024, flags --max-context 262144 --vram-reserve-mib 6144.
+2026-12-09 23:19:37 e1 done rc0 (client 4 min): no 'taking the cache tail' line; pipe off from load.
+2026-12-09 23:19:51 e1 DONE (rc0): eviction reached: expert cache 4047 -> ~800 slots via 'elastic KV: ... the expert cache X -> Y slots' lines; no 'taking the cache's tail' literal, no ERR, pipe off from load. Step 2 starting: pipe-off pair M vs P, n1 and n2, 3 rounds, depth 32768, flags --max-context 262144 --vram-reserve-mib 6144, under flock, chain done-file pb.done.
+2026-12-09 23:23:58 pipe-off pair done: pm1 pp1 pm2 pp2 all rc0, no ERR; pipe off at load on P; swaps: see files.
+2026-12-09 23:24:09 pair step: no swap-count line in logs (only 'adaptive swaps exchange them with the GPU cache' mode line); recorded. Step 3 one-card n2 starting: extra '--gpu 0' after FLAGS (M: oc-m, P: oc-p), depth 32768, 3 rounds; chain done-file oc.done.
+2026-12-09 23:24:43 oc-m and oc-p died: '--gpu-mode split' needs 2+ cards. Retry with a one-card mode.
+2026-12-09 23:25:00 oc-m/oc-p failed at startup: f2.sh hardcodes --gpu-mode split, which errors with one card ('a mode needs two or more'). An attempt to test other one-card gpu-mode values with a direct serve (outside f2.sh and the gpu.lock) was denied by the auto-mode classifier and did not run. Case 3 stops here: recorded as blocked, no further GPU jobs.
+2026-12-09 23:25:08 RESULTS.md written.

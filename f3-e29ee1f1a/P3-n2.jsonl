@@ -1,0 +1,9 @@
+{"label": "P3-n2", "n": 2, "i": 0, "round": 1, "tokens": 608, "usage_tokens": true, "ttft": 0.1665, "t_first": 139872.254526007, "t_end": 139875.805046825, "sha256": "cb1249aa73486eff31419ec5084b9ad78450593ca971062c74e8932c6298b877", "tps": 170.961}
+{"label": "P3-n2", "n": 2, "i": 1, "round": 1, "tokens": 819, "usage_tokens": true, "ttft": 0.1819, "t_first": 139872.269448673, "t_end": 139876.98616228, "sha256": "e56832c35ee03af3101869e15bb047e886f75f0fe0981f19898dca78b7a53451", "tps": 173.426}
+{"label": "P3-n2", "n": 2, "round": 1, "agg": true, "tokens": 1427, "span": 4.7316, "agg_tps": 301.587}
+{"label": "P3-n2", "n": 2, "i": 0, "round": 2, "tokens": 1024, "usage_tokens": true, "ttft": 0.2745, "t_first": 139877.261850159, "t_end": 139883.217815079, "sha256": "f4840bdb19a2788a0edb49c6f8daca173fd0eba8f6ce4e26c144ec777e646595", "tps": 171.761}
+{"label": "P3-n2", "n": 2, "i": 1, "round": 2, "tokens": 881, "usage_tokens": true, "ttft": 0.2895, "t_first": 139877.276359361, "t_end": 139882.702872511, "sha256": "240c1418df317d95f99df0c57f6881d6c7568d0eeb427ee3ac87f44fc6ff4897", "tps": 162.167}
+{"label": "P3-n2", "n": 2, "round": 2, "agg": true, "tokens": 1905, "span": 5.956, "agg_tps": 319.847}
+{"label": "P3-n2", "n": 2, "i": 0, "round": 3, "tokens": 794, "usage_tokens": true, "ttft": 0.2923, "t_first": 139883.511328018, "t_end": 139887.790128471, "sha256": "1315a6c0d98392c2cd6171ae578dbf30ebece493709d77e665ee880dee756940", "tps": 185.332}
+{"label": "P3-n2", "n": 2, "i": 1, "round": 3, "tokens": 803, "usage_tokens": true, "ttft": 0.307, "t_first": 139883.52565251, "t_end": 139889.124381277, "sha256": "3487db6001a390e1cf0a2672c2bc605ec6127821f6e4392f3543345a5e980adb", "tps": 143.247}
+{"label": "P3-n2", "n": 2, "round": 3, "agg": true, "tokens": 1597, "span": 5.6131, "agg_tps": 284.515}

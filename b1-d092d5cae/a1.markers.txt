@@ -1,0 +1,181 @@
+12-10 00:32:27 basalt generate: elastic KV: 4096 cells backed per session, the other 5.96 GiB of KV are the expert cache's last 3615 slots until a request needs them
+12-10 00:32:27 basalt generate: expert cache 4608 slots, 7.59 GiB of VRAM; policy is
+12-10 00:32:27 basalt generate: layer split: CUDA1 runs layers 18-39, expert cache 5632 slots (9.28 GiB), 5632 of its 5632 profiled pairs; slot 0 verified
+12-10 00:32:40 basalt serve: pipe batch: chain B warmed 32 row counts, 160 MiB cuda0, 198 MiB cuda1
+12-10 00:32:40 basalt serve: pipe batch: every row count up to 32 is captured
+12-10 00:32:41 basalt serve: elastic KV: about 1310720 cells fit in the 4 sessions (1048576 at full context) before the expert cache reaches the 680 slots (all cards) a prompt chunk needs
+12-10 00:32:45 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:32:45 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5632 -> 5632 slots, in 0.5 ms
+12-10 00:32:46 basalt batch: pipe batch: on (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:32:46 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-10 00:32:46 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 00:32:47 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:32:47 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 00:32:48 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:32:48 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 00:32:48 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 4.1 ms
+12-10 00:32:48 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 00:32:48 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:32:48 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 1.8 ms
+12-10 00:32:49 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:32:49 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 4.2 ms
+12-10 00:32:51 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:32:51 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 00:32:51 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:32:54 basalt serve: elastic KV: 200192 cells backed (+918 MiB), the expert cache 4608 -> 4608 slots, in 3.8 ms
+12-10 00:32:54 basalt serve: elastic KV: 200020 cells backed (+1314 MiB), the expert cache 5632 -> 5632 slots, in 4.1 ms
+12-10 00:33:11 basalt serve: elastic KV: 230912 cells backed (+1056 MiB), the expert cache 4608 -> 4608 slots, in 4.2 ms
+12-10 00:33:11 basalt serve: elastic KV: slot 1 grows +1520 MiB past 1084 MiB free beside 3 other slots' cells; taking the cache's tail toward its 340-slot floor
+12-10 00:33:11 basalt serve: elastic KV: 230740 cells backed (+1520 MiB), the expert cache 5632 -> 5374 slots, in 9.1 ms
+12-10 00:33:31 basalt verify: layers [18, 40) have experts out of VRAM: the doorbell graph runs the windows, its experts planned on the host
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt serve: KV pool: slot 0's idle conversation of 199847 tokens stays in VRAM: neither RAM (2521 MiB above the 2560 MiB floor) nor the disk tier keeps it; elastic KV: slot 0 backs 200020 cells, the expert cache 4608 of 4608 slots, CUDA1 5374 of 5632
+12-10 00:33:31 basalt serve: elastic KV: 234828 cells backed (+26 MiB), the expert cache 5374 -> 5344 slots, in 1.2 ms
+12-10 00:33:31 basalt serve: elastic KV: 234828 -> 232096 cells backed, the expert cache 5344 -> 5344 slots, in 0.2 ms
+12-10 00:33:31 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:31 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt serve: elastic KV: 204116 cells backed (+26 MiB), the expert cache 5350 -> 5320 slots, in 1.2 ms
+12-10 00:33:32 basalt serve: elastic KV: 204116 -> 200704 cells backed, the expert cache 5320 -> 5320 slots, in 0.2 ms
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:32 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:33 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:34 basalt serve: elastic KV: 235008 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:34 basalt serve: elastic KV: 235008 -> 233464 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:34 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt serve: elastic KV: 204288 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:35 basalt serve: elastic KV: 204288 -> 200704 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:35 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:36 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:37 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:38 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt serve: elastic KV: 200704 -> 200696 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:39 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:39 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:40 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:41 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt serve: elastic KV: 204792 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:42 basalt serve: elastic KV: 204792 -> 200704 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 00:33:42 basalt serve: elastic KV: 204792 cells backed (+16 MiB), the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:42 basalt serve: elastic KV: 204792 cells backed (+26 MiB), the expert cache 5333 -> 5307 slots, in 1.0 ms
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt serve: elastic KV: 12280 cells backed (+24 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 00:33:42 basalt serve: elastic KV: 12280 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:42 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:42 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt serve: elastic KV: 7836 -> 6144 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:43 basalt serve: elastic KV: 8184 -> 6144 cells backed, the expert cache 5307 -> 5307 slots, in 0.1 ms
+12-10 00:33:43 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:43 basalt serve: elastic KV: 8184 -> 6656 cells backed, the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:43 basalt serve: elastic KV: 8184 -> 6484 cells backed, the expert cache 5314 -> 5314 slots, in 0.1 ms
+12-10 00:33:43 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 5320 -> 5305 slots, in 0.9 ms
+12-10 00:33:43 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 5305 -> 5305 slots, in 0.1 ms
+12-10 00:33:44 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:44 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 5314 -> 5299 slots, in 0.8 ms
+12-10 00:33:44 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:44 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:44 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.7 ms
+12-10 00:33:44 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 5299 -> 5299 slots, in 0.2 ms
+12-10 00:33:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:45 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 00:33:45 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:45 basalt serve: elastic KV: 8184 -> 6656 cells backed, the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 00:33:46 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:46 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:46 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 00:33:46 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:47 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 00:33:47 basalt batch: pipe batch: off: an expert swap is in flight (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 00:33:47 basalt batch: pipe batch: off: experts are out of VRAM (verifier -1 of A0 A1 B0 B1, rows 0)

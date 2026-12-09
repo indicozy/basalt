@@ -1,0 +1,4 @@
+bin-main c64aa23d60d2a4578117fbb8c160a18ea0fd23d9 (/mnt/ai_models/llm-bench/src/basalt-main-c64)
+pipe f51028a12185570d131eb8964931b4c86b9d572d (/mnt/ai_models/llm-bench/src/basalt-pr1636)
+71ca75f9810055d8e9c66043c3dff9cdb1f7162a15aa22076ededb3f334ab621  /mnt/ai_models/llm-bench/src/basalt-main-c64/bin/basalt
+1dd6f98ad34266cc12ad07dd67ddb490c74cf3a88eaa6ff5bf870cd0729ddc90  /mnt/ai_models/llm-bench/src/basalt-pr1636/bin/basalt

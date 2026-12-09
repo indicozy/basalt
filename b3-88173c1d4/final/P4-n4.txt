@@ -1,0 +1,19 @@
+warm chat 0: ttft 0.08s
+warm chat 1: ttft 0.08s
+warm chat 2: ttft 4.20s
+warm chat 3: ttft 4.47s
+HASH P4-n4 round 1 chat 0 cb1249aa73486eff
+HASH P4-n4 round 1 chat 1 7735ce6192491e2c
+HASH P4-n4 round 1 chat 2 8b54098263b0e918
+HASH P4-n4 round 1 chat 3 a18f72f2cb9f34dc
+round 1: 2731 tokens in 8.2s = 331.1 tok/s; per chat: 91.7, 101.4, 86.0, 91.2
+HASH P4-n4 round 2 chat 0 f4840bdb19a2788a
+HASH P4-n4 round 2 chat 1 8fb727bbe85aee88
+HASH P4-n4 round 2 chat 2 0d9e1cbafe3debf4
+HASH P4-n4 round 2 chat 3 4c934917baa6432f
+round 2: 4067 tokens in 12.6s = 323.2 tok/s; per chat: 84.8, 86.5, 89.0, 87.6
+HASH P4-n4 round 3 chat 0 1315a6c0d98392c2
+HASH P4-n4 round 3 chat 1 f97fda6c16438cab
+HASH P4-n4 round 3 chat 2 56aa2ddd95baca03
+HASH P4-n4 round 3 chat 3 a885ebcd3764546e
+round 3: 3634 tokens in 10.8s = 336.2 tok/s; per chat: 89.8, 89.9, 89.6, 93.1

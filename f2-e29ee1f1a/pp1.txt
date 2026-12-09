@@ -1,0 +1,7 @@
+warm chat 0: ttft 5.71s
+HASH pp1 round 1 chat 0 9ba71ba768a430d0
+round 1: 699 tokens in 4.4s = 160.5 tok/s; per chat: 160.5
+HASH pp1 round 2 chat 0 353600414103f939
+round 2: 813 tokens in 5.3s = 152.6 tok/s; per chat: 152.6
+HASH pp1 round 3 chat 0 607ec8c6eabeb72b
+round 3: 1010 tokens in 6.4s = 158.2 tok/s; per chat: 158.2

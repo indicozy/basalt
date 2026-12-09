@@ -1,0 +1,6 @@
+PROGRESS b2-e8e0a229f (handoff)
+DONE: R1 (a3 PASS, m3) and R2 (b3, bm). Logs and RESULTS.md in /mnt/ai_models/llm-bench/evals/prs-2026-12-07/pipe1636/rb/b2-e8e0a229f. R3 skipped (coordinator).
+RESULTS: see RESULTS.md. Key: R1 give-back 234/234 MiB; R2 give-back at 01:24:54, tok/s bars met.
+REJECTED/OPEN: f2.sh OFF offset capture is stale for the shared engine.log (b3 slice empty); extract by timestamp.
+NEXT: nothing running. Coordinator's binary change pending: rerun R1/R2 on the new head if asked. Do not rebuild without the owner's yes.
+STATE: GPUs 0,1 free; no servers running; no ComfyUI started.

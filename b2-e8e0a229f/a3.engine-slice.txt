@@ -1,0 +1,589 @@
+12-10 01:20:08 basalt: system: Linux, CUDA driver 13.5 / runtime 13.2
+12-10 01:20:08 basalt: gpus: split; RTX 5060 Ti (nvidia-smi 0) main, share 0.49; RTX 5060 Ti (nvidia-smi 1) split, share 0.51 (free VRAM)
+12-10 01:20:08 basalt: gpu stack limit: 720 bytes a thread
+12-10 01:20:08 basalt generate: VRAM reserve: 700 MiB (the model's default)
+12-10 01:20:08 basalt generate: experts NVFP4/NVFP4, layers 0-39: decode device-planned tail + grouped kernels, prefill MMQ, CPU tier dot
+12-10 01:20:08 basalt generate: PCIe probe: 13.9 GB/s host->device (best of 13.9 13.9 13.8 13.9) -> pcie_frac 0.38 (default 0.55)
+12-10 01:20:08 basalt generate: warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+12-10 01:20:08 basalt load: planning
+12-10 01:20:08 basalt generate: ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt experts (largest blob 1.77 MB), token embedding Q8_0 in mapped host memory (515 MiB, 0.1 s), its first 8192 rows in VRAM (17.0 MiB)
+12-10 01:20:08 basalt generate: profile /mnt/ai_models/llm-bench/src/basalt-pr1636/data/profiles/qwen4exp-40x256.prof: 10240 ranked pairs, built for 10240 slots
+12-10 01:20:08 basalt generate: layer split: K=18 by the shares; dense weights and sessions 1.0 GiB, 1.0 GiB, the rest expert cache
+12-10 01:20:08 basalt generate: layer split: CUDA0 loads the dense weights of layers 0-17 only
+12-10 01:20:08 basalt generate: 76 MiB of weights from ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt laid out in 0.0 s (516 tensors skipped: served from the source tensors)
+12-10 01:20:08 basalt generate: 0 native projection matrices, 0.00 MiB of weights, in 0.0 s
+12-10 01:20:08 basalt generate: dense_i8: 612 MiB of int8 projections
+12-10 01:20:09 basalt generate: the SSD is kept awake while rows are read: one page of the table after 40 ms without a read, until 60 s after the last request 
+12-10 01:20:09 basalt generate: layer split: CUDA1 loads the dense weights of layers 18-39 only
+12-10 01:20:09 basalt generate: layer split: CUDA1 holds 743 MiB of int8 projections
+12-10 01:20:09 basalt generate: layer split: CUDA1 PCIe probe 7.0 GB/s (best of 7.0 7.0 7.0 7.0) -> pcie_frac 0.19
+12-10 01:20:09 basalt generate: layer split: CUDA1 holds its weights; 14.38 GiB free (its session follows the split search)
+12-10 01:20:09 basalt generate: PLE on, table 160003584 rows of ~/ai-models/qwen4/jesdga-2026-12-08/Qwen4-35B-A3B-NVFP4.basalt
+12-10 01:20:09 basalt load: kv cuda1 43883008 262144
+12-10 01:20:09 basalt generate: layer split: CUDA1 holds its weights, session [18, 40) and the head; 13.83 GiB free
+12-10 01:20:09 basalt generate: slots: slot 0 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: slot 1 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: slot 2 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: slot 3 on CUDA0 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: 4 slot sessions on CUDA0 (0.12 GiB in all); 13.78 GiB free
+12-10 01:20:09 basalt generate: slots: slot 0 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: slot 1 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: slot 2 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: slot 3 on CUDA1 holds 262144 tokens (0.03 GiB)
+12-10 01:20:09 basalt generate: slots: 4 slot sessions on CUDA1 (0.13 GiB in all); 13.83 GiB free
+12-10 01:20:09 basalt load: kv slot cuda0 0 262144
+12-10 01:20:09 basalt load: kv slot cuda0 0 262144
+12-10 01:20:09 basalt load: kv slot cuda0 0 262144
+12-10 01:20:09 basalt load: kv slot cuda0 0 262144
+12-10 01:20:09 basalt load: kv slot cuda1 0 262144
+12-10 01:20:09 basalt load: kv slot cuda1 0 262144
+12-10 01:20:09 basalt load: kv slot cuda1 0 262144
+12-10 01:20:09 basalt load: kv slot cuda1 0 262144
+12-10 01:20:09 basalt generate: 4 slots: 0.03 GiB of KV cache and state per slot (262144 tokens), 0.12 GiB in all; the slots beyond the solo one take 0.12 GiB of VRAM on CUDA0 that the expert cache would otherwise hold
+12-10 01:20:09 basalt load: kv cuda0 66750208 262144
+12-10 01:20:09 basalt load: kv draft cuda0 310382048 262144
+12-10 01:20:09 basalt mtp: draft layer loaded, 580 MiB of VRAM (experts 216, dense 0), files read in 0.02 s (13670 MiB/s)
+12-10 01:20:09 basalt generate: GPU 0: NVIDIA GeForce RTX 5060 Ti, compute capability 12.0
+12-10 01:20:09 basalt generate: experts via mmap (--mmap-experts)
+12-10 01:20:09 basalt generate: elastic KV: 4096 cells backed per session, the other 5.96 GiB of KV are the expert cache's last 3615 slots until a request needs them
+12-10 01:20:09 basalt generate: expert cache 4608 slots, 7.59 GiB of VRAM; policy is
+12-10 01:20:09 basalt generate: the GPU computes the experts in the cache; it rounds differently from the CPU,
+12-10 01:20:09                  so a reply can differ slightly from a run without the cache (same quality).
+12-10 01:20:09                  PROFILE, ranked by routing frequency, no eviction.
+12-10 01:20:09 basalt generate: pre-filled 4608 of 4608 slots from the profile (8154 MB, read in the start's pass; slot 0 verified after it)
+12-10 01:20:09 basalt generate: layer split, CUDA1: 13.83 GiB free of 15.54, room for experts 12.62 GiB
+12-10 01:20:10 basalt generate: layer split: CUDA1 runs layers 18-39, expert cache 5632 slots (9.28 GiB), 5632 of its 5632 profiled pairs; slot 0 verified
+12-10 01:20:10 basalt generate: layer split: CUDA0 runs layers 0-17
+12-10 01:20:10 basalt generate: R4 hit path ON - resident experts are computed on the GPU
+12-10 01:20:10 basalt generate: session is up (engine 0.7.2)
+12-10 01:20:10 basalt generate: token graph hit path: 10240 resident experts, decided on the device
+12-10 01:20:11 basalt generate: 7 expert-pool workers + the host thread
+12-10 01:20:11 basalt generate: RAM floor 4.6 GiB (0.0 file cache) of 19.8 GiB free, 0.0 GiB experts on SSD, RAM copy target 0.0 GiB
+12-10 01:20:11 basalt: FileExpertSource: allocating 14.70 GiB page-locked cache complement
+12-10 01:20:11 basalt: FileExpertSource: 384 free places for the adaptive swaps (1 blob sizes, 650 MiB)
+12-10 01:20:11 basalt load: total 28810444816
+12-10 01:20:11 basalt load: weights 0 28810444816
+12-10 01:20:11 basalt load: share cuda0 0 9824769536
+12-10 01:20:11 basalt load: share cuda1 0 11535480320
+12-10 01:20:11 basalt load: share ram 0 7450194960
+12-10 01:20:11 basalt load: stages cuda0, cuda1, ram
+12-10 01:20:11 basalt load: into cuda0
+12-10 01:20:11 basalt load: weights 302826368 28810444816
+12-10 01:20:11 basalt load: share cuda0 67945344 9824769536
+12-10 01:20:11 basalt load: weights 602848768 28810444816
+12-10 01:20:11 basalt load: share cuda0 82755072 9824769536
+12-10 01:20:11 basalt load: weights 901094400 28810444816
+12-10 01:20:11 basalt load: share cuda0 360750080 9824769536
+12-10 01:20:11 basalt load: weights 1203098112 28810444816
+12-10 01:20:11 basalt load: share cuda0 662753792 9824769536
+12-10 01:20:12 basalt load: weights 1496188928 28810444816
+12-10 01:20:12 basalt load: share cuda0 955844608 9824769536
+12-10 01:20:12 basalt load: weights 1785646592 28810444816
+12-10 01:20:12 basalt load: share cuda0 1245302272 9824769536
+12-10 01:20:12 basalt load: weights 2087636480 28810444816
+12-10 01:20:12 basalt load: share cuda0 1547292160 9824769536
+12-10 01:20:12 basalt load: weights 2375875536 28810444816
+12-10 01:20:12 basalt load: share cuda0 1835531216 9824769536
+12-10 01:20:12 basalt load: weights 2664302080 28810444816
+12-10 01:20:12 basalt load: share cuda0 2123957760 9824769536
+12-10 01:20:12 basalt load: weights 2952728624 28810444816
+12-10 01:20:12 basalt load: share cuda0 2412384304 9824769536
+12-10 01:20:12 basalt load: weights 3241155168 28810444816
+12-10 01:20:12 basalt load: share cuda0 2700810848 9824769536
+12-10 01:20:12 basalt load: weights 3529581712 28810444816
+12-10 01:20:12 basalt load: share cuda0 2989237392 9824769536
+12-10 01:20:12 basalt load: weights 3818008256 28810444816
+12-10 01:20:12 basalt load: share cuda0 3277663936 9824769536
+12-10 01:20:12 basalt load: weights 4106434800 28810444816
+12-10 01:20:12 basalt load: share cuda0 3566090480 9824769536
+12-10 01:20:12 basalt load: weights 4394861344 28810444816
+12-10 01:20:12 basalt load: share cuda0 3854517024 9824769536
+12-10 01:20:12 basalt load: weights 4683287888 28810444816
+12-10 01:20:12 basalt load: share cuda0 4142943568 9824769536
+12-10 01:20:12 basalt load: weights 4971714432 28810444816
+12-10 01:20:12 basalt load: share cuda0 4431370112 9824769536
+12-10 01:20:13 basalt load: weights 5260140976 28810444816
+12-10 01:20:13 basalt load: share cuda0 4719796656 9824769536
+12-10 01:20:13 basalt load: weights 5548567520 28810444816
+12-10 01:20:13 basalt load: share cuda0 5008223200 9824769536
+12-10 01:20:13 basalt load: weights 5836994064 28810444816
+12-10 01:20:13 basalt load: share cuda0 5296649744 9824769536
+12-10 01:20:13 basalt load: weights 6125420608 28810444816
+12-10 01:20:13 basalt load: share cuda0 5585076288 9824769536
+12-10 01:20:13 basalt load: weights 6413847152 28810444816
+12-10 01:20:13 basalt load: share cuda0 5873502832 9824769536
+12-10 01:20:13 basalt load: weights 6702273696 28810444816
+12-10 01:20:13 basalt load: share cuda0 6161929376 9824769536
+12-10 01:20:13 basalt load: weights 6990700240 28810444816
+12-10 01:20:13 basalt load: share cuda0 6450355920 9824769536
+12-10 01:20:13 basalt load: weights 7279126784 28810444816
+12-10 01:20:13 basalt load: share cuda0 6738782464 9824769536
+12-10 01:20:13 basalt load: weights 7567553328 28810444816
+12-10 01:20:13 basalt load: share cuda0 7027209008 9824769536
+12-10 01:20:13 basalt load: weights 7855979872 28810444816
+12-10 01:20:13 basalt load: share cuda0 7315635552 9824769536
+12-10 01:20:13 basalt load: weights 8144406416 28810444816
+12-10 01:20:13 basalt load: share cuda0 7604062096 9824769536
+12-10 01:20:13 basalt load: weights 8432832960 28810444816
+12-10 01:20:13 basalt load: share cuda0 7892488640 9824769536
+12-10 01:20:13 basalt load: weights 8721259504 28810444816
+12-10 01:20:13 basalt load: share cuda0 8180915184 9824769536
+12-10 01:20:14 basalt load: weights 9009686048 28810444816
+12-10 01:20:14 basalt load: share cuda0 8469341728 9824769536
+12-10 01:20:14 basalt load: weights 9298112592 28810444816
+12-10 01:20:14 basalt load: share cuda0 8757768272 9824769536
+12-10 01:20:14 basalt load: weights 9586539136 28810444816
+12-10 01:20:14 basalt load: share cuda0 9046194816 9824769536
+12-10 01:20:14 basalt load: weights 9874965680 28810444816
+12-10 01:20:14 basalt load: share cuda0 9334621360 9824769536
+12-10 01:20:14 basalt load: weights 10163392224 28810444816
+12-10 01:20:14 basalt load: share cuda0 9623047904 9824769536
+12-10 01:20:14 basalt load: share cuda0 9824769536 9824769536
+12-10 01:20:14 basalt load: into cuda1
+12-10 01:20:14 basalt load: weights 10451950592 28810444816
+12-10 01:20:14 basalt load: share cuda1 86836736 11535480320
+12-10 01:20:14 basalt load: weights 10742166016 28810444816
+12-10 01:20:14 basalt load: share cuda1 377052160 11535480320
+12-10 01:20:14 basalt load: weights 11036878336 28810444816
+12-10 01:20:14 basalt load: share cuda1 671764480 11535480320
+12-10 01:20:14 basalt load: weights 11330535936 28810444816
+12-10 01:20:14 basalt load: share cuda1 965422080 11535480320
+12-10 01:20:14 basalt load: weights 11626611712 28810444816
+12-10 01:20:14 basalt load: share cuda1 1261497856 11535480320
+12-10 01:20:14 basalt load: weights 11925914704 28810444816
+12-10 01:20:14 basalt load: share cuda1 1560800848 11535480320
+12-10 01:20:14 basalt load: weights 12214416864 28810444816
+12-10 01:20:14 basalt load: share cuda1 1849303008 11535480320
+12-10 01:20:15 basalt load: weights 12502843408 28810444816
+12-10 01:20:15 basalt load: share cuda1 2137729552 11535480320
+12-10 01:20:15 basalt load: weights 12791269952 28810444816
+12-10 01:20:15 basalt load: share cuda1 2426156096 11535480320
+12-10 01:20:15 basalt load: weights 13079696496 28810444816
+12-10 01:20:15 basalt load: share cuda1 2714582640 11535480320
+12-10 01:20:15 basalt load: weights 13368123040 28810444816
+12-10 01:20:15 basalt load: share cuda1 3003009184 11535480320
+12-10 01:20:15 basalt load: weights 13656549584 28810444816
+12-10 01:20:15 basalt load: share cuda1 3291435728 11535480320
+12-10 01:20:15 basalt load: weights 13944976128 28810444816
+12-10 01:20:15 basalt load: share cuda1 3579862272 11535480320
+12-10 01:20:15 basalt load: weights 14233402672 28810444816
+12-10 01:20:15 basalt load: share cuda1 3868288816 11535480320
+12-10 01:20:15 basalt load: weights 14521829216 28810444816
+12-10 01:20:15 basalt load: share cuda1 4156715360 11535480320
+12-10 01:20:15 basalt load: weights 14810255760 28810444816
+12-10 01:20:15 basalt load: share cuda1 4445141904 11535480320
+12-10 01:20:15 basalt load: weights 15098682304 28810444816
+12-10 01:20:15 basalt load: share cuda1 4733568448 11535480320
+12-10 01:20:15 basalt load: weights 15387108848 28810444816
+12-10 01:20:15 basalt load: share cuda1 5021994992 11535480320
+12-10 01:20:15 basalt load: weights 15675535392 28810444816
+12-10 01:20:15 basalt load: share cuda1 5310421536 11535480320
+12-10 01:20:15 basalt load: weights 15963961936 28810444816
+12-10 01:20:15 basalt load: share cuda1 5598848080 11535480320
+12-10 01:20:15 basalt load: weights 16252388480 28810444816
+12-10 01:20:15 basalt load: share cuda1 5887274624 11535480320
+12-10 01:20:16 basalt load: weights 16540815024 28810444816
+12-10 01:20:16 basalt load: share cuda1 6175701168 11535480320
+12-10 01:20:16 basalt load: weights 16829241568 28810444816
+12-10 01:20:16 basalt load: share cuda1 6464127712 11535480320
+12-10 01:20:16 basalt load: weights 17117668112 28810444816
+12-10 01:20:16 basalt load: share cuda1 6752554256 11535480320
+12-10 01:20:16 basalt load: weights 17406094656 28810444816
+12-10 01:20:16 basalt load: share cuda1 7040980800 11535480320
+12-10 01:20:16 basalt load: weights 17694521200 28810444816
+12-10 01:20:16 basalt load: share cuda1 7329407344 11535480320
+12-10 01:20:16 basalt load: weights 17982947744 28810444816
+12-10 01:20:16 basalt load: share cuda1 7617833888 11535480320
+12-10 01:20:16 basalt load: weights 18271374288 28810444816
+12-10 01:20:16 basalt load: share cuda1 7906260432 11535480320
+12-10 01:20:16 basalt load: weights 18559800832 28810444816
+12-10 01:20:16 basalt load: share cuda1 8194686976 11535480320
+12-10 01:20:16 basalt load: weights 18848227376 28810444816
+12-10 01:20:16 basalt load: share cuda1 8483113520 11535480320
+12-10 01:20:16 basalt load: weights 19136653920 28810444816
+12-10 01:20:16 basalt load: share cuda1 8771540064 11535480320
+12-10 01:20:16 basalt load: weights 19425080464 28810444816
+12-10 01:20:16 basalt load: share cuda1 9059966608 11535480320
+12-10 01:20:16 basalt load: weights 19713507008 28810444816
+12-10 01:20:16 basalt load: share cuda1 9348393152 11535480320
+12-10 01:20:16 basalt load: weights 20001933552 28810444816
+12-10 01:20:16 basalt load: share cuda1 9636819696 11535480320
+12-10 01:20:17 basalt load: weights 20290360096 28810444816
+12-10 01:20:17 basalt load: share cuda1 9925246240 11535480320
+12-10 01:20:17 basalt load: weights 20578786640 28810444816
+12-10 01:20:17 basalt load: share cuda1 10213672784 11535480320
+12-10 01:20:17 basalt load: weights 20867213184 28810444816
+12-10 01:20:17 basalt load: share cuda1 10502099328 11535480320
+12-10 01:20:17 basalt load: weights 21155639728 28810444816
+12-10 01:20:17 basalt load: share cuda1 10790525872 11535480320
+12-10 01:20:17 basalt load: weights 21444066272 28810444816
+12-10 01:20:17 basalt load: share cuda1 11078952416 11535480320
+12-10 01:20:17 basalt load: weights 21732492816 28810444816
+12-10 01:20:17 basalt load: share cuda1 11367378960 11535480320
+12-10 01:20:17 basalt load: share cuda1 11535480320 11535480320
+12-10 01:20:17 basalt load: into ram
+12-10 01:20:17 basalt loader: the cards' share is read (19.89 GiB in 5.9 s); RAM next
+12-10 01:20:17 basalt load: weights 21900594176 28810444816
+12-10 01:20:17 basalt load: share ram 540344320 7450194960
+12-10 01:20:19 basalt load: weights 21902363664 28810444816
+12-10 01:20:19 basalt load: share ram 542113808 7450194960
+12-10 01:20:19 basalt load: weights 22190790208 28810444816
+12-10 01:20:19 basalt load: share ram 830540352 7450194960
+12-10 01:20:19 basalt load: weights 22479216752 28810444816
+12-10 01:20:19 basalt load: share ram 1118966896 7450194960
+12-10 01:20:19 basalt load: weights 22767643296 28810444816
+12-10 01:20:19 basalt load: share ram 1407393440 7450194960
+12-10 01:20:19 basalt load: weights 23056069840 28810444816
+12-10 01:20:19 basalt load: share ram 1695819984 7450194960
+12-10 01:20:20 basalt load: weights 23344496384 28810444816
+12-10 01:20:20 basalt load: share ram 1984246528 7450194960
+12-10 01:20:20 basalt load: weights 23632922928 28810444816
+12-10 01:20:20 basalt load: share ram 2272673072 7450194960
+12-10 01:20:20 basalt load: weights 23921349472 28810444816
+12-10 01:20:20 basalt load: share ram 2561099616 7450194960
+12-10 01:20:20 basalt load: weights 24209776016 28810444816
+12-10 01:20:20 basalt load: share ram 2849526160 7450194960
+12-10 01:20:20 basalt load: weights 24498202560 28810444816
+12-10 01:20:20 basalt load: share ram 3137952704 7450194960
+12-10 01:20:20 basalt load: weights 24786629104 28810444816
+12-10 01:20:20 basalt load: share ram 3426379248 7450194960
+12-10 01:20:20 basalt load: weights 25075055648 28810444816
+12-10 01:20:20 basalt load: share ram 3714805792 7450194960
+12-10 01:20:20 basalt load: weights 25363482192 28810444816
+12-10 01:20:20 basalt load: share ram 4003232336 7450194960
+12-10 01:20:20 basalt load: weights 25651908736 28810444816
+12-10 01:20:20 basalt load: share ram 4291658880 7450194960
+12-10 01:20:20 basalt load: weights 25940335280 28810444816
+12-10 01:20:20 basalt load: share ram 4580085424 7450194960
+12-10 01:20:20 basalt load: weights 26228761824 28810444816
+12-10 01:20:20 basalt load: share ram 4868511968 7450194960
+12-10 01:20:20 basalt load: weights 26517188368 28810444816
+12-10 01:20:20 basalt load: share ram 5156938512 7450194960
+12-10 01:20:20 basalt load: weights 26805614912 28810444816
+12-10 01:20:20 basalt load: share ram 5445365056 7450194960
+12-10 01:20:21 basalt load: weights 27094041456 28810444816
+12-10 01:20:21 basalt load: share ram 5733791600 7450194960
+12-10 01:20:21 basalt load: weights 27382468000 28810444816
+12-10 01:20:21 basalt load: share ram 6022218144 7450194960
+12-10 01:20:21 basalt load: weights 27670894544 28810444816
+12-10 01:20:21 basalt load: share ram 6310644688 7450194960
+12-10 01:20:21 basalt load: weights 27959321088 28810444816
+12-10 01:20:21 basalt load: share ram 6599071232 7450194960
+12-10 01:20:21 basalt load: weights 28247747632 28810444816
+12-10 01:20:21 basalt load: share ram 6887497776 7450194960
+12-10 01:20:21 basalt load: weights 28536174176 28810444816
+12-10 01:20:21 basalt load: share ram 7175924320 7450194960
+12-10 01:20:21 basalt load: share ram 7450194960 7450194960
+12-10 01:20:21 basalt load: weights 28810444816 28810444816
+12-10 01:20:21 basalt: FileExpertSource: cache complement: allocation 0.0 s, registration 0.4 s, 15.06 GB read in the start's pass (unbuffered)
+12-10 01:20:21 basalt: FileExpertSource: mapped pinned cache complement ready: resident 14.70 GiB, pinned 14.70 GiB in 10 s; page-locked and mapped
+12-10 01:20:21 basalt: FileExpertSource: 4608 of the prompt path's 4608 lendable slots keep their experts in RAM too
+12-10 01:20:21 basalt: FileExpertSource: 1727 experts held only by another GPU are not kept here (read from the file when needed)
+12-10 01:20:21 basalt generate: resident RAM mode: 14.70 GiB of experts in RAM (page-locked), 4608 in the GPU cache; adaptive swaps exchange them with the GPU cache (no file reads)
+12-10 01:20:21 basalt generate: prompt path lends at most 85% of the cache (83% of the expert bytes pinned)
+12-10 01:20:21 basalt: gpus: RTX 5060 Ti layers 0-17, 4608 experts (7.6 GiB); RTX 5060 Ti layers 18-39, 5632 experts (9.3 GiB)
+12-10 01:20:21 basalt serve: prompt chunk auto: 48384 tokens, a 384-slot ring
+12-10 01:20:21 basalt serve: the prompt path borrows 3905 CUDA0 cache slots (6.44 GiB)
+12-10 01:20:21 basalt serve:   CUDA1 prompt path borrows 3905 of its 5632 slots (6.44 GiB)
+12-10 01:20:22 basalt hc: CUDA1: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-10 01:20:22 basalt verify: side branches at stream priority -5
+12-10 01:20:22 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 01:20:22 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 01:20:22 basalt verify: side branches at stream priority -5
+12-10 01:20:22 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 01:20:22 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 01:20:22 basalt serve: pipelined windows: on
+12-10 01:20:22 basalt serve: layer split: layers 0-17 (CUDA0), 18-39 (CUDA1), one hand-off per window
+12-10 01:20:23 basalt hc: CUDA0: the hyper-connection read runs as staged (the norm per token and stream, the down projection's activations staged ahead by cp.async); checked bit for bit against the plain read on this card
+12-10 01:20:23 basalt verify: side branches at stream priority -5
+12-10 01:20:23 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 01:20:23 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 01:20:23 basalt mtp: draft head over 106568 tokens (rows read from the main head)
+12-10 01:20:23 basalt mtp: draft head context rows: 512
+12-10 01:20:23 basalt mtp: draft head tiers: 40282 base rows, 65774 added rows read after an added token
+12-10 01:20:23 basalt verify: side branches at stream priority -5
+12-10 01:20:23 basalt verify: the device-planned MoE tail is not needed: every expert is resident
+12-10 01:20:23 basalt verify: window up to 32 tokens, 223.0 MiB of device buffers (100% VRAM resident: zero-doorbell graph)
+12-10 01:20:23 basalt verify: batch windows of up to 4 sequences (layers [0, 18))
+12-10 01:20:23 basalt verify: batch windows of up to 4 sequences (layers [18, 40))
+12-10 01:20:23 basalt verify: batch windows of up to 4 sequences (layers [0, 18))
+12-10 01:20:23 basalt verify: batch windows of up to 4 sequences (layers [18, 40))
+12-10 01:20:23 basalt generate: experts live in VRAM 16.9 GiB (100%), peer GPU 0.0 GiB (0%), RAM 0.0 GiB (0%), file (SSD) 0.0 GiB (0%); 16.9 GiB in all
+12-10 01:20:23 basalt serve: RAM 5.87 GiB free
+12-10 01:20:23 basalt load: weights 28810444816 28810444816
+12-10 01:20:23 basalt verify: captured the batch window for 1 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 1 rows (0.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 1 rows (10.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 1 rows (12.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 2 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 2 rows (0.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 2 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 3 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 3 rows (0.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 3 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 3 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 4 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 4 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 5 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 5 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 6 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 6 rows (6.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 7 rows (0.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 7 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 8 rows (0.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 8 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 9 rows (6.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 9 rows (2.0 MiB)
+12-10 01:20:23 basalt: i8 gemm: CUDA1 (L2 32 MB) raster tokens fastest
+12-10 01:20:23 basalt verify: captured the batch window for 9 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 9 rows (6.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 10 rows (0.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 10 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 11 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 11 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 11 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 12 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 12 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 12 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 12 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 13 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 13 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 14 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 14 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 15 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 15 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 16 rows (6.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 16 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 17 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 17 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 18 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 18 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 19 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 19 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 19 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 19 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 20 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 21 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 22 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 22 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 22 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 22 rows (8.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 23 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 23 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 24 rows (0.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 24 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 25 rows (6.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 25 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 25 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 25 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 26 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 27 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 27 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 28 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 28 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 28 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 28 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 29 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 29 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 30 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 30 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 30 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 30 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 31 rows (4.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 31 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 32 rows (6.0 MiB)
+12-10 01:20:23 basalt verify: captured the batch window for 32 rows (2.0 MiB)
+12-10 01:20:23 basalt serve: pipe batch: chain B warmed 32 row counts, 160 MiB cuda0, 198 MiB cuda1
+12-10 01:20:23 basalt serve: pipe batch: every row count up to 32 is captured
+12-10 01:20:23 basalt serve: checkpoint pool: 24 checkpoints of 63.2 MiB and one for a save, 1579 MiB page-locked
+12-10 01:20:23 basalt serve: elastic KV: about 1310720 cells fit in the 4 sessions (1048576 at full context) before the expert cache reaches the 680 slots (all cards) a prompt chunk needs
+12-10 01:20:23 basalt serve: 4364 MiB of VRAM free with everything loaded
+12-10 01:20:24 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 01:20:24 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 01:20:24 basalt: i8 gemm: CUDA0 (L2 32 MB) raster tokens fastest
+12-10 01:20:25 basalt batch: slot 0 takes 5967 tokens (copied in 0.4 ms)
+12-10 01:20:25 basalt batch: pipe batch: on (verifier -1 of A0 A1 B0 B1, rows 0)
+12-10 01:20:25 basalt serve: prompt 5967 tokens = 0 reused + 5967 read in 1388 ms (4300.1 tok/s), 16 generated in 74 ms (216.4 tok/s), drafts accepted 10 of 12, 2 checkpoints
+12-10 01:20:25 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-10 01:20:25 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 01:20:25 basalt: prompt experts on the fused flat NVFP4 kernels (GPU-grouped)
+12-10 01:20:27 basalt batch: slot 1 takes 6320 tokens (copied in 0.5 ms)
+12-10 01:20:27 basalt serve: prompt 6321 tokens = 0 reused + 6321 read in 1188 ms (5321.9 tok/s), 16 generated in 64 ms (251.4 tok/s), drafts accepted 11 of 13, 2 checkpoints
+12-10 01:20:27 basalt serve: elastic KV: 6144 cells backed (+68 MiB), the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-10 01:20:27 basalt serve: elastic KV: 6144 cells backed (+78 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 01:20:27 basalt batch: slot 0 gave back 5963 tokens of this conversation (its turn checkpoint) in 20.2 ms
+12-10 01:20:27 basalt batch: slot 2 takes 6013 tokens (copied in 0.6 ms)
+12-10 01:20:27 basalt serve: elastic KV: 6656 cells backed (+70 MiB), the expert cache 4608 -> 4608 slots, in 0.6 ms
+12-10 01:20:27 basalt serve: elastic KV: 6484 cells backed (+80 MiB), the expert cache 5632 -> 5632 slots, in 0.4 ms
+12-10 01:20:27 basalt batch: slot 1 gave back 6317 tokens of this conversation (its turn checkpoint) in 20.1 ms
+12-10 01:20:27 basalt batch: slot 3 takes 6367 tokens (copied in 0.8 ms)
+12-10 01:20:27 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 4.1 ms
+12-10 01:20:27 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 01:20:27 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:20:27 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 1.8 ms
+12-10 01:20:28 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:20:28 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 4.2 ms
+12-10 01:20:30 basalt serve: prompt 6014 tokens = 5963 reused + 51 read in 126 ms (405.4 tok/s), 496 generated in 3143 ms (157.8 tok/s), drafts accepted 287 of 442, 3 checkpoints
+12-10 01:20:30 basalt batch: 451 windows, 3.21 rows each: window 11.96 ms (commit 0.42, draft 1.45), between windows 0.06 ms, round upkeep 0.00 ms, stage0 4.59 ms, stage1 6.69 ms, pipelined 418 (chain A 209, chain B 209), s0 4.55 ms, s1 6.63 ms, drains 3 (0 for upkeep)
+12-10 01:20:30 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 01:20:30 basalt batch: per window: 1.00 slots, 2.48 tokens kept, 1.94 drafts offered, 1.22 accepted
+12-10 01:20:30 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:20:30 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.1 ms
+12-10 01:20:30 basalt batch: slot 2 takes 6525 tokens (copied in 0.0 ms)
+12-10 01:20:30 basalt serve: prompt 6368 tokens = 6317 reused + 51 read in 124 ms (411.2 tok/s), 496 generated in 3320 ms (149.4 tok/s), drafts accepted 274 of 448, 3 checkpoints
+12-10 01:20:30 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 01:20:30 basalt batch: slot 3 takes 6863 tokens (copied in 0.3 ms)
+12-10 01:20:32 basalt serve: prompt 6526 tokens = 6509 reused + 17 read in 32 ms (531.8 tok/s), 317 generated in 1714 ms (184.9 tok/s), drafts accepted 207 of 286, 3 checkpoints
+12-10 01:20:32 basalt batch: 256 windows, 3.82 rows each: window 12.39 ms (commit 0.41, draft 1.85), between windows 0.34 ms, round upkeep 0.00 ms, stage0 4.85 ms, stage1 6.93 ms, pipelined 218 (chain A 109, chain B 109), s0 4.79 ms, s1 6.89 ms, drains 2 (0 for upkeep)
+12-10 01:20:32 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 01:20:32 basalt batch: per window: 1.00 slots, 2.89 tokens kept, 2.77 drafts offered, 1.83 accepted
+12-10 01:20:33 basalt serve: prompt 6864 tokens = 6863 reused + 1 read in 0 ms (2301.5 tok/s), 430 generated in 2296 ms (187.3 tok/s), drafts accepted 281 of 458, 3 checkpoints
+12-10 01:20:33 basalt batch: slot 2 takes 6356 tokens (copied in 0.3 ms)
+12-10 01:20:33 basalt batch: slot 3 takes 6849 tokens (copied in 0.4 ms)
+12-10 01:20:33 basalt serve: elastic KV: 200192 cells backed (+918 MiB), the expert cache 4608 -> 4608 slots, in 3.7 ms
+12-10 01:20:33 basalt serve: elastic KV: 200020 cells backed (+1314 MiB), the expert cache 5632 -> 5632 slots, in 4.1 ms
+12-10 01:20:50 basalt batch: slot 0 takes 199832 tokens (copied in 45.3 ms)
+12-10 01:20:50 basalt serve: prompt 199832 tokens = 0 reused + 199832 read in 16973 ms (11773.4 tok/s), 16 generated in 130 ms (122.9 tok/s), drafts accepted 11 of 14, 2 checkpoints
+12-10 01:20:50 basalt serve: elastic KV: 230912 cells backed (+1056 MiB), the expert cache 4608 -> 4608 slots, in 4.0 ms
+12-10 01:20:50 basalt serve: elastic KV: slot 1 grows +1520 MiB past 1084 MiB free beside 3 other slots' cells; taking the cache's tail toward its 340-slot floor
+12-10 01:20:50 basalt batch: pipe batch: off: chain B gave its VRAM to the KV (234 MiB cuda0, 234 MiB cuda1, 280 MiB of reserve), until a restart
+12-10 01:20:50 basalt serve: elastic KV: 230740 cells backed (+1520 MiB), the expert cache 5632 -> 5632 slots, in 26.8 ms
+12-10 01:21:10 basalt batch: slot 1 takes 230609 tokens (copied in 45.3 ms)
+12-10 01:21:10 basalt serve: prompt 230610 tokens = 0 reused + 230610 read in 19726 ms (11690.8 tok/s), 16 generated in 112 ms (143.5 tok/s), drafts accepted 13 of 13, 2 checkpoints
+12-10 01:21:10 basalt serve: elastic KV: 234828 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-10 01:21:10 basalt serve: elastic KV: 234828 -> 232096 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 01:21:10 basalt batch: slot 1 takes 230656 tokens (copied in 16.7 ms)
+12-10 01:21:11 basalt batch: slot 0 takes 199879 tokens (copied in 14.1 ms)
+12-10 01:21:11 basalt serve: elastic KV: 204116 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-10 01:21:11 basalt serve: elastic KV: 204116 -> 200704 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 01:21:13 basalt serve: elastic KV: 235008 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:21:13 basalt serve: elastic KV: 235008 -> 233464 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 01:21:14 basalt serve: elastic KV: 204288 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:21:14 basalt serve: elastic KV: 204288 -> 200704 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 01:21:16 basalt batch: 256 windows, 9.52 rows each: window 19.97 ms (commit 0.60, draft 5.09), between windows 5.89 ms, round upkeep 0.00 ms, stage0 8.36 ms, stage1 11.02 ms, pipelined 21 (chain A 11, chain B 10), s0 5.06 ms, s1 7.51 ms, drains 5 (0 for upkeep)
+12-10 01:21:16 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 01:21:16 basalt batch: per window: 3.11 slots, 7.36 tokens kept, 5.93 drafts offered, 3.77 accepted
+12-10 01:21:17 basalt serve: prompt 6850 tokens = 6364 reused + 486 read in 258 ms (1885.8 tok/s), 496 generated in 43540 ms (11.4 tok/s), drafts accepted 283 of 444, 3 checkpoints
+12-10 01:21:17 basalt batch: slot 3 takes 7361 tokens (copied in 0.0 ms)
+12-10 01:21:17 basalt serve: prompt 6357 tokens = 6010 reused + 347 read in 226 ms (1536.4 tok/s), 496 generated in 44263 ms (11.2 tok/s), drafts accepted 271 of 431, 3 checkpoints
+12-10 01:21:17 basalt batch: slot 2 takes 6852 tokens (copied in 0.4 ms)
+12-10 01:21:17 basalt serve: prompt 230657 tokens = 230606 reused + 51 read in 136 ms (374.6 tok/s), 496 generated in 6862 ms (72.3 tok/s), drafts accepted 285 of 431, 3 checkpoints
+12-10 01:21:17 basalt serve: prompt 199879 tokens = 199828 reused + 51 read in 132 ms (387.7 tok/s), 496 generated in 6758 ms (73.4 tok/s), drafts accepted 279 of 430, 3 checkpoints
+12-10 01:21:17 basalt batch: slot 1 takes 231152 tokens (copied in 15.1 ms)
+12-10 01:21:18 basalt serve: elastic KV: 200704 -> 200696 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 01:21:18 basalt batch: slot 0 takes 200391 tokens (copied in 0.3 ms)
+12-10 01:21:20 basalt serve: elastic KV: 204792 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:21:20 basalt serve: elastic KV: 204792 -> 200704 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 01:21:20 basalt serve: elastic KV: 204792 cells backed (+16 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:21:20 basalt serve: elastic KV: 204792 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 01:21:21 basalt serve: prompt 231153 tokens = 231152 reused + 1 read in 1 ms (1901.6 tok/s), 268 generated in 3567 ms (75.1 tok/s), drafts accepted 162 of 223, 3 checkpoints
+12-10 01:21:21 basalt serve: elastic KV: 12280 cells backed (+24 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:21:21 basalt serve: elastic KV: 12280 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 01:21:22 basalt serve: prompt 200391 tokens = 200374 reused + 17 read in 38 ms (450.0 tok/s), 354 generated in 3911 ms (90.5 tok/s), drafts accepted 229 of 363, 3 checkpoints
+12-10 01:21:22 basalt serve: prompt 6853 tokens = 6852 reused + 1 read in 0 ms (4143.1 tok/s), 394 generated in 5022 ms (78.5 tok/s), drafts accepted 219 of 342, 3 checkpoints
+12-10 01:21:22 basalt serve: prompt 7362 tokens = 7345 reused + 17 read in 31 ms (541.1 tok/s), 512 generated in 5596 ms (91.5 tok/s), drafts accepted 315 of 458, 3 checkpoints
+12-10 01:21:22 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:21:23 basalt batch: slot 3 takes 7391 tokens (copied in 0.4 ms)
+12-10 01:21:23 basalt batch: slot 2 takes 6836 tokens (copied in 0.4 ms)
+12-10 01:21:23 basalt batch: 256 windows, 10.53 rows each: window 20.47 ms (commit 0.60, draft 5.83), between windows 6.47 ms, round upkeep 0.00 ms, stage0 9.07 ms, stage1 11.39 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 01:21:23 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 01:21:23 basalt batch: per window: 3.15 slots, 8.09 tokens kept, 7.25 drafts offered, 4.81 accepted
+12-10 01:21:25 basalt serve: elastic KV: 12280 cells backed (+24 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:21:25 basalt serve: elastic KV: 12280 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 01:21:26 basalt serve: prompt 7392 tokens = 6846 reused + 546 read in 285 ms (1916.6 tok/s), 496 generated in 3701 ms (134.0 tok/s), drafts accepted 312 of 455, 3 checkpoints
+12-10 01:21:26 basalt batch: slot 3 takes 7903 tokens (copied in 0.0 ms)
+12-10 01:21:27 basalt serve: prompt 6837 tokens = 6353 reused + 484 read in 257 ms (1881.8 tok/s), 496 generated in 3719 ms (133.4 tok/s), drafts accepted 297 of 471, 3 checkpoints
+12-10 01:21:27 basalt batch: slot 2 takes 7348 tokens (copied in 0.0 ms)
+12-10 01:21:28 basalt serve: elastic KV: 12280 cells backed (+18 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:21:28 basalt serve: elastic KV: 12288 cells backed (+30 MiB), the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 01:21:28 basalt batch: 256 windows, 6.38 rows each: window 14.51 ms (commit 0.35, draft 3.07), between windows 3.42 ms, round upkeep 0.00 ms, stage0 6.25 ms, stage1 8.25 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 01:21:28 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 01:21:28 basalt batch: per window: 1.97 slots, 4.85 tokens kept, 4.30 drafts offered, 2.77 accepted
+12-10 01:21:29 basalt serve: prompt 7349 tokens = 7332 reused + 17 read in 31 ms (550.6 tok/s), 343 generated in 2751 ms (124.7 tok/s), drafts accepted 180 of 307, 3 checkpoints
+12-10 01:21:29 basalt serve: prompt 7904 tokens = 7887 reused + 17 read in 34 ms (496.9 tok/s), 378 generated in 3116 ms (121.3 tok/s), drafts accepted 194 of 311, 3 checkpoints
+12-10 01:21:52 basalt serve: elastic KV: 7836 -> 6144 cells backed, the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:21:52 basalt serve: elastic KV: 8184 -> 6144 cells backed, the expert cache 5632 -> 5632 slots, in 0.1 ms
+12-10 01:21:52 basalt batch: slot 2 takes 5966 tokens (copied in 0.3 ms)
+12-10 01:21:52 basalt serve: prompt 5967 tokens = 5945 reused + 22 read in 78 ms (283.4 tok/s), 16 generated in 66 ms (242.2 tok/s), drafts accepted 12 of 14, 2 checkpoints
+12-10 01:21:52 basalt serve: elastic KV: 12280 -> 6656 cells backed, the expert cache 4608 -> 4608 slots, in 0.5 ms
+12-10 01:21:52 basalt serve: elastic KV: 12288 -> 6484 cells backed, the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-10 01:21:52 basalt batch: slot 3 takes 6320 tokens (copied in 0.3 ms)
+12-10 01:21:52 basalt serve: prompt 6321 tokens = 6299 reused + 22 read in 62 ms (353.2 tok/s), 16 generated in 74 ms (214.8 tok/s), drafts accepted 11 of 14, 2 checkpoints
+12-10 01:21:52 basalt batch: slot 3 takes 6367 tokens (copied in 0.4 ms)
+12-10 01:21:52 basalt batch: slot 2 takes 6013 tokens (copied in 0.3 ms)
+12-10 01:21:52 basalt serve: elastic KV: 10580 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.3 ms
+12-10 01:21:52 basalt serve: elastic KV: 10580 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 01:21:53 basalt serve: elastic KV: 10240 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.3 ms
+12-10 01:21:53 basalt serve: elastic KV: 10240 cells backed (+26 MiB), the expert cache 5632 -> 5632 slots, in 0.2 ms
+12-10 01:21:53 basalt serve: prompt 6014 tokens = 5963 reused + 51 read in 112 ms (455.2 tok/s), 112 generated in 834 ms (134.3 tok/s), drafts accepted 65 of 105, 3 checkpoints
+12-10 01:21:53 basalt serve: prompt 6368 tokens = 6317 reused + 51 read in 112 ms (453.9 tok/s), 112 generated in 947 ms (118.2 tok/s), drafts accepted 64 of 95, 3 checkpoints
+12-10 01:21:53 basalt batch: slot 3 takes 6495 tokens (copied in 0.0 ms)
+12-10 01:21:53 basalt serve: elastic KV: 10240 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 01:21:53 basalt serve: elastic KV: 10240 -> 8184 cells backed, the expert cache 5632 -> 5632 slots, in 0.1 ms
+12-10 01:21:53 basalt batch: slot 2 takes 6141 tokens (copied in 0.0 ms)
+12-10 01:21:54 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:21:54 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.2 ms
+12-10 01:21:54 basalt serve: prompt 6142 tokens = 6125 reused + 17 read in 31 ms (550.0 tok/s), 128 generated in 996 ms (128.5 tok/s), drafts accepted 69 of 99, 3 checkpoints
+12-10 01:21:54 basalt serve: prompt 6496 tokens = 6479 reused + 17 read in 31 ms (550.0 tok/s), 128 generated in 1050 ms (121.9 tok/s), drafts accepted 67 of 114, 3 checkpoints
+12-10 01:21:54 basalt batch: slot 2 takes 6168 tokens (copied in 0.3 ms)
+12-10 01:21:54 basalt serve: elastic KV: 8184 -> 6656 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 01:21:54 basalt batch: slot 3 takes 6522 tokens (copied in 0.3 ms)
+12-10 01:21:55 basalt batch: 256 windows, 5.54 rows each: window 13.31 ms (commit 0.35, draft 2.44), between windows 2.77 ms, round upkeep 0.00 ms, stage0 5.60 ms, stage1 7.69 ms, pipelined 0 (chain A 0, chain B 0), s0 0.00 ms, s1 0.00 ms, drains 0 (0 for upkeep)
+12-10 01:21:55 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 01:21:55 basalt batch: per window: 1.81 slots, 4.33 tokens kept, 3.14 drafts offered, 1.93 accepted
+12-10 01:21:55 basalt serve: elastic KV: 10752 cells backed (+22 MiB), the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:21:55 basalt serve: elastic KV: 10752 -> 8184 cells backed, the expert cache 4608 -> 4608 slots, in 0.1 ms
+12-10 01:21:55 basalt serve: prompt 6523 tokens = 6364 reused + 159 read in 162 ms (983.6 tok/s), 112 generated in 850 ms (131.7 tok/s), drafts accepted 65 of 91, 3 checkpoints
+12-10 01:21:55 basalt serve: prompt 6169 tokens = 6010 reused + 159 read in 163 ms (976.8 tok/s), 112 generated in 1039 ms (107.8 tok/s), drafts accepted 60 of 118, 3 checkpoints
+12-10 01:21:55 basalt serve: elastic KV: 8184 -> 7836 cells backed, the expert cache 4608 -> 4608 slots, in 0.4 ms
+12-10 01:21:55 basalt batch: slot 3 takes 6650 tokens (copied in 0.0 ms)
+12-10 01:21:55 basalt batch: slot 2 takes 6296 tokens (copied in 0.0 ms)
+12-10 01:21:56 basalt serve: prompt 6651 tokens = 6634 reused + 17 read in 32 ms (536.0 tok/s), 128 generated in 978 ms (130.8 tok/s), drafts accepted 77 of 136, 3 checkpoints
+12-10 01:21:56 basalt serve: prompt 6297 tokens = 6280 reused + 17 read in 31 ms (553.3 tok/s), 128 generated in 1049 ms (122.0 tok/s), drafts accepted 69 of 120, 3 checkpoints

@@ -1,0 +1,2 @@
+[server] legend   pp=prompt read  tg=generation  c=cached  acc=drafts accepted  dl=tokens per window  hit=expert cache  pcie=routed experts over PCIe
+[server] error: gpu-mode split: gpu names one card (gpu "0"); a mode needs two or more

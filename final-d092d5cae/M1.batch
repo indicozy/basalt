@@ -1,0 +1,142 @@
+12-10 00:04:10 basalt batch: slot 0 takes 25082 tokens (copied in 5.0 ms)
+12-10 00:04:10 basalt batch: slot 0 gave back 25078 tokens of this conversation (its turn checkpoint) in 21.0 ms
+12-10 00:04:10 basalt batch: slot 1 takes 25128 tokens (copied in 4.8 ms)
+12-10 00:04:13 basalt batch: slot 1 takes 25624 tokens (copied in 1.5 ms)
+12-10 00:04:13 basalt batch: slot 1 gave back 25125 tokens of this conversation (its turn checkpoint) in 21.2 ms
+12-10 00:04:13 basalt batch: slot 2 takes 25460 tokens (copied in 4.6 ms)
+12-10 00:04:14 basalt batch: 256 windows, 3.61 rows each: window 12.06 ms (commit 0.22, draft 1.79), between windows 2.23 ms, round upkeep 0.00 ms
+12-10 00:04:14 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:14 basalt batch: per window: 1.00 slots, 2.86 tokens kept, 2.36 drafts offered, 1.61 accepted
+12-10 00:04:16 basalt batch: slot 2 takes 25972 tokens (copied in 0.0 ms)
+12-10 00:04:17 basalt batch: 256 windows, 3.54 rows each: window 11.71 ms (commit 0.21, draft 1.88), between windows 2.13 ms, round upkeep 0.00 ms
+12-10 00:04:17 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:17 basalt batch: per window: 1.00 slots, 2.93 tokens kept, 2.49 drafts offered, 1.87 accepted
+12-10 00:04:19 basalt batch: slot 2 gave back 25457 tokens of this conversation (its turn checkpoint) in 20.9 ms
+12-10 00:04:19 basalt batch: slot 3 takes 26002 tokens (copied in 4.4 ms)
+12-10 00:04:21 basalt batch: 256 windows, 3.37 rows each: window 11.51 ms (commit 0.20, draft 1.82), between windows 2.14 ms, round upkeep 0.00 ms
+12-10 00:04:21 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:21 basalt batch: per window: 1.00 slots, 2.64 tokens kept, 2.36 drafts offered, 1.63 accepted
+12-10 00:04:21 basalt batch: slot 3 takes 26514 tokens (copied in 0.0 ms)
+12-10 00:04:23 basalt batch: slot 0 takes 25082 tokens (copied in 1.4 ms)
+12-10 00:04:27 basalt batch: slot 1 takes 25617 tokens (copied in 1.7 ms)
+12-10 00:04:28 basalt batch: slot 2 gave back 25125 tokens of this conversation (its turn checkpoint) in 20.8 ms
+12-10 00:04:28 basalt batch: slot 0 takes 25129 tokens (copied in 1.4 ms)
+12-10 00:04:28 basalt batch: slot 1 takes 25664 tokens (copied in 1.5 ms)
+12-10 00:04:29 basalt batch: 256 windows, 4.62 rows each: window 12.78 ms (commit 0.28, draft 2.44), between windows 2.84 ms, round upkeep 0.00 ms
+12-10 00:04:29 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:29 basalt batch: per window: 1.36 slots, 3.66 tokens kept, 2.95 drafts offered, 1.99 accepted
+12-10 00:04:31 basalt batch: slot 0 takes 25625 tokens (copied in 0.1 ms)
+12-10 00:04:32 basalt batch: slot 1 takes 26160 tokens (copied in 1.4 ms)
+12-10 00:04:34 basalt batch: slot 2 gave back 25457 tokens of this conversation (its turn checkpoint) in 23.4 ms
+12-10 00:04:34 basalt batch: slot 0 takes 25461 tokens (copied in 1.4 ms)
+12-10 00:04:34 basalt batch: slot 1 takes 26128 tokens (copied in 1.4 ms)
+12-10 00:04:34 basalt batch: 256 windows, 4.90 rows each: window 13.09 ms (commit 0.29, draft 2.82), between windows 3.25 ms, round upkeep 0.00 ms
+12-10 00:04:34 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:34 basalt batch: per window: 1.53 slots, 3.84 tokens kept, 3.35 drafts offered, 2.29 accepted
+12-10 00:04:37 basalt batch: slot 0 takes 25973 tokens (copied in 0.0 ms)
+12-10 00:04:38 basalt batch: slot 1 takes 26640 tokens (copied in 0.0 ms)
+12-10 00:04:39 basalt batch: 256 windows, 6.80 rows each: window 15.11 ms (commit 0.36, draft 3.88), between windows 4.38 ms, round upkeep 0.00 ms
+12-10 00:04:39 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:39 basalt batch: per window: 1.96 slots, 5.37 tokens kept, 4.73 drafts offered, 3.30 accepted
+12-10 00:04:42 basalt batch: slot 3 gave back 25999 tokens of this conversation (its turn checkpoint) in 35.4 ms
+12-10 00:04:42 basalt batch: slot 0 takes 26003 tokens (copied in 1.8 ms)
+12-10 00:04:42 basalt batch: slot 1 takes 26670 tokens (copied in 1.9 ms)
+12-10 00:04:44 basalt batch: 256 windows, 5.16 rows each: window 13.21 ms (commit 0.32, draft 3.10), between windows 3.59 ms, round upkeep 0.00 ms
+12-10 00:04:44 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:44 basalt batch: per window: 1.80 slots, 3.88 tokens kept, 3.34 drafts offered, 2.06 accepted
+12-10 00:04:46 basalt batch: slot 0 takes 26515 tokens (copied in 0.0 ms)
+12-10 00:04:46 basalt batch: slot 1 takes 27182 tokens (copied in 0.0 ms)
+12-10 00:04:48 basalt batch: 256 windows, 5.93 rows each: window 14.01 ms (commit 0.32, draft 3.39), between windows 3.83 ms, round upkeep 0.00 ms
+12-10 00:04:48 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:04:48 basalt batch: per window: 1.81 slots, 4.75 tokens kept, 4.01 drafts offered, 2.84 accepted
+12-10 00:04:50 basalt batch: slot 2 takes 25081 tokens (copied in 1.7 ms)
+12-10 00:04:50 basalt batch: slot 1 takes 25617 tokens (copied in 1.4 ms)
+12-10 00:04:54 basalt batch: slot 3 takes 24370 tokens (copied in 1.8 ms)
+12-10 00:04:59 basalt batch: slot 0 takes 26074 tokens (copied in 1.6 ms)
+12-10 00:04:59 basalt batch: slot 0 takes 26121 tokens (copied in 1.5 ms)
+12-10 00:04:59 basalt batch: slot 1 takes 25664 tokens (copied in 1.4 ms)
+12-10 00:04:59 basalt batch: slot 2 takes 25128 tokens (copied in 1.3 ms)
+12-10 00:04:59 basalt batch: slot 3 takes 24417 tokens (copied in 1.3 ms)
+12-10 00:05:01 basalt batch: 256 windows, 6.01 rows each: window 13.83 ms (commit 0.39, draft 2.91), between windows 3.34 ms, round upkeep 0.00 ms
+12-10 00:05:01 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:01 basalt batch: per window: 1.86 slots, 4.96 tokens kept, 3.22 drafts offered, 2.17 accepted
+12-10 00:05:04 basalt batch: slot 2 takes 25624 tokens (copied in 1.4 ms)
+12-10 00:05:05 basalt batch: slot 0 takes 26617 tokens (copied in 0.1 ms)
+12-10 00:05:05 basalt batch: slot 1 takes 26160 tokens (copied in 1.4 ms)
+12-10 00:05:06 basalt batch: slot 3 takes 24913 tokens (copied in 1.3 ms)
+12-10 00:05:08 basalt batch: 256 windows, 10.02 rows each: window 17.83 ms (commit 0.61, draft 5.97), between windows 6.77 ms, round upkeep 0.00 ms
+12-10 00:05:08 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:08 basalt batch: per window: 3.23 slots, 7.79 tokens kept, 6.79 drafts offered, 4.56 accepted
+12-10 00:05:08 basalt batch: slot 2 takes 25460 tokens (copied in 1.3 ms)
+12-10 00:05:08 basalt batch: slot 1 takes 26128 tokens (copied in 1.5 ms)
+12-10 00:05:08 basalt batch: slot 3 takes 24824 tokens (copied in 1.3 ms)
+12-10 00:05:09 basalt batch: slot 0 takes 26396 tokens (copied in 1.5 ms)
+12-10 00:05:14 basalt batch: slot 2 takes 25972 tokens (copied in 0.0 ms)
+12-10 00:05:15 basalt batch: slot 0 takes 26908 tokens (copied in 0.1 ms)
+12-10 00:05:15 basalt batch: slot 1 takes 26640 tokens (copied in 0.0 ms)
+12-10 00:05:15 basalt batch: slot 3 takes 25336 tokens (copied in 0.0 ms)
+12-10 00:05:16 basalt batch: 256 windows, 12.47 rows each: window 20.09 ms (commit 0.70, draft 7.14), between windows 7.96 ms, round upkeep 0.00 ms
+12-10 00:05:16 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:16 basalt batch: per window: 3.64 slots, 9.83 tokens kept, 8.58 drafts offered, 5.94 accepted
+12-10 00:05:21 basalt batch: slot 2 takes 26002 tokens (copied in 1.4 ms)
+12-10 00:05:21 basalt batch: slot 0 takes 26745 tokens (copied in 1.4 ms)
+12-10 00:05:21 basalt batch: slot 1 takes 26670 tokens (copied in 1.5 ms)
+12-10 00:05:22 basalt batch: slot 3 takes 25366 tokens (copied in 1.4 ms)
+12-10 00:05:23 basalt batch: 256 windows, 9.25 rows each: window 16.80 ms (commit 0.57, draft 5.61), between windows 6.41 ms, round upkeep 0.00 ms
+12-10 00:05:23 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:23 basalt batch: per window: 3.21 slots, 7.05 tokens kept, 6.01 drafts offered, 3.81 accepted
+12-10 00:05:27 basalt batch: slot 2 takes 26514 tokens (copied in 0.0 ms)
+12-10 00:05:27 basalt batch: slot 1 takes 27182 tokens (copied in 0.0 ms)
+12-10 00:05:28 basalt batch: slot 0 takes 27257 tokens (copied in 0.0 ms)
+12-10 00:05:29 basalt batch: slot 3 takes 25878 tokens (copied in 0.0 ms)
+12-10 00:05:30 basalt batch: 256 windows, 12.36 rows each: window 19.75 ms (commit 0.70, draft 7.24), between windows 8.09 ms, round upkeep 0.00 ms
+12-10 00:05:30 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:30 basalt batch: per window: 3.86 slots, 9.77 tokens kept, 8.29 drafts offered, 5.69 accepted
+12-10 00:05:32 basalt batch: slot 2 takes 25081 tokens (copied in 1.4 ms)
+12-10 00:05:33 basalt batch: slot 1 takes 25617 tokens (copied in 1.4 ms)
+12-10 00:05:33 basalt batch: slot 3 takes 24370 tokens (copied in 1.3 ms)
+12-10 00:05:33 basalt batch: slot 2 takes 25128 tokens (copied in 1.3 ms)
+12-10 00:05:34 basalt batch: 256 windows, 4.71 rows each: window 12.75 ms (commit 0.29, draft 2.52), between windows 2.87 ms, round upkeep 0.00 ms
+12-10 00:05:34 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:34 basalt batch: per window: 1.57 slots, 3.67 tokens kept, 2.78 drafts offered, 1.74 accepted
+12-10 00:05:35 basalt batch: slot 2 takes 25624 tokens (copied in 1.3 ms)
+12-10 00:05:36 basalt batch: slot 1 takes 25664 tokens (copied in 1.4 ms)
+12-10 00:05:37 basalt batch: 256 windows, 3.59 rows each: window 11.50 ms (commit 0.22, draft 1.88), between windows 2.19 ms, round upkeep 0.00 ms
+12-10 00:05:37 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:37 basalt batch: per window: 1.04 slots, 2.86 tokens kept, 2.38 drafts offered, 1.65 accepted
+12-10 00:05:39 basalt batch: slot 1 takes 26160 tokens (copied in 1.4 ms)
+12-10 00:05:39 basalt batch: slot 3 takes 24417 tokens (copied in 1.5 ms)
+12-10 00:05:41 basalt batch: 256 windows, 4.57 rows each: window 12.53 ms (commit 0.28, draft 2.56), between windows 2.95 ms, round upkeep 0.00 ms
+12-10 00:05:41 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:41 basalt batch: per window: 1.47 slots, 3.59 tokens kept, 2.93 drafts offered, 1.95 accepted
+12-10 00:05:42 basalt batch: slot 3 takes 24913 tokens (copied in 1.4 ms)
+12-10 00:05:43 basalt batch: slot 2 takes 25460 tokens (copied in 1.4 ms)
+12-10 00:05:45 basalt batch: 256 windows, 3.21 rows each: window 11.24 ms (commit 0.20, draft 1.74), between windows 2.03 ms, round upkeep 0.00 ms
+12-10 00:05:45 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:45 basalt batch: per window: 1.00 slots, 2.60 tokens kept, 2.20 drafts offered, 1.59 accepted
+12-10 00:05:46 basalt batch: slot 2 takes 25972 tokens (copied in 0.0 ms)
+12-10 00:05:46 basalt batch: slot 1 takes 26128 tokens (copied in 1.4 ms)
+12-10 00:05:49 basalt batch: slot 3 takes 24824 tokens (copied in 1.3 ms)
+12-10 00:05:50 basalt batch: 256 windows, 5.65 rows each: window 13.82 ms (commit 0.33, draft 3.28), between windows 3.71 ms, round upkeep 0.00 ms
+12-10 00:05:50 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:50 basalt batch: per window: 1.77 slots, 4.37 tokens kept, 3.81 drafts offered, 2.53 accepted
+12-10 00:05:51 basalt batch: slot 1 takes 26640 tokens (copied in 0.0 ms)
+12-10 00:05:54 basalt batch: slot 3 takes 25336 tokens (copied in 0.0 ms)
+12-10 00:05:55 basalt batch: 256 windows, 6.36 rows each: window 14.48 ms (commit 0.36, draft 3.66), between windows 4.13 ms, round upkeep 0.00 ms
+12-10 00:05:55 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:55 basalt batch: per window: 2.03 slots, 4.84 tokens kept, 4.23 drafts offered, 2.70 accepted
+12-10 00:05:57 basalt batch: slot 2 takes 26002 tokens (copied in 1.3 ms)
+12-10 00:05:58 basalt batch: 256 windows, 3.16 rows each: window 11.14 ms (commit 0.20, draft 1.77), between windows 2.06 ms, round upkeep 0.00 ms
+12-10 00:05:58 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:05:58 basalt batch: per window: 1.09 slots, 2.46 tokens kept, 2.07 drafts offered, 1.36 accepted
+12-10 00:05:59 basalt batch: slot 2 takes 26514 tokens (copied in 0.0 ms)
+12-10 00:06:00 basalt batch: slot 1 takes 26670 tokens (copied in 1.5 ms)
+12-10 00:06:03 basalt batch: 256 windows, 4.62 rows each: window 12.62 ms (commit 0.26, draft 2.56), between windows 2.91 ms, round upkeep 0.00 ms
+12-10 00:06:03 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:06:03 basalt batch: per window: 1.32 slots, 3.70 tokens kept, 3.24 drafts offered, 2.32 accepted
+12-10 00:06:03 basalt batch: slot 3 takes 25366 tokens (copied in 1.4 ms)
+12-10 00:06:04 basalt batch: slot 1 takes 27182 tokens (copied in 0.0 ms)
+12-10 00:06:07 basalt batch: slot 3 takes 25878 tokens (copied in 0.0 ms)
+12-10 00:06:07 basalt batch: 256 windows, 5.29 rows each: window 13.43 ms (commit 0.31, draft 3.15), between windows 3.52 ms, round upkeep 0.00 ms
+12-10 00:06:07 basalt batch: per window: GPU-reach wait 0.00 ms, host per layer 0.00 ms (plan 0.00, activations 0.00, jobs 0.00, CPU run 0.00), stage 0.00; per layer: 0.00 CPU experts (0.00 entries), 0.00 VRAM hits, 0.00 over PCIe, 0.00 on the peer GPU; staged copies 0.0 GB/s measured
+12-10 00:06:07 basalt batch: per window: 1.93 slots, 4.07 tokens kept, 3.25 drafts offered, 2.02 accepted
