@@ -215,8 +215,9 @@ public:
     bool zero_doorbell() const { return ar_on(); }   // every window plans its experts on the device (no host-planned rows)
     /// The R-row batch window's graphs (this doorbell variant) and its commit's are captured: such a window captures nothing.
     bool batch_rows_held(int R) const {
-        const auto x = exec_bm_.find(bkey(R));
-        const auto c = commit_bm_.find(R);
+        const int rb = batch_graph_rows(R);
+        const auto x = exec_bm_.find(bkey(rb));
+        const auto c = commit_bm_.find(rb);
         return x != exec_bm_.end() && x->second != nullptr && c != commit_bm_.end() && c->second != nullptr;
     }
     /// A slot's QSA K/V is streamed from RAM (batch windows resolve it before they attend).
