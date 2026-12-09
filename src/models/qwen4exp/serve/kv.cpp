@@ -741,6 +741,8 @@ bool QfnEngine::kv_release_side(const KvSide& sd, basalt::core::SessionState& s,
     cells = to_zero ? 0 : std::min<int64_t>(o.batch > 0 ? cells : std::max<int64_t>(cells, kv_floor), s.max_cells);
     if (basalt::core::session_kv_bytes_for(s, basalt::core::session_kv_cells(s)) <=
         basalt::core::session_kv_bytes_for(s, cells)) return true;
+    // a release that unmaps nothing (and no regrow) changes nothing: no wait on the pipeline
+    if (!regrow && basalt::core::session_kv_unmap_bytes(s, cells) == 0) return true;
     std::optional<basalt::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
     if (sd.dev >= 0) dev_on.emplace(sd.dev);
     const auto t0 = Clock::now();
