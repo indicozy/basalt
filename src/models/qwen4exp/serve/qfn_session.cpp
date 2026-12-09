@@ -140,9 +140,15 @@ bool QfnSession::batch_forward_stage0(const basalt::model::BatchView& v, std::st
     const Clock::time_point t0 = Clock::now();
     const bool ok = e_.slot_windows_s0(ss, v.reqs, v.n, c, w, err);
     e_.bt_s0 += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+    if (ok && e_.pipe_batch_on) e_.pipe_gate_.open();   // its stage 1 closes the gate (batch_forward_stage1)
     return ok;
 }
 bool QfnSession::batch_forward_stage1(const basalt::model::BatchView&, std::string& err) {
+    e_.pipe_gate_.enter();
+    struct Leave {   // closes the gate on every exit, a failed window too
+        PipeGate& g;
+        ~Leave() { g.close(); }
+    } leave{e_.pipe_gate_};
     const basalt::core::OnDevice on(e_.stages[0]->dev);   // this may be a worker thread: the tail's card is its current one
     const Clock::time_point t0 = Clock::now();
     const bool ok = e_.slot_windows_s1(e_.split_w_[chain_], err);

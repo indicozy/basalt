@@ -239,9 +239,18 @@ bool QfnEngine::move_routed_below(int64_t first, const char* why, std::string& e
     return true;
 }
 
+bool QfnEngine::pipe_land(std::string& e) {
+    if (!pipe_batch_on || o.diag_batch_check) return true;
+    if (!pipe_gate_.entered_here()) pipe_ok_ = false;   // a KV move: round_begin must look again (stage 1 never writes it)
+    if (pipe_gate_.land(std::chrono::milliseconds(kPipeLandMs))) return true;
+    e = "elastic KV: a staged window did not finish";
+    return false;
+}
+
 bool QfnEngine::kv_drain(std::string& e) {
     const basalt::core::OnDevice on0(home_dev());   // (the callers may be on a stage's device: this drain is CUDA0's)
-    if (!ver.wait_commit(e) || !finish_loan_return(true, e)) return false;
+    if (!pipe_land(e) || !ver.wait_commit(e) || (pipe_batch_on && !ver_b.wait_commit(e)) || !finish_loan_return(true, e))
+        return false;
     apply_pending(true);
     if (!xq_drain()) { e = "elastic KV: an adaptive swap failed"; return false; }
     for (const PfPart& p : pf_parts)
@@ -270,6 +279,7 @@ bool QfnEngine::cache_regrow(std::string& e) { return cache_regrow_side(kv_side(
 bool QfnEngine::cache_regrow_side(const KvSide& sd, std::string& e) {
     basalt::core::ExpertCache& xc = *sd.cache;
     if (!xc.segmented() || xc.mapped_bytes() >= xc.full_bytes()) return true;
+    if (!pipe_land(e)) return false;
     std::optional<basalt::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
     if (sd.dev >= 0) dev_on.emplace(sd.dev);
     // Wait briefly if session_kv_map just ran on a paged driver so free-VRAM telemetry includes those new KV mappings.
