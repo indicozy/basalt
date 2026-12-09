@@ -285,8 +285,8 @@ bool QfnEngine::slot_windows_s0(QfnSession* const* ss, const basalt::model::Deco
     w.n = n;
     w.R = R;
     w.w0 = Clock::now();
-    if (!ch.v0->run_slot_segs_one(slots, lens, n, tok, pos, win_pool_fn, win_pool_user, ch.out, e)) {
-        if (!w.piped && drive.d.failed && drive.d.fail) e = drive.d.fail;
+    if (!ch.v0->run_slot_segs_one(slots, lens, n, tok, pos, win_pool_fn, w.chain != 0 ? (void*) &split_drive_b : win_pool_user, ch.out, e)) {
+        if ((!w.piped || !ch.v0->zero_doorbell()) && drive.d.failed && drive.d.fail) e = drive.d.fail;
         return false;
     }
     return true;
@@ -301,8 +301,9 @@ bool QfnEngine::slot_windows_s1(WinArgs& w, std::string& e) {
         ok = nx->run_slot_segs_one(w.slots, w.lens, w.n, w.tok, w.pos, win_pool_fn, v->next_user(), ch.out, e);
         v = nx;
     }
-    if (!ok || (!w.piped && drive.d.failed)) {
-        if (!w.piped && drive.d.failed && drive.d.fail) e = drive.d.fail;
+    const bool rang = !w.piped || !(ch.v0->zero_doorbell() && ch.v1->zero_doorbell());   // a piped window that rang the host
+    if (!ok || (rang && drive.d.failed)) {
+        if (rang && drive.d.failed && drive.d.fail) e = drive.d.fail;
         return false;
     }
     if (loan_return_.state.active()) ++loan_return_.windows;
