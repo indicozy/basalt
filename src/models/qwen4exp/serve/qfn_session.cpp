@@ -92,15 +92,14 @@ void QfnSession::batch_take(const basalt::model::BatchView& v, int i) {
     if (r.logits != nullptr) e_.chain(chain_).v0->copy_logits(r0_ + rows_ - 1, r.logits);
 }
 
-// The 2-card split-pipeline hooks (batch_driver.hpp), under qwen4_pipe_batch=1 on two cards with the drafter on card 0.
+// The 2-card split-pipeline hooks (batch_driver.hpp), with chain B on (pipe_batch_on) on two cards with the drafter on card 0.
 // Every condition is here and none is in batch_ready() or in a reserve/forward hook: a refused stage 0 is an ERR for the
 // round, and batch_ready() false would put the serial batch in turn mode. No term changes between two stage-0 calls that
 // follow one check: pipe_ok_ is set in round_begin, the job count moves after the driver's own check, and a prompt read
 // (the two last terms) starts from a command, which drains the pipeline first. On a split, a prompt read is one part on
 // the serving thread.
 bool QfnSession::batch_stage0_capable() const {
-    static const bool on = basalt::core::exp_flag("qwen4_pipe_batch", 0) != 0;
-    if (!on || e_.n_stages != 2 || !e_.mtp_on || e_.df_on || e_.dm_on || e_.turns) return false;
+    if (!e_.pipe_batch_on || e_.n_stages != 2 || !e_.mtp_on || e_.df_on || e_.dm_on || e_.turns) return false;
     if (e_.o.diag_batch_check) return e_.ver.zero_doorbell() && e_.stage_ver(1).zero_doorbell();   // the batch check's staged passes
     // (the held flag first: while a prompt chunk reads beside the rounds, its thread writes reading_)
     return e_.pipe_batch_on && e_.pipe_ok_ && e_.pipe_since_upkeep_ < QfnEngine::kPipeUpkeepJobs && !e_.o.reproducible &&
@@ -108,8 +107,7 @@ bool QfnSession::batch_stage0_capable() const {
 }
 // the batch check's overlapped pass needs the two chains in turn (one call's stage 0 beside the other chain's stage 1)
 bool QfnSession::split_pipeline_overlap_check() const {
-    static const bool on = basalt::core::exp_flag("qwen4_pipe_overlap", 0) != 0;
-    return on && e_.stage_alt_ && batch_stage0_capable();
+    return e_.stage_alt_ && batch_stage0_capable();
 }
 cudaStream_t QfnSession::batch_stream_stage0() const { return e_.chain(chain_).v0->stream(); }
 cudaStream_t QfnSession::batch_stream_stage1() const { return e_.n_stages == 2 ? e_.chain(chain_).v1->stream() : e_.ver.stream(); }
