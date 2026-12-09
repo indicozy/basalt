@@ -139,13 +139,14 @@ int main() {
         if (e.unmap_bytes(7 * kGrid + 1) != 0) return fail("unmap_bytes inside the last mapping");
         if (e.unmap_bytes(e.cells()) != 0) return fail("unmap_bytes of all cells");
         const uint64_t hi = e.unmap_bytes(3 * kGrid + 1), mid = e.unmap_bytes(3 * kGrid), low = e.unmap_bytes(2 * kGrid + 1);
-        if (hi == 0 || mid <= hi || low != 0) return fail("unmap_bytes at the grid lines");
+        if (hi == 0 || mid <= hi || low != mid) return fail("unmap_bytes at the grid lines");
         if (mid - hi != e.bytes_for(4 * kGrid) - e.bytes_for(3 * kGrid)) return fail("unmap_bytes one mapping at the edge");
         // each prediction is what the unmap then gives back
         for (const int64_t cut : {3 * kGrid + 1, 3 * kGrid, 2 * kGrid + 1}) {
             const uint64_t want = e.unmap_bytes(cut), before = e.mapped_bytes();
             if (!e.unmap(cut, err) || before - e.mapped_bytes() != want) return fail("unmap_bytes matches unmap", err);
         }
+        if (e.unmap_bytes(2 * kGrid + 1) != 0) return fail("unmap_bytes after the cuts");
     }
     std::puts("kv arena: whole pages backed and zeroed on demand, given back past the cut, addresses fixed, mappings "
               "on a grid");
