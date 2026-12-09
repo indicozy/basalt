@@ -1894,7 +1894,13 @@ bool SessionRuntime::next_batch_window() {
             const BSlot& y = bs[(size_t) *it];
             if (!y.active || y.swapped) continue;
             // a job in flight on the split pipeline lands before a running slot gives its pages up: the job may hold that slot
+            bool job_in_flight = false;
+            for (int s = 0; s < (int) bs.size() && !job_in_flight; ++s) job_in_flight = pipeline_slot_inflight(s);
             if (!drain_split_pipeline()) return false;
+            if (job_in_flight) {   // the landed job may have freed the room: ask again before a running slot is swapped out
+                r = pool_back(b, want, true);
+                if (r.status != basalt::model::Status::Refused) continue;
+            }
             if (!y.active || !swap_out(*it)) continue;   // the drain may have ended this slot
             r = pool_back(b, want, true);
         }
