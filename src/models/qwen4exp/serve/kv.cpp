@@ -253,7 +253,12 @@ bool Engine::move_routed_below(int64_t first, const char* why, std::string& e,
 
 bool Engine::pipe_land(std::string& e) {
     if (!pipe_batch_on || o.diag_batch_check) return true;
-    if (!pipe_gate_.entered_here()) pipe_ok_ = false;   // a KV move: round_begin must look again (stage 1 never writes it)
+    if (pipe_gate_.entered_here()) {   // a staged window's own stage 1 cannot land: it gives up a batch graph instead
+        basalt::log::warn("basalt serve", "pipe batch: a staged window asked for room");
+        e = "elastic KV: a staged window asked for room";
+        return false;
+    }
+    pipe_ok_ = false;   // a KV move: round_begin must look again (stage 1 never writes it)
     if (pipe_gate_.land(std::chrono::milliseconds(kPipeLandMs))) return true;
     e = "elastic KV: a staged window did not finish";
     return false;
