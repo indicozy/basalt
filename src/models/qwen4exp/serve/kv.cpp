@@ -279,7 +279,6 @@ bool QfnEngine::cache_regrow(std::string& e) { return cache_regrow_side(kv_side(
 bool QfnEngine::cache_regrow_side(const KvSide& sd, std::string& e) {
     basalt::core::ExpertCache& xc = *sd.cache;
     if (!xc.segmented() || xc.mapped_bytes() >= xc.full_bytes()) return true;
-    if (!pipe_land(e)) return false;
     std::optional<basalt::core::OnDevice> dev_on;   // the side's own card (side 0 is CUDA0, sd.dev < 0)
     if (sd.dev >= 0) dev_on.emplace(sd.dev);
     // Wait briefly if session_kv_map just ran on a paged driver so free-VRAM telemetry includes those new KV mappings.
@@ -290,6 +289,7 @@ bool QfnEngine::cache_regrow_side(const KvSide& sd, std::string& e) {
     const int64_t cushion = basalt::platform::gpu_memory_pages() ? (64LL << 20) : 0;   // absorb paged-driver jitter without thrashing
     const int64_t room = read_kv_vram_room(sd.idx, ((int64_t) o.vram_reserve_mib << 20) + pool_headroom() + cushion);
     if (room <= 0) return true;
+    if (!pipe_land(e)) return false;
     std::string gerr;
     if (!xc.grow(xc.mapped_bytes() + room, gerr) && repro_budget(sd.idx)) {
         static std::atomic<bool> noted{false};
