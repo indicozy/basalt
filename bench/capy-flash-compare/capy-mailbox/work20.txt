@@ -1,0 +1,17 @@
+NInfer TP2 mailbox probe: payload 10240 bytes, chain 128, spin limit 1000000
+CUDA driver 13.5, runtime 13.2
+OS: Linux
+device 0: NVIDIA GeForce RTX 5060 Ti, sm_120, PCI 0000:01:00, 15.5 GiB, mapHost 1, UVA 1, hostNativeAtomics 0
+device 1: NVIDIA GeForce RTX 5060 Ti, sm_120, PCI 0000:05:00, 15.5 GiB, mapHost 1, UVA 1, hostNativeAtomics 0
+peer access 0->1: 0, 1->0: 0 (0 = no P2P; both transports work without it)
+
+[1] startup probe: one exchange captured in a two-device graph (engine rule: hang or > 50 ms => copies)
+  exchange: 0.057 ms, hang word 0 => mailbox usable
+
+[2] mailbox at 10240 bytes, graph chain x128, 2 alternating slots
+  pipelined g2 t64 acquire sleep100 kernel: 9.0 us per exchange (mean of 20 replays)
+
+[3] copies path at 10240 bytes (cudaMemcpyAsync over UVA between two event hops, in a graph)
+  graph chain x128: first replay 3.116 ms, then 2.982 ms per replay = 23.3 us per exchange
+
+VERDICT: mailbox USABLE, copies ok (the engine's default transport works here)

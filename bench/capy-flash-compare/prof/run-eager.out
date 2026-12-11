@@ -1,0 +1,7 @@
+16:48:00 === EAGER PROFILE start
+16:48:00 PROFILE capyeager delay=200 port=8090
+16:51:32 CLIENT capyeager rc=0
+16:53:32 nsys still running after SIGINT
+16:53:35 DONE capture capyeager
+16:53:35 SUMMARY capyeager rc=1
+16:53:35 === EAGER PROFILE end

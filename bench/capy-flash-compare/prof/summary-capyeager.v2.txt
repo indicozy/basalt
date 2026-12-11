@@ -1,0 +1,38 @@
+engine=capyeager window_ms=8437.56 rounds=514 (chat 206, prose 308) completion_tokens=1200 tok/round=2.335
+  nsys-run decode_tps chat=151.3 prose=136.1
+
+[GPU 0] busy_ms=5255.58 idle_ms=3181.98 busy%=62.3 busy_ms/round=10.225 idle_ms/round=6.191 other%=0.0 kernels=676215
+  category                           total ms   share%   ms/round
+  cross-GPU hand-off/all-reduce         28.72      0.5      0.056
+  draft (MTP/DFlash)                     3.50      0.1      0.007
+  GDN/linear-attn                      243.23      4.3      0.473
+  router/gating                        364.05      6.4      0.708
+  MoE experts                         1665.92     29.4      3.241
+  attention                            128.47      2.3      0.250
+  lm head/sampling                      22.10      0.4      0.043
+  dense/shared MLP                    1977.84     34.9      3.848
+  norms/elementwise                   1231.14     21.7      2.395
+  memcpy H2D                           188.51      nan      0.367
+  memcpy D2H                           126.12      nan      0.245
+  memcpy D2D                             1.46      nan      0.003
+  memset                                 1.09      nan      0.002
+  IDLE                                3181.98               6.191
+
+[GPU 1] busy_ms=5389.63 idle_ms=3047.94 busy%=63.9 busy_ms/round=10.486 idle_ms/round=5.930 other%=0.0 kernels=663691
+  category                           total ms   share%   ms/round
+  cross-GPU hand-off/all-reduce         27.23      0.5      0.053
+  draft (MTP/DFlash)                     1.39      0.0      0.003
+  GDN/linear-attn                      214.89      3.9      0.418
+  router/gating                        340.77      6.2      0.663
+  MoE experts                         1712.35     31.0      3.331
+  attention                            120.98      2.2      0.235
+  lm head/sampling                       7.29      0.1      0.014
+  dense/shared MLP                    1903.30     34.5      3.703
+  norms/elementwise                   1188.85     21.5      2.313
+  memcpy H2D                           276.58      nan      0.538
+  memcpy D2H                           318.52      nan      0.620
+  memcpy D2D                             1.45      nan      0.003
+  memset                                 3.55      nan      0.007
+  IDLE                                3047.94               5.930
+
+TOP 'other' kernel names (all devices):

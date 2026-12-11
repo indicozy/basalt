@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "/mnt/ai_models/llm-bench/evals/capy-compare/prof/summarize.py", line 35, in <module>
+    with open(f"{PD}/{eng}_cuda_gpu_trace.csv", newline="") as f:
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/ai_models/llm-bench/evals/capy-compare/prof/capyeager_cuda_gpu_trace.csv'

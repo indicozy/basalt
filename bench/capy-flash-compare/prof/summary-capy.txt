@@ -1,0 +1,76 @@
+engine=capy span_ms=7199.33 rounds=513 (chat 205, prose 308) completion_tokens=1200
+  chat decode_tps=176.17399487295063 prose decode_tps=160.9630726896766
+  window per request: chat wall 3.43s prose wall 3.78s
+
+[NVIDIA GeForce RTX 5060 Ti (0)] busy_ms=115.82 idle_ms=7083.51 busy%=1.6 kernel_sum_ms=117.91 ms_per_round(busy)=0.226 idle_per_round=13.808
+  category                             ms  %kernel   ms/round
+  router/top-k                      73.28     62.1      0.143
+  dense GEMM/GEMV                   22.96     19.5      0.045
+  MoE/expert GEMM                   10.79      9.1      0.021
+  other                              8.65      7.3      0.017
+  memcpy D2D                         1.14      nan      0.002
+  norms/rope/elementwise             0.85      0.7      0.002
+  QSA/indexer                        0.65      0.6      0.001
+  exchange/mailbox/hand-off/copy       0.38      0.3      0.001
+  GDN/linear attention               0.33      0.3      0.001
+  memset                             0.06      nan      0.000
+  sampling/accept                    0.03      0.0      0.000
+  IDLE                            7083.51              13.808
+
+[NVIDIA GeForce RTX 5060 Ti (1)] busy_ms=115.24 idle_ms=7084.09 busy%=1.6 kernel_sum_ms=116.23 ms_per_round(busy)=0.225 idle_per_round=13.809
+  category                             ms  %kernel   ms/round
+  router/top-k                      72.94     62.8      0.142
+  dense GEMM/GEMV                   21.92     18.9      0.043
+  MoE/expert GEMM                   10.55      9.1      0.021
+  other                              8.67      7.5      0.017
+  memcpy D2D                         1.85      nan      0.004
+  norms/rope/elementwise             0.80      0.7      0.002
+  QSA/indexer                        0.61      0.5      0.001
+  exchange/mailbox/hand-off/copy       0.39      0.3      0.001
+  GDN/linear attention               0.32      0.3      0.001
+  memset                             0.08      nan      0.000
+  sampling/accept                    0.02      0.0      0.000
+  IDLE                            7084.09              13.809
+
+kernel-category totals across devices (sum of durations; overlaps across streams counted twice):
+  router/top-k                     146.23 ms   62.5%     0.285 ms/round
+  dense GEMM/GEMV                   44.88 ms   19.2%     0.087 ms/round
+  MoE/expert GEMM                   21.34 ms    9.1%     0.042 ms/round
+  other                             17.32 ms    7.4%     0.034 ms/round
+  norms/rope/elementwise             1.64 ms    0.7%     0.003 ms/round
+  QSA/indexer                        1.26 ms    0.5%     0.002 ms/round
+  exchange/mailbox/hand-off/copy       0.77 ms    0.3%     0.001 ms/round
+  GDN/linear attention               0.65 ms    0.3%     0.001 ms/round
+  sampling/accept                    0.06 ms    0.0%     0.000 ms/round
+
+TOP 30 kernel names (all devices; share of kernel time; category; count):
+   51.1%     119.55 ms  n=1038     [router/top-k] void ninfer::ops::detail::gated_delta_net::recurrent_fold_kernel<ninfer::ops::detail::gated_delta_net::FoldGeometry<(int)30, (int)8, (int)16, (int)409
+   11.9%      27.80 ms  n=574      [dense GEMM/GEMV] void ninfer::ops::detail::q8_a16_mma_kernel<ninfer::ops::detail::Q8A16MmaSchedule<(int)32, (int)128, (int)64, (int)32, (int)16, (int)2, (int)2, (ninfe
+    8.9%      20.92 ms  n=240      [router/top-k] ninfer::ops::detail::<unnamed>::moe_bank_gate_up_kernel(const __nv_bfloat16 *, const int *, ninfer::ops::detail::MoeBankPlane, ninfer::ops::detail::Mo
+    8.8%      20.64 ms  n=240      [MoE/expert GEMM] ninfer::ops::detail::<unnamed>::moe_bank_down_kernel(const int *, const float *, const __nv_bfloat16 *, ninfer::ops::detail::MoeBankPlane, ninfer::ops
+    1.9%       4.51 ms  n=200      [dense GEMM/GEMV] void ninfer::ops::detail::q8_a16_warp_row_kernel<ninfer::ops::detail::Q8A16WarpRowSchedule<(int)4, (int)4, (int)1, (int)8, (int)8>, (int)2, (bool)1, n
+    1.6%       3.85 ms  n=1044     [other] ninfer::ops::detail::<unnamed>::ple_conv_advance_kernel(const __nv_bfloat16 *, const int *, __nv_bfloat16 *, const int *, const int *, int, int, int, 
+    1.6%       3.75 ms  n=320      [other] void ninfer::ops::detail::<unnamed>::hc_up_mix_h2048_kernel<(int)2>(ninfer::ops::detail::HcFusedMaps, ninfer::ops::detail::HcFusedMix)
+    1.4%       3.32 ms  n=508      [other] ninfer::ops::<unnamed>::xin_read_kernel(uint4 *, const uint4 *, unsigned long)
+    1.3%       3.08 ms  n=320      [other] void ninfer::ops::detail::<unnamed>::hc_down_h2048_kernel<(int)2>(ninfer::ops::detail::HcFusedMaps, ninfer::ops::detail::HcFusedMix)
+    1.2%       2.71 ms  n=12       [dense GEMM/GEMV] void ninfer::ops::detail::q6_a16_simt_kernel<ninfer::ops::detail::Q6A16SimtSchedule<(int)8, (int)1, (int)1, (int)8, (int)4, (ninfer::ops::Cache)1, (in
+    1.1%       2.68 ms  n=80       [dense GEMM/GEMV] void ninfer::ops::detail::q8_a16_mma_kernel<ninfer::ops::detail::Q8A16MmaSchedule<(int)32, (int)128, (int)64, (int)32, (int)16, (int)2, (int)2, (ninfe
+    1.0%       2.35 ms  n=254      [router/top-k] void ninfer::ops::detail::<unnamed>::moe_route_logits_kernel<(int)2048, (int)256>(const __nv_bfloat16 *, const __nv_bfloat16 *, float *, int)
+    0.9%       2.14 ms  n=120      [dense GEMM/GEMV] void ninfer::ops::detail::q8_a16_simt_kernel<ninfer::ops::detail::Q8A16SimtSchedule<(int)8, (int)4, (int)1, (int)32, (int)2, (ninfer::ops::Cache)1, (i
+    0.8%       1.92 ms  n=4        [dense GEMM/GEMV] void ninfer::ops::detail::q6_a16_simt_kernel<ninfer::ops::detail::Q6A16SimtSchedule<(int)4, (int)1, (int)2, (int)16, (int)2, (ninfer::ops::Cache)0, (i
+    0.8%       1.92 ms  n=160      [dense GEMM/GEMV] void ninfer::ops::detail::q8_a16_warp_row_kernel<ninfer::ops::detail::Q8A16WarpRowSchedule<(int)4, (int)4, (int)1, (int)8, (int)8>, (int)2, (bool)1, n
+    0.8%       1.86 ms  n=254      [router/top-k] void ninfer::ops::detail::<unnamed>::moe_route_topk_kernel<(int)256, (int)8>(const float *, int, int *, float *, float *, const int *, int, bool)
+    0.3%       0.82 ms  n=182      [other] ninfer::ops::detail::<unnamed>::hyper_connection_combine_kernel(const __nv_bfloat16 *, const float *, __nv_bfloat16 *, int, int, long)
+    0.3%       0.81 ms  n=162      [other] ninfer::ops::detail::<unnamed>::hyper_connection_collapse_kernel(const __nv_bfloat16 *, const __nv_bfloat16 *, __nv_bfloat16 *, int, int, long)
+    0.2%       0.54 ms  n=120      [router/top-k] void ninfer::ops::detail::gated_delta_net::recurrent_bf16_direct_kernel<(bool)1>(const __nv_bfloat16 *, const __nv_bfloat16 *, const __nv_bfloat16 *, 
+    0.2%       0.54 ms  n=22       [other] ninfer::ops::embed_gather_q8_grouped_2048_kernel(const int *, const unsigned char *, const unsigned char *, __nv_bfloat16 *)
+    0.2%       0.52 ms  n=732      [norms/rope/elementwise] void ninfer::ops::<unnamed>::copy_rows_kernel<uint4>(T1 *, const T1 *, unsigned long, unsigned long, unsigned long)
+    0.2%       0.50 ms  n=48       [other] void ninfer::ops::detail::<unnamed>::hc_up_mix_h2048_kernel<(int)1>(ninfer::ops::detail::HcFusedMaps, ninfer::ops::detail::HcFusedMix)
+    0.2%       0.49 ms  n=74       [QSA/indexer] void ninfer::ops::detail::<unnamed>::qsa_attention_mma_kernel<(ninfer::KvCacheStorage)1>(ninfer::ops::detail::<unnamed>::AttentionArgs)
+    0.2%       0.45 ms  n=180      [GDN/linear attention] void ninfer::ops::causal_conv1d_smallt_kernel<ninfer::ops::detail::CausalConvSplitOutput3<__nv_bfloat16, (int)1024, (int)1024, (int)2048>>(const __nv_
+    0.2%       0.45 ms  n=48       [other] void ninfer::ops::detail::<unnamed>::hc_down_h2048_kernel<(int)1>(ninfer::ops::detail::HcFusedMaps, ninfer::ops::detail::HcFusedMix)
+    0.2%       0.41 ms  n=60       [router/top-k] void ninfer::ops::detail::gated_delta_net::chunked::<unnamed>::chunk_recurrence_kernel<(int)64>(ninfer::ops::detail::gated_delta_net::chunked::Argumen
+    0.2%       0.39 ms  n=508      [exchange/mailbox/hand-off/copy] ninfer::ops::<unnamed>::exchange_narrow_combine_kernel(float *, const unsigned short *, __nv_bfloat16 *, unsigned long, float, float)
+    0.2%       0.38 ms  n=508      [exchange/mailbox/hand-off/copy] ninfer::ops::<unnamed>::exchange_narrow_kernel(const float *, unsigned short *, unsigned long, float)
+    0.1%       0.32 ms  n=80       [dense GEMM/GEMV] void ninfer::ops::detail::q8_a16_warp_row_kernel<ninfer::ops::detail::Q8A16WarpRowSchedule<(int)4, (int)4, (int)1, (int)2, (int)1>, (int)2, (bool)1, n
+    0.1%       0.29 ms  n=168      [norms/rope/elementwise] ninfer::ops::detail::<unnamed>::grouped_offset_rmsnorm_vector_kernel(const __nv_bfloat16 *, const __nv_bfloat16 *, __nv_bfloat16 *, int, int, float)

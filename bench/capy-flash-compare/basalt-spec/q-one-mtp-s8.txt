@@ -1,0 +1,15 @@
+basalt-bench: starting /mnt/ai_models/llm-bench/src/basalt/bin/basalt (log: /mnt/ai_models/llm-bench/evals/capy-compare/basalt-spec/logs/q-one-mtp-s8/engine.log)
+basalt-bench: engine: warning: this CPU has no AVX-512: the expert kernels run on AVX-2 (multi-token for the i-quant gate/up rows)
+basalt-bench: loading 19.9 GiB
+basalt-bench: loading weights 19.9 / 19.9 GiB done (6 s)
+basalt-bench: engine ready in 18 s
+  run 1 conv    183.3 tok/s, 1200 tokens
+  run 1 struct  393.0 tok/s, 7230 tokens
+  run 1 prose   165.7 tok/s, 1200 tokens
+basalt-bench  build fc721dec25  power limit 180 W
+
+| test      | t/s | accept % | draft len |
+| --------- | --: | -------: | --------: |
+| tg conv   | 183 |     66.4 |      2.60 |
+| tg struct | 393 |     94.8 |      6.88 |
+| tg prose  | 166 |     59.4 |      2.01 |

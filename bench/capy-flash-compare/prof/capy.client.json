@@ -1,0 +1,75 @@
+{
+ "engine": "capy",
+ "capture_start_epoch": 1796989243.164811,
+ "warmup": {
+  "case": "conv",
+  "max_tokens": 32,
+  "t_start": 1796989182.7905138,
+  "t_end": 1796989183.1074855,
+  "completion_tokens": 32,
+  "decode_tps": 151.87594204523685,
+  "ttft_s": 0.11203718185424805,
+  "wall_s": 0.3169717788696289,
+  "server_timings_last": {
+   "cache_n": 0,
+   "draft_n": 38,
+   "draft_n_accepted": 17,
+   "predicted_ms": 204.335462,
+   "predicted_n": 32,
+   "predicted_per_second": 151.7113069683421,
+   "predicted_per_token_ms": 6.5914665161290324,
+   "prompt_ms": 108.65506599999999,
+   "prompt_n": 49,
+   "prompt_per_second": 450.9683883492373,
+   "prompt_per_token_ms": 2.2174503265306122
+  }
+ },
+ "chat": {
+  "case": "conv",
+  "max_tokens": 600,
+  "t_start": 1796989243.1991,
+  "t_end": 1796989246.6261005,
+  "completion_tokens": 600,
+  "decode_tps": 176.17399487295063,
+  "ttft_s": 0.026838064193725586,
+  "wall_s": 3.4270005226135254,
+  "server_timings_last": {
+   "cache_n": 47,
+   "draft_n": 736,
+   "draft_n_accepted": 353,
+   "predicted_ms": 3400.139502,
+   "predicted_n": 600,
+   "predicted_per_second": 176.16924236422108,
+   "predicted_per_token_ms": 5.676359769616027,
+   "prompt_ms": 25.162827,
+   "prompt_n": 2,
+   "prompt_per_second": 79.48232525701503,
+   "prompt_per_token_ms": 12.5814135
+  }
+ },
+ "prose": {
+  "case": "prose",
+  "max_tokens": 600,
+  "t_start": 1796989246.6267736,
+  "t_end": 1796989250.4074836,
+  "completion_tokens": 600,
+  "decode_tps": 160.9630726896766,
+  "ttft_s": 0.05929136276245117,
+  "wall_s": 3.780709981918335,
+  "server_timings_last": {
+   "cache_n": 0,
+   "draft_n": 818,
+   "draft_n_accepted": 326,
+   "predicted_ms": 3721.543413,
+   "predicted_n": 600,
+   "predicted_per_second": 160.9547259095752,
+   "predicted_per_token_ms": 6.212927233722871,
+   "prompt_ms": 57.825073999999994,
+   "prompt_n": 30,
+   "prompt_per_second": 518.8060805594473,
+   "prompt_per_token_ms": 1.9275024666666665
+  }
+ },
+ "chat_rounds": 205,
+ "prose_rounds": 308
+}

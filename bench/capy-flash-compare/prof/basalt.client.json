@@ -1,0 +1,81 @@
+{
+ "engine": "basalt",
+ "capture_start_epoch": 1796989320.6093717,
+ "warmup": {
+  "case": "conv",
+  "max_tokens": 32,
+  "t_start": 1796989259.6955492,
+  "t_end": 1796989277.648941,
+  "completion_tokens": 32,
+  "decode_tps": 149.83541125291694,
+  "ttft_s": 17.746153831481934,
+  "wall_s": 17.953391790390015,
+  "server_timings_last": {
+   "cache_n": 0,
+   "prompt_n": 49,
+   "prompt_ms": 200.4,
+   "prompt_per_token_ms": 4.09,
+   "prompt_per_second": 244.5,
+   "predicted_n": 32,
+   "predicted_ms": 206.9,
+   "predicted_per_token_ms": 6.466,
+   "predicted_per_second": 154.7,
+   "decode_windows": 13,
+   "decode_window_tokens": 32,
+   "draft_n": 29,
+   "draft_n_accepted": 20
+  }
+ },
+ "chat": {
+  "case": "conv",
+  "max_tokens": 600,
+  "t_start": 1796989320.6293106,
+  "t_end": 1796989323.492341,
+  "completion_tokens": 600,
+  "decode_tps": 211.90303694825792,
+  "ttft_s": 0.035991668701171875,
+  "wall_s": 2.863030433654785,
+  "server_timings_last": {
+   "cache_n": 44,
+   "prompt_n": 5,
+   "prompt_ms": 22.7,
+   "prompt_per_token_ms": 4.54,
+   "prompt_per_second": 220.3,
+   "predicted_n": 600,
+   "predicted_ms": 2825.8,
+   "predicted_per_token_ms": 4.71,
+   "predicted_per_second": 212.3,
+   "decode_windows": 196,
+   "decode_window_tokens": 600,
+   "draft_n": 577,
+   "draft_n_accepted": 403
+  }
+ },
+ "prose": {
+  "case": "prose",
+  "max_tokens": 600,
+  "t_start": 1796989323.493882,
+  "t_end": 1796989327.523529,
+  "completion_tokens": 600,
+  "decode_tps": 153.87255183990467,
+  "ttft_s": 0.13626694679260254,
+  "wall_s": 4.0296471118927,
+  "server_timings_last": {
+   "cache_n": 0,
+   "prompt_n": 30,
+   "prompt_ms": 124.1,
+   "prompt_per_token_ms": 4.137,
+   "prompt_per_second": 241.7,
+   "predicted_n": 600,
+   "predicted_ms": 3892.8,
+   "predicted_per_token_ms": 6.488,
+   "predicted_per_second": 154.1,
+   "decode_windows": 317,
+   "decode_window_tokens": 600,
+   "draft_n": 518,
+   "draft_n_accepted": 282
+  }
+ },
+ "chat_rounds": 196,
+ "prose_rounds": 317
+}

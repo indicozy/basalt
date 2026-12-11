@@ -1,0 +1,10 @@
+16:37:20 === PROFILE start
+16:37:20 PROFILE capy delay=200 port=8090
+16:40:50 CLIENT capy rc=0
+16:40:57 DONE capture capy
+16:40:57 PROFILE basalt delay=60 port=8080
+16:42:07 CLIENT basalt rc=0
+16:42:20 DONE capture basalt
+16:42:23 SUMMARY capy rc=0
+16:45:06 SUMMARY basalt rc=0
+16:45:06 === PROFILE end

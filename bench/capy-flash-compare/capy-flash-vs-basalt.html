@@ -1,0 +1,337 @@
+<title>capy-flash vs basalt</title>
+<meta name="claude:search" content="A technical comparison of two local LLM inference engines for NVIDIA Blackwell cards, capy-flash and basalt, read from both codebases. It shows how each splits a model over two GPUs, a measured card-to-card exchange test, a side-by-side of fourteen engine areas, and a ranked list of experiments. Laid out like an engineering datasheet with a blue title strip, timing bars and dense panels.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical review for one engineer
+   IDEA an engineering datasheet: title strip, exact panels, marked evidence
+   PICTURE a timing chart of one decode round on the two cards, layer pipeline vs tensor parallel
+   COLOUR white ground, black ink, cobalt #1240e0 strip and lead marks, pale #eef2ff zones, amber for estimates
+   TYPE Space Grotesk 600 headings + Inter text
+   LAYOUT strip with title and finding; timing chart full width; probe and verdict side by side; stacked axis blocks; ranked tests */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0b12,#e9ecf7);--mute:light-dark(#4a4f63,#a3a9c2);--line:light-dark(#d5dbef,#263052);--zone:light-dark(#eef2ff,#121a33);--co:light-dark(#1240e0,#6f8dff);--co2:light-dark(#9fb2f5,#34488f);--est:light-dark(#b46a00,#f0b45a);--good:light-dark(#0a7a45,#4fd08f);--strip:#1240e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(22px,3vw,28px);margin-bottom:14px}
+h3{font-size:18px}
+p{margin:0 0 10px}
+code{font:13px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 2.2rem)}
+.strip .in{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
+.strip p{color:#dfe6ff;max-width:62ch}
+.strip .meta{font-size:13px;color:#c4d0ff;margin-top:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:1px;background:#3b62ea;border:1px solid #3b62ea}
+.kpis div{background:var(--strip);padding:12px}
+.kpis b{display:block;font:600 clamp(24px,3vw,32px)/1 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpis span{font-size:13px;color:#dfe6ff}
+.zone{background:var(--zone)}
+.gantt{display:grid;gap:18px}
+.mode h3{margin-bottom:4px}
+.mode .sub{font-size:14px;color:var(--mute);margin-bottom:8px}
+.lane{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:10px;align-items:center;margin:5px 0;font-size:14px}
+.track{position:relative;height:26px;background:var(--bg);border:1px solid var(--line)}
+.seg{position:absolute;top:0;bottom:0;background:var(--co)}
+.seg.tp{background:repeating-linear-gradient(90deg,var(--co) 0 calc(1.25% - 1px),var(--est) calc(1.25% - 1px) 1.25%)}
+.seg.idle{background:transparent}
+.lane .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.axis{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.2em;gap:10px;font-size:13px;color:var(--mute)}
+.ticks{display:flex;justify-content:space-between}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle;background:var(--co)}
+.legend i.x{background:var(--est)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.panel{border:1px solid var(--line);background:var(--bg);padding:18px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.bar .b{height:16px;background:var(--co)}
+.bar .b.c{background:var(--co2)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;border:1px solid currentColor;margin-left:4px;white-space:nowrap}
+.M{color:var(--good)}.S{color:var(--mute)}.E{color:var(--est)}.V{color:var(--co)}.D{color:var(--mute)}
+.axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:16px}
+.ax{border:1px solid var(--line);padding:16px;background:var(--bg)}
+.ax h3{margin-bottom:10px}
+.ax dl{margin:0;display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:6px 12px;font-size:15px}
+.ax dt{font-weight:600;color:var(--mute)}
+.ax dd{margin:0}
+.ahead{font-weight:600}
+.tests{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.tests li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:14px;border-top:1px solid var(--line);padding-top:12px}
+.tests .n{font:600 28px/1 "Space Grotesk",sans-serif;color:var(--co)}
+.tests .row{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:4px}
+.tests .row b{color:var(--ink);font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:var(--zone)}
+ul.plain{margin:0;padding-left:18px}
+ul.plain li{margin:4px 0}
+.note{font-size:14px;color:var(--mute)}
+@media(max-width:820px){.strip .in,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.lane,.axis{grid-template-columns:4.2em minmax(0,1fr) 3.6em}.bar{grid-template-columns:7.5em minmax(0,1fr) 4em}.ax dl{grid-template-columns:minmax(0,1fr)}.ax dt{margin-top:6px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0}.stack td::before{content:attr(data-l);font-weight:600;color:var(--mute)}}
+</style>
+
+<header class="band strip">
+  <div class="in">
+    <div>
+      <h1>capy-flash vs basalt</h1>
+      <p style="margin-top:14px">capy-flash puts half of every layer on each card. basalt gives each card a block of layers. Measured on our two 5060 Ti cards: capy-flash's tensor parallel decodes one chat 9-24% faster than Basalt's split, but reads long prompts about 3x slower, and Basalt wins JSON. A TP2 in Basalt would pay only for single-chat decode, and only if prompt reading stays on the layer split.</p>
+      <div class="meta">Read from both codebases on 2026-12-11: capy-flash 80ec360 (v0.17.5), basalt upstream v0.7.3 (fc721dec2) plus our fork notes. Comparison written by Fable, checked by the main session.</div>
+    </div>
+    <div class="kpis">
+      <div><b>6.7 µs</b><span>mailbox exchange, 10 KiB, our pair</span></div>
+      <div><b>23 µs</b><span>driver copies, same exchange</span></div>
+      <div><b>~80</b><span>exchanges per round on Qwen4 (estimate)</span></div>
+      <div><b>1.1-1.4x</b><span>one-chat gain from TP2 (estimate)</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="in">
+    <h2>One decode round on our two cards</h2>
+    <p class="note">Qwen4-35B-A3B, one chat. Top: basalt layer split, stage times measured by our fork's stage timer. Bottom: what tensor parallel would look like here, from the shardable-work estimate in test T2 plus the measured exchange cost. Bars to scale in ms.</p>
+    <div class="gantt">
+      <div class="mode">
+        <h3>basalt: layer split (pipeline) <span class="tag M">measured</span></h3>
+        <div class="sub">Card 0 runs layers 1-n, hands the residual over once, then card 1 runs the rest. Each card idles while the other works.</div>
+        <div class="lane"><span>Card 0</span><div class="track"><div class="seg" style="left:0;width:40.8%"></div></div><span class="v">~4.9 ms</span></div>
+        <div class="lane"><span>Card 1</span><div class="track"><div class="seg" style="left:41.6%;width:54.2%"></div></div><span class="v">~6.5 ms</span></div>
+        <div class="lane"><span>Round</span><div class="track"><div class="seg" style="left:0;width:95.8%;background:var(--co2)"></div></div><span class="v">~11.5 ms</span></div>
+      </div>
+      <div class="mode">
+        <h3>capy-flash style: tensor parallel <span class="tag E">estimate</span></h3>
+        <div class="sub">Both cards run half of every layer at the same time and sum their halves twice per layer through pinned host memory. About 80 short waits per round.</div>
+        <div class="lane"><span>Card 0</span><div class="track"><div class="seg tp" style="left:0;width:65.8%"></div></div><span class="v">~7.9 ms</span></div>
+        <div class="lane"><span>Card 1</span><div class="track"><div class="seg tp" style="left:0;width:65.8%"></div></div><span class="v">~7.9 ms</span></div>
+        <div class="lane"><span>Round</span><div class="track"><div class="seg" style="left:0;width:65.8%;background:var(--co2)"></div></div><span class="v">~7.9 ms</span></div>
+      </div>
+      <div class="axis"><span></span><div class="ticks"><span>0</span><span>3</span><span>6</span><span>9</span><span>12 ms</span></div><span></span></div>
+      <div class="legend"><span><i></i>compute</span><span><i class="x"></i>card-to-card exchange (~80 per round, 0.7-1.3 ms total)</span></div>
+    </div>
+    <p class="note" style="margin-top:12px">The 7.9 ms assumes 75% of the round's GPU time can be split in half (experts, attention heads, output head). At 60% it is about 9.2 ms (1.25x). Splitting experts by even/odd id leaves one card with more work on a typical token, which takes 5-10% back. With 2+ chats basalt already keeps both cards busy (pipelined batch, +25-30% measured), so TP2 adds nothing there.</p>
+  </div>
+</section>
+
+<section class="band zone">
+  <div class="in">
+    <h2>Measured head-to-head on our two cards <span class="tag M">measured</span></h2>
+    <p>capy-flash's tensor parallel decodes 9-24% faster than Basalt's split on chat, prose and long context. Basalt wins JSON (+16%) and reads prompts 2.4-3x faster, so at 128K its first token comes 3x sooner.</p>
+    <p class="note">2026-12-11, Qwen4-35B-A3B, same prompts through each engine's chat API, thinking off, temperature 0, power mode default. capy-flash v0.17.5 tp2 with MTP3 (Feyd89 NVFP4 artifact); Basalt v0.7.3 with the jesdga pack, int8 KV, default spec 8 (MTP on split, DFlash2 on one card). Decode is the median of 3 reps; prompt read is the cold first request.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Decode tok/s</th><th>chat</th><th>JSON</th><th>prose</th><th>16K ctx</th><th>128K ctx</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Engine"><b>capy-flash, tensor parallel</b></td><td data-l="chat"><b>222</b></td><td data-l="JSON">350</td><td data-l="prose"><b>192</b></td><td data-l="16K"><b>232</b></td><td data-l="128K"><b>203</b></td></tr>
+        <tr><td data-l="Engine">Basalt, layer split</td><td data-l="chat">203</td><td data-l="JSON">405</td><td data-l="prose">164</td><td data-l="16K">196</td><td data-l="128K">164</td></tr>
+        <tr><td data-l="Engine">Basalt, one card</td><td data-l="chat">193</td><td data-l="JSON"><b>434</b></td><td data-l="prose">152</td><td data-l="16K">146</td><td data-l="128K">132</td></tr>
+      </tbody>
+    </table></div>
+    <div class="scroll" style="margin-top:14px"><table class="stack">
+      <thead><tr><th>Prompt read (cold)</th><th>16K tok/s</th><th>16K first token</th><th>128K tok/s</th><th>128K first token</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Engine">capy-flash, tensor parallel</td><td data-l="16K tok/s">2,282</td><td data-l="16K TTFT">7.2 s</td><td data-l="128K tok/s">3,328</td><td data-l="128K TTFT">39.4 s</td></tr>
+        <tr><td data-l="Engine"><b>Basalt, layer split</b></td><td data-l="16K tok/s">5,379</td><td data-l="16K TTFT">3.1 s</td><td data-l="128K tok/s"><b>9,958</b></td><td data-l="128K TTFT"><b>13.2 s</b></td></tr>
+        <tr><td data-l="Engine">Basalt, one card</td><td data-l="16K tok/s"><b>8,270</b></td><td data-l="16K TTFT"><b>2.0 s</b></td><td data-l="128K tok/s">9,043</td><td data-l="128K TTFT">14.5 s</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="plain" style="margin-top:14px">
+      <li><b>The gain for one chat is modest, and may be a best case:</b> +9% chat, +17% prose, +18% at 16K, +24% at 128K. These capy-flash medians come from re-sent prompts that were fully in its prefix cache. On the first pass of each prompt its rounds take about 14 ms instead of 11 ms, and the ratios drop to 0.89 chat, 0.99 prose, 1.08 at 16K, 1.11 at 128K. Basalt's first pass is only 1-5% slower than its repeats. Why capy-flash's first pass is slower is still open: the M0 first-pass run did not settle it (its cache hits were inconsistent).</li>
+      <li><b>Basalt's wide drafts win JSON:</b> 7 to 8 tokens accepted per round against capy-flash's MTP3.</li>
+      <li><b>capy-flash's prompt reading is the weak spot:</b> exchanges on every layer of a long chunk, the same penalty azido's dense TP showed. A TP2 in Basalt should keep the layer split for prompt reading.</li>
+      <li><b>Repeatability:</b> capy-flash gave identical greedy text on every rep. Basalt's JSON was identical, but its chat, prose and long-context replies changed between reps at temperature 0 (first difference at token 8-97). M0 narrowed it down. Fresh serves repeat 3 of 3. With drafting off (spec 0), repeats are identical even when they hit the cache. With spec 8 and a prefix-cache hit, the text changes, and <code>--reproducible</code> does not help. The trigger is a cache hit combined with drafting. It is on the backlog.</li>
+      <li><b>Draft width sweep on the Basalt split:</b> spec 8 (the default) is best, 201/407/164; no draft 105/108/108; spec 16 194/390/164. Inkling split, first run on our pair: 121/249/93 at spec 8.</li>
+    </ul>
+    <p class="note">Raw data and debug logs: <code>/mnt/ai_models/llm-bench/evals/capy-compare/t1/</code> and <code>…/basalt-spec/</code>.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Where the milliseconds go <span class="tag M">measured</span></h2>
+    <p>Nsight Systems trace of one chat and one prose reply on each engine. The table shows GPU ms per decode round, per card. Both engines accept about 2.34 tokens per round. With the profiler on, a round takes 13-14 ms, against 11.5-12.3 ms without it.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>ms per round</th><th>Basalt split GPU0</th><th>Basalt split GPU1</th><th>capy TP2 GPU0</th><th>capy TP2 GPU1</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Task">MoE experts</td><td data-l="B GPU0">3.26</td><td data-l="B GPU1">3.72</td><td data-l="c GPU0">3.24</td><td data-l="c GPU1">3.33</td></tr>
+        <tr><td data-l="Task">Dense and shared matmuls</td><td data-l="B GPU0">3.64</td><td data-l="B GPU1">4.36</td><td data-l="c GPU0">3.85</td><td data-l="c GPU1">3.70</td></tr>
+        <tr><td data-l="Task">Norms and elementwise</td><td data-l="B GPU0">0.68</td><td data-l="B GPU1">0.70</td><td data-l="c GPU0"><b>2.40</b></td><td data-l="c GPU1"><b>2.31</b></td></tr>
+        <tr><td data-l="Task">Router</td><td data-l="B GPU0">0.09</td><td data-l="B GPU1">0.11</td><td data-l="c GPU0">0.71</td><td data-l="c GPU1">0.66</td></tr>
+        <tr><td data-l="Task">Attention + GDN</td><td data-l="B GPU0">0.35</td><td data-l="B GPU1">0.56</td><td data-l="c GPU0">0.72</td><td data-l="c GPU1">0.65</td></tr>
+        <tr><td data-l="Task">Draft + LM head</td><td data-l="B GPU0">0.12</td><td data-l="B GPU1">0.08</td><td data-l="c GPU0">0.05</td><td data-l="c GPU1">0.02</td></tr>
+        <tr><td data-l="Task">Cross-card hand-off</td><td data-l="B GPU0">0.52 wait</td><td data-l="B GPU1">-</td><td data-l="c GPU0">0.06 + 0.6 copies</td><td data-l="c GPU1">0.05 + 1.2 copies</td></tr>
+        <tr><td data-l="Task"><b>Busy</b></td><td data-l="B GPU0"><b>6.3</b></td><td data-l="B GPU1"><b>6.6</b></td><td data-l="c GPU0"><b>10.2</b></td><td data-l="c GPU1"><b>10.5</b></td></tr>
+        <tr><td data-l="Task">Idle</td><td data-l="B GPU0">7.1</td><td data-l="B GPU1">6.8</td><td data-l="c GPU0">6.2 (eager) / 0.1 (graph)</td><td data-l="c GPU1">5.9 (eager)</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="plain" style="margin-top:14px">
+      <li><b>Basalt:</b> about 13 ms of GPU work per round, shared by two cards that take turns. Each card is idle about half the round.</li>
+      <li><b>capy-flash:</b> both cards stay busy, but each one still does about 10 ms. Half-size matmuls do not run in half the time. The hyper-connection mixing kernels add about 2 ms per card. So tensor parallel buys at most about 1.25x over the split here, not 2x. This supports the no-go default for a TP2 port.</li>
+      <li><b>Hand-off is cheap in both:</b> 0.5 ms per round for Basalt's wait, about 1 ms of copies for capy-flash in eager mode.</li>
+    </ul>
+    <p class="note">How it was measured: capy-flash kernels come from a run with <code>--no-cuda-graph</code>. The CUDA graph trace of capy crashed with per-node tracing and was incomplete per graph. The graph-mode round time (14.0 ms, GPU0 99% busy) comes from the graph-level trace. Categories are sorted by kernel name. Category sums can exceed busy time when kernels overlap on streams. Data: <code>/mnt/ai_models/llm-bench/evals/capy-compare/prof/RESULTS.md</code>.</p>
+    <div class="scroll" style="margin-top:18px"><table class="stack">
+      <thead><tr><th>Follow-up turn on a cached 4K chat: first token</th><th>+32 tok</th><th>+128</th><th>+512</th><th>+4096</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Engine">capy-flash, tensor parallel</td><td data-l="+32"><b>103 ms</b></td><td data-l="+128"><b>208 ms</b></td><td data-l="+512">459 ms</td><td data-l="+4096">1,157 ms</td></tr>
+        <tr><td data-l="Engine">Basalt, layer split</td><td data-l="+32">202 ms</td><td data-l="+128">242 ms</td><td data-l="+512"><b>378 ms</b></td><td data-l="+4096"><b>938 ms</b></td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">The median of 3 reps, all prefix-cache hits. Basalt pays a fixed cost of about 200 ms per turn, and capy-flash about 100 ms. That fixed cost is what Plan S should attack. Prompt reading itself is already faster in Basalt. Data: <code>…/capy-compare/t2/RESULTS.md</code> (M0.4b).</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in two">
+    <div class="panel">
+      <h3>Mailbox probe on our pair <span class="tag M">measured</span></h3>
+      <p class="note">capy-flash's own probe tool, built with nvcc 13.2 + g++-15, run on GPU 0 (Gen4 x8) and GPU 1 (Gen4 x4), no P2P. µs per exchange, chain of 128.</p>
+      <div id="probe"></div>
+      <p class="note">Both directions cost the same (6.6 vs 6.7 µs), so the x4 link does not limit it: the cost is latency, not bandwidth. capy-flash reports 3.7 µs at 10 KiB on PCIe 5 cards. An 8-row DFlash2 verify needs about 64-80 KiB per exchange, beyond what we swept: about 2 ms per round (estimate).</p>
+    </div>
+    <div class="panel">
+      <h3>Verdict</h3>
+      <ul class="plain">
+        <li><b>Don't build TP2 yet.</b> The gain is for one chat only, about 1.1-1.4x (estimate), and the effort is weeks. It would need new work for the elastic KV on split, unequal cards and the pipelined batch.</li>
+        <li><b>The crossing mechanism is the same idea in both engines.</b> Kernels store into mapped pinned host memory and the other card polls a flag. basalt crosses once per window; capy-flash crosses 80-128 times per round, so it tuned the kernel hard.</li>
+        <li><b>Correction (Fable's second pass):</b> basalt's hand-off is not unbounded. A 60 s stall watchdog releases every flag and ends the engine (<code>verify/execution.cpp:70</code>), and <code>DraftPolicy</code> already picks the window size per step from measured cost. T3 and T5 bring nothing new.</li>
+        <li><b>Measured:</b> the spec sweep found the default (8) already best; "no draft" lost everywhere. Next is a zero-code measurement pack (M0) that decides whether TP2 has a case at all.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Area by area</h2>
+    <p class="note">Evidence: <span class="tag V">V</span> read in code · <span class="tag D">D</span> from docs · <span class="tag M">M</span> measured on our machine · <span class="tag S">S</span> self-reported by the project · <span class="tag E">E</span> estimate. Much of the basalt side comes from its docs; kernel bodies for GDN, QSA and MoE decode were not read on either side.</p>
+    <div class="axes" id="axes"></div>
+  </div>
+</section>
+
+<section class="band zone">
+  <div class="in">
+    <h2>Published numbers: not comparable</h2>
+    <p class="note">The hardware differs: the 5070 Ti pair has about 2x our bandwidth, and one 5090 has about 4x one of our cards. Prompts differ too. The probe above is the only like-for-like figure. Scaled by bandwidth, capy-flash's 6.67 ms round would be 11-13 ms on our pair, about 230-270 tok/s against 202 on the basalt split <span class="tag E">E</span>.</p>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Model</th><th>capy-flash, 2x 5070 Ti <span class="tag S">S</span></th><th>basalt, hardware named <span class="tag S">S</span></th><th>Ours, 2x 5060 Ti <span class="tag M">M</span></th></tr></thead>
+      <tbody id="nums"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>What to test in basalt, best first</h2>
+    <ol class="tests" id="tests"></ol>
+  </div>
+</section>
+
+<section class="band zone">
+  <div class="in two">
+    <div>
+      <h2>Where basalt is ahead</h2>
+      <ul class="plain" id="better"></ul>
+    </div>
+    <div>
+      <h2>Not checked yet</h2>
+      <ul class="plain" id="open"></ul>
+      <p class="note" style="margin-top:14px">Files: <code>master/research/capy-flash-vs-basalt-fable.md</code> (full report with path:line refs), the agents' notes <code>capy-flash-analysis-*.md</code> and <code>basalt-analysis-*.md</code>, the probe <code>/mnt/ai_models/llm-bench/evals/capy-mailbox/SUMMARY.md</code>.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tag=t=>`<span class="tag ${t}">${t}</span>`;
+const probe=[["Mailbox, 4 KiB",4.84,""],["Mailbox, 10 KiB",6.7,""],["Mailbox + 20 µs work",9.0,""],["Mailbox, 40 KiB",16.44,""],["Driver copies, 10 KiB",23.0,"c"]];
+document.getElementById('probe').innerHTML=probe.map(([l,v,c])=>`<div class="bar"><span>${l}</span><div><div class="b ${c}" style="width:${(v/23*100).toFixed(1)}%"></div></div><span class="v">${v} µs</span></div>`).join('');
+
+const axes=[
+["Two-GPU split",
+ "2-way tensor parallel: heads, MLP rows, output head by vocab half, experts by id parity. Two all-reduces per layer through a fused mailbox kernel: release/acquire flags, epochs, bounded spin, falls back to copies. One graph holds both cards. "+tag('V'),
+ "Layer split: contiguous layers per card, cut by free VRAM. One hand-off per window: 3 copy kernels + a signal, then wait + 3 copies on the other card. 0/1 flag, no timeout. Pipelined batch keeps both cards busy at 2+ chats (upstream v0.7.3). Also peer and pool modes, up to 8 cards, unequal cards. "+tag('V'),
+ "capy-flash for one chat and for failure handling; basalt for many chats and mixed cards."],
+["Decode step",
+ "One graph per batch size and length tier, swapped with cudaGraphExecUpdate. Draft, verify and feature capture in one graph; acceptance on the device. PDL in 19 kernel files. "+tag('D'),
+ "Windows recorded as CUDA graphs, per layer pre/post. Commit runs on a second stream beside the next draft; later GDN layers commit lazily. Host gap 1.3 ms at 131K, rising to 8 ms at 987K on our split. "+tag('V')+tag('M'),
+ "Even at short context. basalt's host gap at very long context is a known cost."],
+["Prefill",
+ "1,024-token chunks that take turns with decode rounds, never running beside them. At tp2, two half-chunk lanes overlap one exchange with compute (+4-9%). Qwen4 52K prompt at 8,255 tok/s. "+tag('S'),
+ "4,096-row chunks read beside other chats' decode windows. FP4 x FP4 experts from 1,024 rows. 32.7K tok/s at 16K on one 5090. "+tag('S'),
+ "basalt: bigger chunks, and prefill runs beside decode."],
+["Scheduler and cache",
+ "One worker thread. Max 8 chats (Qwen) or 16 (Inkling). A request starts only when all its memory is guaranteed. Shared prefixes with host RAM and disk tiers. The Qwen4 launcher serves one request at a time. "+tag('D'),
+ "1-64 slots drawing from one KV pool, continuous batching, parked prefixes in pinned RAM. Python server with a multi-model router. "+tag('D'),
+ "basalt on throughput; capy-flash has a disk tier for idle chats."],
+["Memory and expert offload",
+ "Fixed plan, refuses to load if it doesn't fit. CPU experts (Flash-Next only) on AVX-512/AVX2. The GPU waits with cuStreamWaitValue32, so it holds no SM and runs resident experts in the meantime. "+tag('A'),
+ "Plans at run time: elastic KV takes the coldest expert slots, adaptive expert tier, peer copies, VRAM lending, idle sleep. CPU misses with q8_1 activations. "+tag('D'),
+ "basalt overall; capy-flash's stream wait is the cleaner miss path (T7)."],
+["GEMM and NVFP4",
+ "One kernel selection per (N,K) shape, 25 NVFP4 shapes, routes pinned by a test. W4A16 ladder plus a W4A4 block-scaled FP4 tensor-core ladder from 4-17 tokens. "+tag('A'),
+ "Decode is W4A16 on tensor cores. FP4 x FP4 only for prompt reads of 1,024+ rows, each activation row as two FP4 terms for accuracy. Calibrated scales, plus STQ and EXL3 packs. "+tag('A'),
+ "capy-flash on tuning discipline; basalt on quality and format range."],
+["Attention and KV",
+ "64-token pages with copy-on-write sharing. BF16, INT8, FP8, NVFP4 and K8V4 formats, Hadamard-rotated. Split-KV decode. "+tag('A'),
+ "fp16, int8, nvfp4, q4_0, k8v4 and k8v5 formats with FWHT rotation. Paged, with addresses kept stable by VMM as the KV grows. "+tag('A'),
+ "Even."],
+["GDN and verify state",
+ "ReplaySSM: verify records the raw inputs and folds only the accepted prefix, bit for bit. "+tag('D'),
+ "Same record-then-replay design, with the fold running beside the next draft. "+tag('V'),
+ "Even; basalt overlaps the fold."],
+["Long context",
+ "QSA top-512 blocks, KV kept in pinned RAM with a block cache, 1M tokens on 2x16 GB. "+tag('D'),
+ "QSA score, top-k, resolve and attend; --kv-resident streams KV. 1M measured on our split: 82 tok/s at 987K. "+tag('M'),
+ "Even; basalt has measured 1M runs on our machine."],
+["MoE",
+ "2-kernel router, slot kernel at decode, grouped tiles with fused SwiGLU. At tp2, card r runs experts with id % 2 == r, with no balancing. "+tag('A'),
+ "Mixer + router, then experts + combine, per layer. Kernel bodies not read. "+tag('V'),
+ "Unknown. The parity split leaves one card doing about 5 of 8 experts on a typical token "+tag('E')+"."],
+["Speculative decoding",
+ "MTP (adaptive K), DFlash2, DSpark. --spec auto picks per step between DSpark, DFlash2 and no draft (255 vs 205 tok/s on Inkling). Qwen4 MTP vocab shortlist (+6%). "+tag('S'),
+ "DFlash2 with a selector and a vocab shortlist, MTP on split (upstream). Inkling: DSpark + suffix drafter with a policy on tokens/ms. One drafter per model. "+tag('V'),
+ "basalt on structured output; capy-flash on policy (T3)."],
+["Exactness",
+ "Mailbox and copies give identical bits. Verify is exact per block width, not across widths. "+tag('V'),
+ "Greedy output bitwise the same with drafting on or off and batched vs solo (except experts split VRAM/RAM). "+tag('D'),
+ "basalt states stronger guarantees."],
+["Tests and robustness",
+ "Bit-exact tp2 gate, route-pinning test, hang test, transport recovery with fault injection. "+tag('D'),
+ "367 test files, kernel parity tests, KLD quality suite, --diag-gpu-check. The split wait has no timeout. "+tag('V'),
+ "capy-flash on transport failures; basalt on breadth."],
+["Models and hardware",
+ "4 models. sm_120a only, CUDA 13.1, 1 or 2 matched cards. "+tag('D'),
+ "10 model families, sm_120/121 and sm_89 peers, Linux and Windows, up to 8 mixed cards. "+tag('D'),
+ "basalt."]];
+document.getElementById('axes').innerHTML=axes.map(([h,c,b,a])=>`<div class="ax"><h3>${h}</h3><dl><dt>capy-flash</dt><dd>${c}</dd><dt>basalt</dt><dd>${b}</dd><dt>Ahead</dt><dd class="ahead">${a}</dd></dl></div>`).join('');
+
+const nums=[
+["Qwen4-35B-A3B decode","447 tok/s MTP3 (6.67 ms/round, 67.7% accepted, short prompts)","1x 5090: drafting off 313; DFlash2 445 / 1,080 / 369 (chat / structured / prose)","one card 171 / 363 / 131; split with DFlash2 (our fork, PR #1307) 202 / 386 / 151 at 16K"],
+["Qwen4 prompt read","8,255 tok/s at 52K","32,715 at 16K (5090)","1,400 at 732K (one card)"],
+["Qwen4, several chats","one request per launcher profile","5,581 aggregate at 32 chats (5090)","split 4x96K: 172 / 212 / 232 at 1 / 2 / 4 chats"],
+["Inkling 2 Mini decode","255 (auto), 205 (DSpark alone)","5090: 347 / 628 / 296","fork split: 94 at 175K, 59 at 500K"]];
+document.getElementById('nums').innerHTML=nums.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${['Model','capy-flash','basalt','Ours'][i]}">${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const tests=[
+["Run capy-flash on our pair against the basalt split","Is TP2 worth it? This answers it in a day instead of after weeks of prototyping. Same model and prompts (chat / structured / prose, 16K and 131K) on both engines, recording ms per round and tok/s.","none by itself; decides T8","M","needs a 63 GB download of third-party weights (Qwen4 43 GB + Inkling 20 GB); asking first"],
+["Measure the splittable share of a basalt window","Use the fork's stage timer to split one window's GPU time into parts TP2 could halve (experts, heads, output head) and parts it must repeat on both cards (mixers, norms, router).","none; turns the 1.1-1.4x estimate into a number","S","no download; GPUs only"],
+["Choose the drafter per step, including no draft","On sampled long prose, drafting may lose. Try first without code: --spec 0 vs --spec 8 at T=0.7 on both models. If 0 ever wins, add a no-draft outcome and a measured choice between two drafters.","+5-15% on prose, 0 on code and JSON (estimate)","S to measure, M to build","output unchanged by design"],
+["Sweep the spec width on our slower cards","--spec 4 / 6 / 8 / 12 / 16 x chat / structured / prose, on the split and on one card. Verify width costs more here than on a 5090. capy-flash's adaptive K gave +11-37% on JSON and code edits.","+5-10% on structured (estimate)","S","none"],
+["Harden and fuse the split hand-off","One kernel stores the buffers and releases an epoch flag. The receiver polls with a limit and an abort word. No host flag reset. Test with --diag-gpu-check and by never raising the flag.","under 0.5% speed; a stalled card can no longer hang the graph","S","low"],
+["FP4 x FP4 experts below 1,024 rows","Short prompt chunks (tool results, short turns) of 64-1,023 rows may read faster on block-scaled MMA. Lower the threshold behind an --exp flag; measure read tok/s and KLD.","+20-50% on short reads, 0 on decode (estimate)","M","accuracy, and bitwise batch identity across the threshold"],
+["Wait on a stream value for CPU-expert misses","capy-flash waits with cuStreamWaitValue32, so no SM spins and resident experts keep running. Check how basalt's CPU-miss path waits.","a few % at 500K+ with experts in RAM (estimate)","M","medium (stream ops inside captured graphs)"],
+["TP2 prototype for qwen4exp","Only if T1 shows 1.25x or more for one chat. Shard loader, 2-device graph, all-reduce kernel, new parity gates, KV and GDN state split per card.","1.1-1.4x for one chat, 0 or less at 2+ chats (estimate)","L (weeks)","high; loses the pipelined batch, elastic KV on split and unequal-card support until redone"]];
+document.getElementById('tests').innerHTML=tests.map((t,i)=>`<li><span class="n">T${i+1}</span><div><h3>${esc(t[0])}</h3><p style="margin:4px 0 0">${esc(t[1])}</p><div class="row"><span>Gain <b>${esc(t[2])}</b></span><span>Effort <b>${esc(t[3])}</b></span><span>Risk <b>${esc(t[4])}</b></span></div></div></li>`).join('');
+
+const better=["10 model families against 4; Windows; up to 8 cards; unequal cards such as a 5090 with a 5060 Ti.","Memory that moves at run time: elastic KV, adaptive expert tier, peer copies, VRAM lending.","Concurrency: 64 slots with prefill beside decode; capy-flash stops at 8 and serves Qwen4 one request at a time.","Stronger exactness: same bits with drafting on or off, and batched vs solo.","Bigger prefill chunks and a higher published read rate.","Quantization quality: calibrated NVFP4 scales, 16-bit activations at decode.","Structured output: DFlash2 with a selector, 1,080 tok/s on a 5090.","One crossing per window, so the link and its failure modes matter far less."];
+document.getElementById('better').innerHTML=better.map(s=>`<li>${esc(s)}</li>`).join('');
+const open=["capy-flash's exchange count for Qwen4-35B-A3B: 80 comes from 2 per layer x 40 layers; the docs state 96 only for 48-block models.","Whether capy-flash's Qwen4 profile runs experts as W4A4 or A16 (its docs say both).","Launch counts per round on capy-flash.","Kernel bodies of GDN, QSA and MoE decode in both engines.","basalt's hand-off cost on its own, and where it resets the hand-off flag.","basalt's sampled (T>0) verify rule and disk persistence of chats."];
+document.getElementById('open').innerHTML=open.map(s=>`<li>${esc(s)}</li>`).join('');
+}
+</script>

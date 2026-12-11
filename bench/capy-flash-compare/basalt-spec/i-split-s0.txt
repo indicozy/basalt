@@ -1,0 +1,14 @@
+basalt-bench: starting /mnt/ai_models/llm-bench/src/basalt/bin/basalt (log: /mnt/ai_models/llm-bench/evals/capy-compare/basalt-spec/logs/i-split-s0/engine.log)
+basalt-bench: loading 16.6 GiB
+basalt-bench: loading weights 16.6 / 16.6 GiB done (7 s)
+basalt-bench: engine ready in 8 s
+  run 1 conv    77.5 tok/s, 1200 tokens
+  run 1 struct  76.2 tok/s, 8192 tokens
+  run 1 prose   79.2 tok/s, 1044 tokens
+basalt-bench  build fc721dec25  power limit 180 W
+
+| test      | t/s | accept % | draft len |
+| --------- | --: | -------: | --------: |
+| tg conv   |  78 |        - |         - |
+| tg struct |  76 |        - |         - |
+| tg prose  |  79 |        - |         - |

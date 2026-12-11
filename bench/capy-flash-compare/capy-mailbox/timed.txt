@@ -1,0 +1,16 @@
+NInfer TP2 mailbox probe: payload 10240 bytes, chain 128, spin limit 1000000
+CUDA driver 13.5, runtime 13.2
+OS: Linux
+device 0: NVIDIA GeForce RTX 5060 Ti, sm_120, PCI 0000:01:00, 15.5 GiB, mapHost 1, UVA 1, hostNativeAtomics 0
+device 1: NVIDIA GeForce RTX 5060 Ti, sm_120, PCI 0000:05:00, 15.5 GiB, mapHost 1, UVA 1, hostNativeAtomics 0
+peer access 0->1: 0, 1->0: 0 (0 = no P2P; both transports work without it)
+
+[1] startup probe: one exchange captured in a two-device graph (engine rule: hang or > 50 ms => copies)
+  exchange: 0.032 ms, hang word 0 => mailbox usable
+
+[timed] anatomy at 10240 bytes, chain x128: medians over exchanges, us
+  pipelined g2 t64 acquire sleep100 timed (5 blocks, warp 0 and the slowest of 10 warps)
+    rank 0 (SM clock 2.65 GHz, peer flag already there at the first poll in 0/128):
+      loads+stores 0.34 | release 0.54 | poll 3.49 | read+combine 1.34 | total 5.71 | slowest warp: flag seen 4.41, end 5.92 (globaltimer)
+    rank 1 (SM clock 2.86 GHz, peer flag already there at the first poll in 128/128):
+      loads+stores 0.32 | release 0.50 | poll 2.35 | read+combine 2.29 | total 5.46 | slowest warp: flag seen 3.20, end 6.02 (globaltimer)

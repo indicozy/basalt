@@ -1,0 +1,91 @@
+NInfer TP2 mailbox probe: payload 10240 bytes, chain 128, spin limit 1000000
+CUDA driver 13.5, runtime 13.2
+OS: Linux
+device 0: NVIDIA GeForce RTX 5060 Ti, sm_120, PCI 0000:01:00, 15.5 GiB, mapHost 1, UVA 1, hostNativeAtomics 0
+device 1: NVIDIA GeForce RTX 5060 Ti, sm_120, PCI 0000:05:00, 15.5 GiB, mapHost 1, UVA 1, hostNativeAtomics 0
+peer access 0->1: 0, 1->0: 0 (0 = no P2P; both transports work without it)
+
+[1] startup probe: one exchange captured in a two-device graph (engine rule: hang or > 50 ms => copies)
+  exchange: 0.034 ms, hang word 0 => mailbox usable
+
+[sweep] us per exchange, graph chain x128, 2 alternating slots, mean of 20 replays
+payload  kernel                                     blocks    us/exch
+4096     pipelined g1 t64 acquire sleep100               4       4.85
+4096     pipelined g1 t64 early+fence sleep100           4       6.28
+4096     pipelined g1 t128 acquire sleep100              2       4.91
+4096     pipelined g1 t128 early+fence sleep100          2       6.55
+4096     pipelined g1 t256 acquire sleep100              1       4.94
+4096     pipelined g1 t256 early+fence sleep100          1       6.55
+4096     pipelined g2 t64 acquire sleep100               2       4.84
+4096     pipelined g2 t64 early+fence sleep100           2       6.14
+4096     pipelined g2 t128 acquire sleep100              1       4.90
+4096     pipelined g2 t128 early+fence sleep100          1       6.29
+4096     pipelined g2 t256 acquire sleep100              1       4.94
+4096     pipelined g2 t256 early+fence sleep100          1       6.51
+4096     pipelined g4 t64 acquire sleep100               1       5.05
+4096     pipelined g4 t64 early+fence sleep100           1       6.91
+4096     pipelined g4 t128 acquire sleep100              1       4.96
+4096     pipelined g4 t128 early+fence sleep100          1       6.81
+4096     pipelined g4 t256 acquire sleep100              1       4.96
+4096     pipelined g4 t256 early+fence sleep100          1       6.85
+4096     pipelined g8 t64 acquire sleep100               1       5.05
+4096     pipelined g8 t64 early+fence sleep100           1       7.17
+4096     pipelined g8 t128 acquire sleep100              1       5.16
+4096     pipelined g8 t128 early+fence sleep100          1       7.18
+4096     pipelined g8 t256 acquire sleep100              1       5.18
+4096     pipelined g8 t256 early+fence sleep100          1       7.22
+4096     pipelined g2 t64 acquire sleep0                 2       4.87
+4096     pipelined g2 t64 acquire sleep32                2       4.88
+10240    pipelined g1 t64 acquire sleep100              10       6.68
+10240    pipelined g1 t64 early+fence sleep100          10       8.42
+10240    pipelined g1 t128 acquire sleep100              5       7.09
+10240    pipelined g1 t128 early+fence sleep100          5       8.84
+10240    pipelined g1 t256 acquire sleep100              3       7.79
+10240    pipelined g1 t256 early+fence sleep100          3       8.94
+10240    pipelined g2 t64 acquire sleep100               5       6.70
+10240    pipelined g2 t64 early+fence sleep100           5       7.56
+10240    pipelined g2 t128 acquire sleep100              3       7.16
+10240    pipelined g2 t128 early+fence sleep100          3       8.07
+10240    pipelined g2 t256 acquire sleep100              2       7.74
+10240    pipelined g2 t256 early+fence sleep100          2       8.06
+10240    pipelined g4 t64 acquire sleep100               3       6.96
+10240    pipelined g4 t64 early+fence sleep100           3       7.92
+10240    pipelined g4 t128 acquire sleep100              2       7.14
+10240    pipelined g4 t128 early+fence sleep100          2       8.45
+10240    pipelined g4 t256 acquire sleep100              1       7.33
+10240    pipelined g4 t256 early+fence sleep100          1       8.58
+10240    pipelined g8 t64 acquire sleep100               2       7.09
+10240    pipelined g8 t64 early+fence sleep100           2       8.08
+10240    pipelined g8 t128 acquire sleep100              1       7.35
+10240    pipelined g8 t128 early+fence sleep100          1       8.75
+10240    pipelined g8 t256 acquire sleep100              1       7.44
+10240    pipelined g8 t256 early+fence sleep100          1       8.84
+10240    pipelined g2 t64 acquire sleep0                 5       6.71
+10240    pipelined g2 t64 acquire sleep32                5       6.71
+40960    pipelined g1 t64 acquire sleep100              40      18.12
+40960    pipelined g1 t64 early+fence sleep100          40      18.96
+40960    pipelined g1 t128 acquire sleep100             20      18.12
+40960    pipelined g1 t128 early+fence sleep100         20      19.04
+40960    pipelined g1 t256 acquire sleep100             10      18.13
+40960    pipelined g1 t256 early+fence sleep100         10      19.37
+40960    pipelined g2 t64 acquire sleep100              20      16.44
+40960    pipelined g2 t64 early+fence sleep100          20      17.91
+40960    pipelined g2 t128 acquire sleep100             10      18.06
+40960    pipelined g2 t128 early+fence sleep100         10      18.95
+40960    pipelined g2 t256 acquire sleep100              5      16.97
+40960    pipelined g2 t256 early+fence sleep100          5      18.81
+40960    pipelined g4 t64 acquire sleep100              10      16.65
+40960    pipelined g4 t64 early+fence sleep100          10      18.71
+40960    pipelined g4 t128 acquire sleep100              5      17.63
+40960    pipelined g4 t128 early+fence sleep100          5      18.79
+40960    pipelined g4 t256 acquire sleep100              3      16.61
+40960    pipelined g4 t256 early+fence sleep100          3      18.78
+40960    pipelined g8 t64 acquire sleep100               5      16.51
+40960    pipelined g8 t64 early+fence sleep100           5      18.74
+40960    pipelined g8 t128 acquire sleep100              3      16.73
+40960    pipelined g8 t128 early+fence sleep100          3      18.57
+40960    pipelined g8 t256 acquire sleep100              2      16.82
+40960    pipelined g8 t256 early+fence sleep100          2      18.67
+40960    pipelined g2 t64 acquire sleep0                20      16.50
+40960    pipelined g2 t64 acquire sleep32               20      16.48
+sweep: every variant bit-exact against the CPU reference
