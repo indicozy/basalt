@@ -1,0 +1,17 @@
+basalt-bench: loading 18.4 GiB
+basalt-bench: loading weights 18.4 / 18.4 GiB done (3 s)
+basalt-bench: engine ready in 4 s
+  run 1 struct  246.9 tok/s, 7630 tokens
+  run 1 prose   59.8 tok/s, 1182 tokens
+  run 1 pp16384 16676 tokens, 5342 t/s engine, 5259 t/s wall
+basalt-bench  build 2fefceb0dc  power limit 150 W
+
+| test      |  t/s | accept % | draft len |
+| --------- | ---: | -------: | --------: |
+| pp16384   | 5342 |        - |         - |
+| tg struct |  247 |     87.1 |     14.24 |
+| tg prose  |   60 |     34.0 |      5.27 |
+
+basalt serve: prompt 98 tokens = 0 reused + 98 read in 87 ms (1122.9 tok/s), net read in 87 ms (1123.1 tok/s), 7630 generated in 30899 ms (246.9 tok/s), drafts accepted 7061 of 8105, 1 checkpoints
+basalt serve: prompt 19 tokens = 0 reused + 19 read in 49 ms (384.5 tok/s), net read in 49 ms (384.6 tok/s), 1182 generated in 19761 ms (59.8 tok/s), drafts accepted 759 of 2235, 1 checkpoints
+basalt serve: prompt 16676 tokens = 0 reused + 16676 read in 3122 ms (5341.9 tok/s), net read in 3122 ms (5341.9 tok/s), 32 generated in 470 ms (68.1 tok/s), drafts accepted 24 of 47, 1 checkpoints

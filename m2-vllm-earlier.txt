@@ -1,0 +1,92 @@
+# vLLM 1 to 8 chats and long prompts, from the earlier session (same card, same checkpoint)
+engine loops chats prompt | total tok/s | writing tok/s | each tok/s | first token s (median, worst) | tokens
+vllm 2   1   100 |    85.6 |    87.0 |   87.0 | 0.06 0.06 | 256 | 12922 MiB
+vllm 2   1  1000 |    79.0 |    86.2 |   86.2 | 0.28 0.28 | 256 | 12922 MiB
+vllm 2   4   100 |   320.6 |   334.6 |   83.7 | 0.15 0.15 | 1024 | 12968 MiB
+vllm 2   4  1000 |   242.9 |   324.9 |   77.8 | 0.92 1.09 | 1024 | 12968 MiB
+vllm 2   8   100 |   612.5 |   661.6 |   82.7 | 0.26 0.26 | 2048 | 13034 MiB
+vllm 2   8  1000 |   378.3 |   624.1 |   65.2 | 1.48 2.17 | 2048 | 13034 MiB
+vllm 2  16   100 |  1061.8 |  1213.4 |   75.9 | 0.49 0.50 | 4096 | 13346 MiB
+vllm 2  16  1000 |   511.5 |  1095.2 |   47.4 | 2.58 4.33 | 4096 | 13346 MiB
+vllm 2  32   100 |  1719.4 |  2134.5 |   64.0 | 0.76 0.95 | 8192 | 13522 MiB
+vllm 2  32  1000 |   621.3 |  1785.2 |   30.7 | 4.79 8.75 | 8192 | 13522 MiB
+engine loops chats prompt | total tok/s | writing tok/s | each tok/s | first token s (median, worst) | tokens
+vllm 4   1   100 |    53.1 |    53.9 |   53.9 | 0.09 0.09 | 256 | 12902 MiB
+vllm 4   1  1000 |    48.9 |    53.4 |   53.4 | 0.46 0.46 | 256 | 12902 MiB
+vllm 4   4   100 |   199.6 |   207.9 |   52.0 | 0.23 0.23 | 1024 | 13014 MiB
+vllm 4   4  1000 |   150.3 |   201.8 |   49.2 | 1.61 1.78 | 1024 | 13014 MiB
+vllm 4   8   100 |   380.4 |   410.2 |   51.3 | 0.41 0.41 | 2048 | 13082 MiB
+vllm 4   8  1000 |   232.8 |   386.4 |   42.2 | 2.71 3.56 | 2048 | 13082 MiB
+vllm 4  16   100 |   660.1 |   752.3 |   47.0 | 0.78 0.78 | 4096 | 13354 MiB
+vllm 4  16  1000 |   313.3 |   674.8 |   30.1 | 4.52 7.12 | 4096 | 13354 MiB
+vllm 4  32   100 |  1064.3 |  1315.0 |   40.1 | 1.32 1.51 | 8192 | 13538 MiB
+vllm 4  32  1000 |   379.5 |  1095.8 |   19.2 | 8.14 14.36 | 8192 | 13538 MiB
+engine loops chats prompt | total tok/s | writing tok/s | each tok/s | first token s (median, worst) | tokens
+vllm 2   1  8000 |    48.0 |    82.0 |   82.0 | 2.23 2.23 | 256 | 12922 MiB
+vllm 2   1 32000 |    18.6 |    66.5 |   66.5 | 9.92 9.92 | 256 | 12922 MiB
+vllm 2   1 64000 |     9.5 |    57.2 |   57.2 | 22.52 22.52 | 256 | 12922 MiB
+vllm 2   1 128000 |     4.2 |    43.5 |   43.5 | 55.80 55.80 | 256 | 12922 MiB
+vllm 2   1 200000 |     2.3 |    34.9 |   34.9 | 106.20 106.20 | 256 | 12922 MiB
+engine loops chats prompt | total tok/s | writing tok/s | each tok/s | first token s (median, worst) | tokens
+vllm 2   4 32000 |    22.5 |   165.1 |   13.5 | 25.14 39.94 | 1024 | 13000 MiB
+vllm 2   4 64000 |    10.0 |    63.3 |    6.8 | 57.02 97.70 | 1024 | 13000 MiB
+engine loops chats prompt | total tok/s | writing tok/s | each tok/s | first token s (median, worst) | tokens
+vllm 2   8 32000 |    22.5 |   111.1 |    6.2 | 45.68 86.56 | 2048 | 13058 MiB
+
+# the server's flags in these runs
+server-vllm-2-8.log: 'dtype': 'bfloat16' 'max_model_len': 33000 'hf_overrides': {'n_recurrent_loops': 2, 'recurrent_kv_cache_mode': 'per_loop'} 'gpu_memory_utilization': 0.85 'enable_prefix_caching': False 'max_num_seqs': 8 
+server-vllm-4-8.log: 'dtype': 'bfloat16' 'max_model_len': 1024 'hf_overrides': {'n_recurrent_loops': 4, 'recurrent_kv_cache_mode': 'per_loop'} 'gpu_memory_utilization': 0.85 'enable_prefix_caching': False 'max_num_seqs': 8 
+srv-vllm-nvfp4-l2-draft.log: 'dtype': 'bfloat16' 'max_model_len': 16384 'hf_overrides': {'n_recurrent_loops': 2, 'recurrent_kv_cache_mode': 'per_loop'} 'gpu_memory_utilization': 0.85 'enable_prefix_caching': False 'max_num_seqs': 1 'speculative_config': {'method': 'loop_draft', 'num_speculative_tokens': 3, 'draft_loops': 1} 
+srv-vllm-nvfp4-l4-draft.log: 'dtype': 'bfloat16' 'max_model_len': 16384 'hf_overrides': {'n_recurrent_loops': 4, 'recurrent_kv_cache_mode': 'per_loop'} 'gpu_memory_utilization': 0.85 'enable_prefix_caching': False 'max_num_seqs': 1 'speculative_config': {'method': 'loop_draft', 'num_speculative_tokens': 3, 'draft_loops': 1} 
+
+# one chat with and without drafts (basalt here is the build of that session)
+prompt text chars: {'short': 178, 'mid': 6190, 'long': 34136}
+  arm loops=2 loop-draft=0 short: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=0 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=0 long: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=0 mid-s1: tg=256/length
+  arm loops=2 loop-draft=0 mid-s2: tg=256/length
+  arm loops=2 loop-draft=0 mid-s3: tg=256/length
+  arm loops=2 loop-draft=7 short: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=7 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=7 long: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=7 mid-s1: tg=256/length
+  arm loops=2 loop-draft=7 mid-s2: tg=256/length
+  arm loops=2 loop-draft=7 mid-s3: tg=256/length
+  arm loops=4 loop-draft=0 short: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=0 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=0 long: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=0 mid-s1: tg=256/length
+  arm loops=4 loop-draft=0 mid-s2: tg=256/length
+  arm loops=4 loop-draft=0 mid-s3: tg=256/length
+  arm loops=4 loop-draft=7 short: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=7 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=7 long: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=7 mid-s1: tg=256/length
+  arm loops=4 loop-draft=7 mid-s2: tg=256/length
+  arm loops=4 loop-draft=7 mid-s3: tg=256/length
+arm(loops/loop-draft)  request     median tok/s   min    max    prompt ms  tokens  windows  tok/window  accepted/window
+2/0                   short              84.2   82.5   88.7          0  256/256/256     768       1.00           0.00
+2/0                   mid                79.6   78.5   89.9        700  256/256/256     768       1.00           0.00
+2/0                   long               76.2   73.9   76.4       3900  256/256/256     768       1.00           0.00
+2/0                   mid-s1             73.7   73.7   73.7        700          256     256       1.00           0.00
+2/0                   mid-s2             80.1   80.1   80.1          0          256     256       1.00           0.00
+2/0                   mid-s3             82.7   82.7   82.7          0          256     256       1.00           0.00
+2/7                   short             106.6   99.4  107.6          0  256/256/256     242       3.31           2.20
+2/7                   mid               101.8  100.1  102.7        700  256/256/256     230       3.52           2.40
+2/7                   long               95.8   95.8   96.5       3900  256/256/256     275       2.99           1.80
+2/7                   mid-s1             98.1   98.1   98.1        700          256      89       3.19           1.90
+2/7                   mid-s2             99.0   99.0   99.0          0          256      87       3.20           1.95
+2/7                   mid-s3             97.1   97.1   97.1          0          256      96       2.99           1.67
+4/0                   short              57.3   56.7   57.3          0  256/256/256     768       1.00           0.00
+4/0                   mid                55.9   55.8   56.0       1100  256/256/256     768       1.00           0.00
+4/0                   long               52.9   52.8   53.0       6500  256/256/256     768       1.00           0.00
+4/0                   mid-s1             55.9   55.9   55.9       1100          256     256       1.00           0.00
+4/0                   mid-s2             56.0   56.0   56.0          0          256     256       1.00           0.00
+4/0                   mid-s3             55.9   55.9   55.9          0          256     256       1.00           0.00
+4/7                   short              88.1   87.2   88.3          0  256/256/256     217       3.75           2.58
+4/7                   mid                79.2   78.0   79.6       1100  256/256/256     270       3.16           1.86
+4/7                   long               79.0   77.2   79.5       6500  256/256/256     242       3.42           2.19
+4/7                   mid-s1             74.5   74.5   74.5       1100          256      89       3.40           1.92
+4/7                   mid-s2             77.9   77.9   77.9          0          256      84       3.46           2.08
+4/7                   mid-s3             76.7   76.7   76.7          0          256      89       3.31           1.94

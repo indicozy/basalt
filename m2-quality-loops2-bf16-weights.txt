@@ -1,0 +1,20 @@
+WARNING: 332308 reference ids were not in the Basalt top-K rows (bounded by the row minimum)
+rows=184951 conversations=417 role=assistant  (+- = conversation bootstrap, 2000 resamples)
+====== KL divergence statistics (top-K + leftover bucket) ======
+Mean KLD           0.000373 +- 0.000010    (per-token naive +- 0.000007)
+  median   KLD     0.000049
+  p90      KLD     0.001076
+  p95      KLD     0.001607
+  p99      KLD     0.003166
+  p99.9    KLD     0.007358
+  max      KLD     1.210505
+====== Token statistics ======
+Same top p        99.159237 +- 0.029676 %
+Mean dp (top)     -0.002368 +- 0.002330 %
+RMS dp (top)       0.885642 +- 0.009777 %
+====== Perplexity (rows whose next token is in the stored top-K) ======
+PPL(Q)             1.362964 +- 0.013304
+PPL(base)          1.363469 +- 0.013322
+ln(PPL Q/base)    -0.000370 +- 0.000056
+PPL(Q)/PPL(base)     0.999630 +- 0.000056
+rows with next token outside top-K (excluded from PPL): 0

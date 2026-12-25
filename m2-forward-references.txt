@@ -1,0 +1,16 @@
+basalt-dory2-fix calm ref 1 draft 0 rc 0 ok lines 282 | 1 loops, 200 tokens: max |difference| median token 1.569e-02, worst 3.040e-02, logits rms 2.014, same top token 200/200
+basalt-dory2-fix calm ref 2 draft 0 rc 0 ok lines 282 | 2 loops, 200 tokens: max |difference| median token 1.711e-02, worst 3.197e-02, logits rms 2.014, same top token 200/200
+basalt-dory2-fix calm ref 2 draft 7 rc 0 ok lines 288 | 2 loops, 200 tokens: max |difference| median token 1.711e-02, worst 3.197e-02, logits rms 2.014, same top token 200/200
+basalt-dory2-fix calm ref 3 draft 0 rc 0 ok lines 282 | 3 loops, 200 tokens: max |difference| median token 1.981e-02, worst 3.585e-02, logits rms 2.007, same top token 200/200
+basalt-dory2-fix calm ref 3 draft 7 rc 0 ok lines 288 | 3 loops, 200 tokens: max |difference| median token 1.981e-02, worst 3.585e-02, logits rms 2.007, same top token 200/200
+basalt-dory2-fix calm ref 4 draft 0 rc 0 ok lines 282 | 4 loops, 200 tokens: max |difference| median token 1.705e-02, worst 3.378e-02, logits rms 2.028, same top token 198/200
+basalt-dory2-fix calm ref 4 draft 7 rc 0 ok lines 288 | 4 loops, 200 tokens: max |difference| median token 1.705e-02, worst 3.378e-02, logits rms 2.028, same top token 198/200
+basalt-dory2-fix calm-nvfp4 ref 1 draft 0 rc 0 ok lines 282 | 1 loops, 200 tokens: max |difference| median token 1.470e-02, worst 3.226e-02, logits rms 2.012, same top token 200/200
+basalt-dory2-fix calm-nvfp4 ref 2 draft 0 rc 0 ok lines 282 | 2 loops, 200 tokens: max |difference| median token 1.646e-02, worst 3.153e-02, logits rms 2.013, same top token 199/200
+basalt-dory2-fix calm-nvfp4 ref 2 draft 7 rc 0 ok lines 288 | 2 loops, 200 tokens: max |difference| median token 1.646e-02, worst 3.153e-02, logits rms 2.013, same top token 199/200
+basalt-dory2-fix calm-nvfp4 ref 3 draft 0 rc 0 ok lines 282 | 3 loops, 200 tokens: max |difference| median token 1.936e-02, worst 3.460e-02, logits rms 2.007, same top token 199/200
+basalt-dory2-fix calm-nvfp4 ref 3 draft 7 rc 0 ok lines 288 | 3 loops, 200 tokens: max |difference| median token 1.936e-02, worst 3.460e-02, logits rms 2.007, same top token 199/200
+basalt-dory2-fix calm-nvfp4 ref 4 draft 0 rc 0 ok lines 282 | 4 loops, 200 tokens: max |difference| median token 1.631e-02, worst 4.143e-02, logits rms 2.028, same top token 198/200
+basalt-dory2-fix calm-nvfp4 ref 4 draft 7 rc 0 ok lines 288 | 4 loops, 200 tokens: max |difference| median token 1.631e-02, worst 4.143e-02, logits rms 2.028, same top token 198/200
+basalt-dory2-fix calm64-nvfp4 ref 2 draft 0 rc 0 ok lines 282 | 2 loops, 200 tokens: max |difference| median token 1.561e-02, worst 2.692e-02, logits rms 2.030, same top token 199/200
+basalt-dory2-fix calm64-nvfp4 ref 2 draft 7 rc 0 ok lines 288 | 2 loops, 200 tokens: max |difference| median token 1.561e-02, worst 2.692e-02, logits rms 2.030, same top token 199/200

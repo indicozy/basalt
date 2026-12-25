@@ -1,0 +1,22 @@
+m2-vllm-l2 ready after 122 s
+m2-vllm-l2 short: prompt 35 in 0.088 s = 399 tok/s, decode 86.7 tok/s, runs [86.7, 86.8, 86.7]
+m2-vllm-l2 mid: prompt 1691 in 0.477 s = 3546 tok/s, decode 85.7 tok/s, runs [85.7, 85.7, 85.8]
+m2-vllm-l2 long: prompt 8994 in 2.535 s = 3548 tok/s, decode 81.6 tok/s, runs [81.6, 81.6, 81.6]
+m2-vllm-l2-draft ready after 160 s
+m2-vllm-l2-draft short: prompt 35 in 0.094 s = 372 tok/s, decode 102.0 tok/s, runs [102.0, 102.0, 101.9]
+m2-vllm-l2-draft mid: prompt 1691 in 0.829 s = 2041 tok/s, decode 90.4 tok/s, runs [90.4, 90.4, 90.4]
+m2-vllm-l2-draft long: prompt 8994 in 4.377 s = 2055 tok/s, decode 87.8 tok/s, runs [87.8, 87.8, 87.9]
+vllm:spec_decode_num_drafts_total{engine="0",model_name="dory"} 662.0
+vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="dory"} 1986.0
+vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="dory"} 1688.0
+m2-vllm-l4 ready after 148 s
+m2-vllm-l4 short: prompt 35 in 0.116 s = 301 tok/s, decode 54.0 tok/s, runs [54.0, 54.0, 54.0]
+m2-vllm-l4 mid: prompt 1691 in 0.769 s = 2200 tok/s, decode 53.2 tok/s, runs [53.3, 53.2, 53.2]
+m2-vllm-l4 long: prompt 8994 in 4.139 s = 2173 tok/s, decode 50.5 tok/s, runs [50.5, 50.5, 50.5]
+m2-vllm-l4-draft ready after 200 s
+m2-vllm-l4-draft short: prompt 35 in 0.123 s = 284 tok/s, decode 86.3 tok/s, runs [86.3, 86.3, 86.3]
+m2-vllm-l4-draft mid: prompt 1691 in 1.134 s = 1491 tok/s, decode 74.3 tok/s, runs [74.3, 74.3, 74.3]
+m2-vllm-l4-draft long: prompt 8994 in 6.020 s = 1494 tok/s, decode 69.6 tok/s, runs [69.6, 69.6, 69.5]
+vllm:spec_decode_num_drafts_total{engine="0",model_name="dory"} 674.0
+vllm:spec_decode_num_draft_tokens_total{engine="0",model_name="dory"} 2022.0
+vllm:spec_decode_num_accepted_tokens_total{engine="0",model_name="dory"} 1676.0

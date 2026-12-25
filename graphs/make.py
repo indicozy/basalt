@@ -40,8 +40,8 @@ f.subplots_adjust(left=0.045,right=0.985,top=0.72,bottom=0.115,wspace=0.1); head
 # 3 drafts
 f,ax=plt.subplots(1,2,figsize=(13,5.6),dpi=150); g=["35-token prompt","1,691","8,994"]
 light=lambda c:{B:"#84b9f3",O:"#f7a578",A:"#7fd9c6"}[c]
-S={2:[("Basalt",light(B),[95.5,93.7,88.8]),("Basalt, --loop-draft 7",B,[110.7,107.1,101.2]),("bf16 state",light(A),[96.1,94.2,89.1]),("bf16 state, --loop-draft 7",A,[111.7,107.7,103.6]),("vLLM",light(O),[85,83,80]),("vLLM, 3 drafts",O,[98,91,87])],
-   4:[("Basalt",light(B),[59.6,58.4,55.2]),("Basalt, --loop-draft 7",B,[91.9,82.5,81.8]),("bf16 state",light(A),[60.0,58.7,55.4]),("bf16 state, --loop-draft 7",A,[90.3,83.3,82.2]),("vLLM",light(O),[53,48,50]),("vLLM, 3 drafts",O,[83,71,66])]}
+S={2:[("Basalt",light(B),[95.5,93.7,88.8]),("Basalt, --loop-draft 7",B,[110.7,107.1,101.2]),("bf16 state",light(A),[96.1,94.2,89.1]),("bf16 state, --loop-draft 7",A,[111.7,107.7,103.6]),("vLLM",light(O),[86.7,85.7,81.6]),("vLLM, 3 drafts",O,[102.0,90.4,87.8])],
+   4:[("Basalt",light(B),[59.6,58.4,55.2]),("Basalt, --loop-draft 7",B,[91.9,82.5,81.8]),("bf16 state",light(A),[60.0,58.7,55.4]),("bf16 state, --loop-draft 7",A,[90.3,83.3,82.2]),("vLLM",light(O),[54.0,53.2,50.5]),("vLLM, 3 drafts",O,[86.3,74.3,69.6])]}
 for a,l in zip(ax,(2,4)): bars(a,g,S[l],125); a.set_title(f"{l} loops",loc="left",fontsize=12,color=INK)
 ax[0].set_ylabel("tokens per second"); f.subplots_adjust(left=0.055,right=0.985,top=0.72,bottom=0.075,wspace=0.1)
-head(f,"Dory 2.0 4B: one chat, with and without drafts from the 1-loop pass",CARD+"256 tokens, median of 3 runs. vLLM was measured in an earlier session."); legend(f,S[2]); f.savefig(OUT+"dory2-drafts.png")
+head(f,"Dory 2.0 4B: one chat, with and without drafts from the 1-loop pass",CARD+"256 tokens, median of 3 runs."); legend(f,S[2]); f.savefig(OUT+"dory2-drafts.png")
