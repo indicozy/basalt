@@ -1,0 +1,50 @@
+prompt text chars: {'short': 178, 'mid': 6190, 'long': 34136}
+  arm loops=2 loop-draft=0 short: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=0 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=0 long: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=0 mid-s1: tg=256/length
+  arm loops=2 loop-draft=0 mid-s2: tg=256/length
+  arm loops=2 loop-draft=0 mid-s3: tg=256/length
+  arm loops=2 loop-draft=7 short: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=7 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=7 long: tg=256/length tg=256/length tg=256/length
+  arm loops=2 loop-draft=7 mid-s1: tg=256/length
+  arm loops=2 loop-draft=7 mid-s2: tg=256/length
+  arm loops=2 loop-draft=7 mid-s3: tg=256/length
+  arm loops=4 loop-draft=0 short: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=0 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=0 long: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=0 mid-s1: tg=256/length
+  arm loops=4 loop-draft=0 mid-s2: tg=256/length
+  arm loops=4 loop-draft=0 mid-s3: tg=256/length
+  arm loops=4 loop-draft=7 short: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=7 mid: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=7 long: tg=256/length tg=256/length tg=256/length
+  arm loops=4 loop-draft=7 mid-s1: tg=256/length
+  arm loops=4 loop-draft=7 mid-s2: tg=256/length
+  arm loops=4 loop-draft=7 mid-s3: tg=256/length
+arm(loops/loop-draft)  request     median tok/s   min    max    prompt ms  tokens  windows  tok/window  accepted/window
+2/0                   short              94.9   94.9   95.0          0  256/256/256     768       1.00           0.00
+2/0                   mid                93.1   93.1   93.1        600  256/256/256     768       1.00           0.00
+2/0                   long               87.9   87.9   87.9       3100  256/256/256     768       1.00           0.00
+2/0                   mid-s1             92.7   92.7   92.7        600          256     256       1.00           0.00
+2/0                   mid-s2             92.7   92.7   92.7          0          256     256       1.00           0.00
+2/0                   mid-s3             92.7   92.7   92.7          0          256     256       1.00           0.00
+2/7                   short             109.6  108.9  111.7          0  256/256/256     255       3.14           2.04
+2/7                   mid               106.2  104.8  106.3        600  256/256/256     235       3.49           2.36
+2/7                   long              100.1   96.2  100.1       3100  256/256/256     267       3.08           1.89
+2/7                   mid-s1            104.8  104.8  104.8        600          256      92       2.98           1.78
+2/7                   mid-s2             97.8   97.8   97.8          0          256      99       2.96           1.60
+2/7                   mid-s3            101.2  101.2  101.2          0          256      92       3.08           1.78
+4/0                   short              59.2   59.1   59.2          0  256/256/256     768       1.00           0.00
+4/0                   mid                58.0   58.0   58.0        900  256/256/256     768       1.00           0.00
+4/0                   long               54.6   54.6   54.6       5100  256/256/256     768       1.00           0.00
+4/0                   mid-s1             57.8   57.8   57.8        900          256     256       1.00           0.00
+4/0                   mid-s2             57.8   57.8   57.8          0          256     256       1.00           0.00
+4/0                   mid-s3             57.8   57.8   57.8          0          256     256       1.00           0.00
+4/7                   short              90.8   90.7   91.1          0  256/256/256     216       3.76           2.60
+4/7                   mid                81.5   81.5   81.5        900  256/256/256     264       3.25           1.92
+4/7                   long               80.8   80.7   81.0       5100  256/256/256     241       3.41           2.20
+4/7                   mid-s1             78.6   78.6   78.6        900          256      89       3.28           1.88
+4/7                   mid-s2             79.3   79.3   79.3          0          256      88       3.33           1.93
+4/7                   mid-s3             72.3   72.3   72.3          0          256     106       2.94           1.42

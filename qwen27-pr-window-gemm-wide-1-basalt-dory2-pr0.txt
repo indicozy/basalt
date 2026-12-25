@@ -1,0 +1,14 @@
+basalt-bench: starting /mnt/ai_models/airig-engines/cmp-dory2/pr/basalt-dory2-pr0/basalt (log: /tmp/basalt-bench-1760284/engine.log)
+basalt-bench: loading 18.4 GiB
+basalt-bench: loading weights 18.4 / 18.4 GiB done (4 s)
+basalt-bench: engine ready in 5 s
+  run 1 struct  246.7 tok/s, 7630 tokens
+  run 1 prose   56.3 tok/s, 1200 tokens
+  run 1 pp16384 16676 tokens, 5331 t/s engine, 5249 t/s wall
+basalt-bench  build d4ea895400  power limit 150 W
+
+| test      |  t/s | accept % | draft len |
+| --------- | ---: | -------: | --------: |
+| pp16384   | 5331 |        - |         - |
+| tg struct |  247 |     87.1 |     14.27 |
+| tg prose  |   56 |     29.3 |      5.57 |

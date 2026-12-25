@@ -1,0 +1,18 @@
+== chats 5 loops 2 context 4096 draft 0 rc 0
+control pass (company again): 288 windows compared, 0 differ, first differing window: none
+staged pass: not run (the sessions have no split pipeline)
+batch check: 288 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the staged pass, 0 differ in the overlapped pass, 0 differ in the control pass: PASSED
+session copy check: not run (this mode cannot copy positional cells)
+basalt dory2: 2 loops, context 4096, 36.0 KiB a token, 3304 MiB of weights, 806 MiB of caches
+== chats 32 loops 2 context 2048 draft 0 rc 0
+control pass (company again): 2014 windows compared, 0 differ, first differing window: none
+staged pass: not run (the sessions have no split pipeline)
+batch check: 2014 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the staged pass, 0 differ in the overlapped pass, 0 differ in the control pass: PASSED
+session copy check: not run (this mode cannot copy positional cells)
+basalt dory2: 2 loops, context 2048, 36.0 KiB a token, 3304 MiB of weights, 2852 MiB of caches
+== chats 4 loops 4 context 4096 draft 7 rc 0
+staged pass: not run (the sessions have no split pipeline)
+batch check: 224 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the staged pass, 0 differ in the overlapped pass, 0 differ in the control pass: PASSED
+session copy check: not run (this mode cannot copy positional cells)
+basalt dory2: 4 loops, context 4096, 60.0 KiB a token, 3304 MiB of weights, 1101 MiB of caches
+basalt dory2: loop-draft 7: drafts at 1 loop on the model's own cache, 28.2 MiB more

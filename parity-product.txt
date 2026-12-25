@@ -1,0 +1,39 @@
+scale_rows checked
+  expand nvfp4-bf16   K  3072 rows    96: bits differing 0, inexact device 0 host 0
+nvfp4-bf16   K  3072 rows    96 worst rel 1.63e-07 bitwise ok
+mxfp8-planes K  3072 rows    96 worst rel 4.12e-07 bitwise ok
+  expand mxfp8-bf16   K  3072 rows    96: bits differing 0, inexact device 0 host 0
+mxfp8-bf16   K  3072 rows    96 worst rel 3.36e-07 bitwise ok
+  expand nvfp4-bf16   K  3072 rows   288: bits differing 0, inexact device 0 host 0
+nvfp4-bf16   K  3072 rows   288 worst rel 1.87e-07 bitwise ok
+mxfp8-planes K  3072 rows   288 worst rel 5.28e-07 bitwise ok
+  expand mxfp8-bf16   K  3072 rows   288: bits differing 0, inexact device 0 host 0
+mxfp8-bf16   K  3072 rows   288 worst rel 5.64e-07 bitwise ok
+nvfp4-planes K  3072 rows  3072 worst rel 4.45e-07 bitwise ok
+  expand nvfp4-bf16   K  3072 rows  3072: bits differing 0, inexact device 0 host 0
+nvfp4-bf16   K  3072 rows  3072 worst rel 4.76e-07 bitwise ok
+mxfp8-planes K  3072 rows  3072 worst rel 1.31e-06 bitwise ok
+  expand mxfp8-bf16   K  3072 rows  3072: bits differing 0, inexact device 0 host 0
+mxfp8-bf16   K  3072 rows  3072 worst rel 1.24e-06 bitwise ok
+nvfp4-planes K  3072 rows  9216 worst rel 1.46e-06 bitwise ok
+  expand nvfp4-bf16   K  3072 rows  9216: bits differing 0, inexact device 0 host 0
+nvfp4-bf16   K  3072 rows  9216 worst rel 1.6e-06 bitwise ok
+mxfp8-planes K  3072 rows  9216 worst rel 3.84e-06 bitwise ok
+  expand mxfp8-bf16   K  3072 rows  9216: bits differing 0, inexact device 0 host 0
+mxfp8-bf16   K  3072 rows  9216 worst rel 3.68e-06 bitwise ok
+nvfp4-planes K 12288 rows  3072 worst rel 7.48e-07 bitwise ok
+  expand nvfp4-bf16   K 12288 rows  3072: bits differing 0, inexact device 0 host 0
+nvfp4-bf16   K 12288 rows  3072 worst rel 7.61e-07 bitwise ok
+mxfp8-planes K 12288 rows  3072 worst rel 1.87e-06 bitwise ok
+  expand mxfp8-bf16   K 12288 rows  3072: bits differing 0, inexact device 0 host 0
+mxfp8-bf16   K 12288 rows  3072 worst rel 2.08e-06 bitwise ok
+nvfp4-planes K   256 rows  3072 worst rel 7.82e-07 bitwise ok
+  expand nvfp4-bf16   K   256 rows  3072: bits differing 0, inexact device 0 host 0
+nvfp4-bf16   K   256 rows  3072 worst rel 6.54e-07 bitwise ok
+mxfp8-planes K   256 rows  3072 worst rel 1.09e-06 bitwise ok
+  expand mxfp8-bf16   K   256 rows  3072: bits differing 0, inexact device 0 host 0
+mxfp8-bf16   K   256 rows  3072 worst rel 1.11e-06 bitwise ok
+  expand mxfp8-bf16   K  3072 rows    96: bits differing 0, inexact device 13717 host 13717
+mxfp8-bf16   K  3072 rows    96 worst rel 1.03e-09 bitwise ok
+worst relative error (vs sum |w x|): NVFP4 planes 1.46e-06, NVFP4 bf16 1.6e-06, MXFP8 planes 3.84e-06, MXFP8 bf16 3.68e-06, underflow 1.03e-09, bound 1e-05
+product parity OK

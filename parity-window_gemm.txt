@@ -1,0 +1,65 @@
+F8 GDN qkv 10240x5120    vs double: max |err| / sum|w x| 4.44e-06
+F8 GDN qkv 10240x5120    rows bitwise at T = 1..32: yes
+F8 GDN qkv 10240x5120    Add epilogue: ok
+F8 GDN qkv 10240x5120    AddBf16 epilogue == bf16(x + W y): yes
+F8 GDN z 6144x5120       vs double: max |err| / sum|w x| 2.73e-06
+F8 GDN z 6144x5120       rows bitwise at T = 1..32: yes
+F8 GDN z 6144x5120       Add epilogue: ok
+F8 GDN z 6144x5120       AddBf16 epilogue == bf16(x + W y): yes
+F8 out 5120x6144         vs double: max |err| / sum|w x| 2.65e-06
+F8 out 5120x6144         rows bitwise at T = 1..32: yes
+F8 out 5120x6144         Add epilogue: ok
+F8 out 5120x6144         AddBf16 epilogue == bf16(x + W y): yes
+F8 attn q 12288x5120     vs double: max |err| / sum|w x| 4.07e-06
+F8 attn q 12288x5120     rows bitwise at T = 1..32: yes
+F8 attn q 12288x5120     Add epilogue: ok
+F8 attn q 12288x5120     AddBf16 epilogue == bf16(x + W y): yes
+F8 attn k 1024x5120      vs double: max |err| / sum|w x| 2.46e-06
+F8 attn k 1024x5120      rows bitwise at T = 1..32: yes
+F8 attn k 1024x5120      Add epilogue: ok
+F8 attn k 1024x5120      AddBf16 epilogue == bf16(x + W y): yes
+FP4 gate 17408x5120      vs double: max |err| / sum|w x| 1.52e-05
+FP4 gate 17408x5120      rows bitwise at T = 1..32: yes
+FP4 gate 17408x5120      Add epilogue: ok
+FP4 gate 17408x5120      AddBf16 epilogue == bf16(x + W y): yes
+FP4 down 5120x17408      vs double: max |err| / sum|w x| 1.26e-05
+FP4 down 5120x17408      rows bitwise at T = 1..32: yes
+FP4 down 5120x17408      Add epilogue: ok
+FP4 down 5120x17408      AddBf16 epilogue == bf16(x + W y): yes
+BF16 selector 256x5120   vs double: max |err| / sum|w x| 2.53e-06
+BF16 selector 256x5120   rows bitwise at T = 1..32: yes
+BF16 selector 256x5120   Add epilogue: ok
+BF16 selector 256x5120   AddBf16 epilogue == bf16(x + W y): yes
+SwiGLU 17408 x 5120
+FP4 gate+up              SwiGLU bf16 rows == bf16(h): yes
+FP4 gate+up              SwiGLU vs double: max abs 3.63e+07, rel 1, scaled 1.47e-05
+FP4 gate+up              SwiGLU rows bitwise across T: yes
+SwiGLU 19968 x 6656
+FP4 gate+up              SwiGLU bf16 rows == bf16(h): yes
+FP4 gate+up              SwiGLU vs double: max abs 2.2e+07, rel 1, scaled 1.59e-05
+FP4 gate+up              SwiGLU rows bitwise across T: yes
+F8 q,k,v in one call     vs double: 4.62e-06
+F8 row scales            vs double: max |err| / sum|w x| 4.96e-06
+F8 row scales            rows bitwise at T = 1..32: yes
+F8 row scales            leading rows alone vs double: 2.76e-06
+F8 row scales            equal row scales == tensor scale bitwise: yes
+Q8 5120x5120             vs double (bf16 weights): 0.00655; rows bitwise across T: yes
+MXFP8 5120x5120          vs double: 2.68e-06; rows bitwise across T: yes; inexact 0
+MXFP8 9216x3072          vs double: 8.44e-06; rows bitwise across T: yes; inexact 0
+MXFP8 96x3072            vs double: 8.71e-07; rows bitwise across T: yes; inexact 0
+MXFP8 3072x256           vs double: 9.36e-07; rows bitwise across T: yes; inexact 0
+MXFP8 12288x3072         vs double: 7.31e-06; rows bitwise across T: yes; inexact 0
+MXFP8 3072x3072          vs double: 2.71e-06; rows bitwise across T: yes; inexact 0
+drafter gate 6144x2048   Q8: vs BF16 max 0.00143 (rms 0.0091), vs the BF16 path 0.00143 (that path vs double 4.22e-07), vs own values 0.00036; rows bitwise across T to 131: yes
+drafter gate 6144x2048   NVFP4: vs BF16 max 0.0175 (rms 0.0929), vs the BF16 path 0.0175 (that path vs double 4.22e-07), vs own values 1.61e-07; rows bitwise across T to 131: yes
+drafter down 2048x6144   Q8: vs BF16 max 0.000765 (rms 0.00907), vs the BF16 path 0.000765 (that path vs double 7.24e-07), vs own values 0.000219; rows bitwise across T to 131: yes
+drafter down 2048x6144   NVFP4: vs BF16 max 0.0101 (rms 0.0959), vs the BF16 path 0.0101 (that path vs double 7.24e-07), vs own values 1.26e-07; rows bitwise across T to 131: yes
+drafter ffn 2048/6144    gate+up SwiGLU -> down, NVFP4 rounded: vs double 1.17e-06; rows bitwise across T: yes
+packs                    norm_pack == rms_norm_rows + pack: yes
+packs                    norm_pack (BF16 rows) == rms_norm_rows + pack: yes
+NVFP4 grouped q,k,v      vs double: 1.58e-05
+SwiGLU 1024 x 6656
+FP4 gate+up              SwiGLU bf16 rows == bf16(h): yes
+FP4 gate+up              SwiGLU vs double: max abs 3.15e+06, rel 1, scaled 6.43e-06
+FP4 gate+up              SwiGLU rows bitwise across T: yes
+all passed

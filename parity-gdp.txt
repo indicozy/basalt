@@ -1,0 +1,53 @@
+real rows=1 | iso fronts 1.26e-07/1.26e-07 hist 0.00e+00/0.00e+00 | scan o 1.92e-08/3.59e-07 state 4.47e-08/1.06e-07 | close y 1.62e-06/1.98e-07 | chain fronts 1.26e-07/1.26e-07 hist 0.00e+00/0.00e+00 o 1.54e-08/2.87e-07 state 7.75e-08/1.84e-07 y 2.55e-06/3.12e-07
+small rows=1 | iso fronts 6.22e-08/9.37e-08 hist 0.00e+00/0.00e+00 | scan o 7.84e-09/1.44e-07 state 2.69e-08/8.64e-08 | close y 2.69e-07/5.77e-08 | chain fronts 6.22e-08/9.37e-08 hist 0.00e+00/0.00e+00 o 9.16e-09/1.68e-07 state 4.92e-08/1.58e-07 y 8.71e-07/1.87e-07
+real rows=2 | iso fronts 1.33e-07/1.40e-07 hist 0.00e+00/0.00e+00 | scan o 1.45e-08/2.95e-07 state 7.48e-08/1.58e-07 | close y 2.13e-06/2.15e-07 | chain fronts 1.33e-07/1.40e-07 hist 0.00e+00/0.00e+00 o 1.36e-08/2.77e-07 state 9.76e-08/2.06e-07 y 2.29e-06/2.30e-07
+small rows=2 | iso fronts 6.25e-08/9.77e-08 hist 0.00e+00/0.00e+00 | scan o 1.01e-08/1.92e-07 state 3.94e-08/1.33e-07 | close y 4.94e-07/9.64e-08 | chain fronts 6.25e-08/9.77e-08 hist 0.00e+00/0.00e+00 o 8.01e-09/1.52e-07 state 3.89e-08/1.31e-07 y 1.25e-06/2.43e-07
+real rows=3 | iso fronts 1.45e-07/1.32e-07 hist 0.00e+00/0.00e+00 | scan o 1.52e-08/2.90e-07 state 8.56e-08/1.86e-07 | close y 2.11e-06/2.62e-07 | chain fronts 1.45e-07/1.32e-07 hist 0.00e+00/0.00e+00 o 1.71e-08/3.28e-07 state 1.21e-07/2.63e-07 y 4.07e-06/5.04e-07
+small rows=3 | iso fronts 7.29e-08/9.96e-08 hist 0.00e+00/0.00e+00 | scan o 1.14e-08/1.78e-07 state 6.11e-08/1.79e-07 | close y 7.51e-07/9.79e-08 | chain fronts 7.29e-08/9.96e-08 hist 0.00e+00/0.00e+00 o 1.49e-08/2.34e-07 state 8.35e-08/2.45e-07 y 1.38e-06/1.80e-07
+real rows=5 | iso fronts 1.16e-07/1.09e-07 hist 0.00e+00/0.00e+00 | scan o 1.88e-08/3.40e-07 state 9.90e-08/1.81e-07 | close y 2.67e-06/3.08e-07 | chain fronts 1.16e-07/1.09e-07 hist 0.00e+00/0.00e+00 o 2.01e-08/3.64e-07 state 1.11e-07/2.03e-07 y 4.33e-06/4.99e-07
+small rows=5 | iso fronts 1.28e-07/1.50e-07 hist 0.00e+00/0.00e+00 | scan o 7.44e-09/1.47e-07 state 5.91e-08/1.22e-07 | close y 8.19e-07/1.83e-07 | chain fronts 1.28e-07/1.50e-07 hist 0.00e+00/0.00e+00 o 1.63e-08/3.23e-07 state 6.18e-08/1.28e-07 y 1.26e-06/2.82e-07
+real rows=8 | iso fronts 1.26e-07/9.99e-08 hist 0.00e+00/0.00e+00 | scan o 1.48e-08/2.65e-07 state 1.28e-07/2.89e-07 | close y 2.37e-06/2.07e-07 | chain fronts 1.26e-07/9.99e-08 hist 0.00e+00/0.00e+00 o 1.82e-08/3.25e-07 state 1.33e-07/3.01e-07 y 3.99e-06/3.48e-07
+small rows=8 | iso fronts 1.32e-07/1.74e-07 hist 0.00e+00/0.00e+00 | scan o 1.08e-08/2.08e-07 state 4.93e-08/1.63e-07 | close y 1.01e-06/2.07e-07 | chain fronts 1.32e-07/1.74e-07 hist 0.00e+00/0.00e+00 o 1.27e-08/2.44e-07 state 5.74e-08/1.90e-07 y 1.73e-06/3.54e-07
+real rows=9 | iso fronts 1.37e-07/1.23e-07 hist 0.00e+00/0.00e+00 | scan o 2.10e-08/3.84e-07 state 1.44e-07/2.61e-07 | close y 2.29e-06/2.16e-07 | chain fronts 1.37e-07/1.23e-07 hist 0.00e+00/0.00e+00 o 2.03e-08/3.71e-07 state 1.54e-07/2.78e-07 y 4.27e-06/4.04e-07
+small rows=9 | iso fronts 7.20e-08/8.53e-08 hist 0.00e+00/0.00e+00 | scan o 1.13e-08/2.25e-07 state 7.93e-08/2.71e-07 | close y 5.81e-07/9.35e-08 | chain fronts 7.20e-08/8.53e-08 hist 0.00e+00/0.00e+00 o 1.34e-08/2.67e-07 state 9.68e-08/3.31e-07 y 1.19e-06/1.92e-07
+real rows=16 | iso fronts 1.26e-07/1.08e-07 hist 0.00e+00/0.00e+00 | scan o 1.91e-08/3.41e-07 state 1.70e-07/2.91e-07 | close y 3.03e-06/2.68e-07 | chain fronts 1.26e-07/1.08e-07 hist 0.00e+00/0.00e+00 o 1.87e-08/3.34e-07 state 1.65e-07/2.83e-07 y 6.27e-06/5.55e-07
+small rows=16 | iso fronts 9.18e-08/9.35e-08 hist 0.00e+00/0.00e+00 | scan o 1.41e-08/2.16e-07 state 1.09e-07/2.68e-07 | close y 1.22e-06/1.67e-07 | chain fronts 9.18e-08/9.35e-08 hist 0.00e+00/0.00e+00 o 1.50e-08/2.30e-07 state 1.02e-07/2.51e-07 y 2.07e-06/2.82e-07
+real rows=64 | iso fronts 1.91e-07/1.52e-07 hist 0.00e+00/0.00e+00 | scan o 2.29e-08/3.70e-07 state 2.45e-07/5.09e-07 | close y 2.47e-06/1.70e-07 | chain fronts 1.91e-07/1.52e-07 hist 0.00e+00/0.00e+00 o 2.63e-08/4.24e-07 state 2.16e-07/4.50e-07 y 5.41e-06/3.72e-07
+small rows=64 | iso fronts 1.12e-07/1.10e-07 hist 0.00e+00/0.00e+00 | scan o 2.97e-08/3.64e-07 state 1.27e-07/3.29e-07 | close y 9.14e-07/1.21e-07 | chain fronts 1.12e-07/1.10e-07 hist 0.00e+00/0.00e+00 o 3.20e-08/3.93e-07 state 1.50e-07/3.88e-07 y 3.07e-06/4.08e-07
+real rows=65 | iso fronts 1.56e-07/1.10e-07 hist 0.00e+00/0.00e+00 | scan o 2.18e-08/3.79e-07 state 2.32e-07/4.53e-07 | close y 3.37e-06/2.73e-07 | chain fronts 1.56e-07/1.10e-07 hist 0.00e+00/0.00e+00 o 2.90e-08/5.05e-07 state 2.43e-07/4.75e-07 y 5.23e-06/4.23e-07
+small rows=65 | iso fronts 1.11e-07/1.01e-07 hist 0.00e+00/0.00e+00 | scan o 1.27e-08/2.19e-07 state 5.04e-08/1.48e-07 | close y 1.37e-06/1.81e-07 | chain fronts 1.11e-07/1.01e-07 hist 0.00e+00/0.00e+00 o 1.82e-08/3.13e-07 state 8.10e-08/2.38e-07 y 2.32e-06/3.06e-07
+real rows=128 | iso fronts 2.09e-07/1.60e-07 hist 0.00e+00/0.00e+00 | scan o 2.94e-08/4.04e-07 state 2.62e-07/4.86e-07 | close y 2.79e-06/2.12e-07 | chain fronts 2.09e-07/1.60e-07 hist 0.00e+00/0.00e+00 o 4.02e-08/5.52e-07 state 2.60e-07/4.83e-07 y 6.87e-06/5.21e-07
+small rows=128 | iso fronts 1.52e-07/1.17e-07 hist 0.00e+00/0.00e+00 | scan o 1.52e-08/1.85e-07 state 5.13e-08/1.07e-07 | close y 1.17e-06/1.36e-07 | chain fronts 1.52e-07/1.17e-07 hist 0.00e+00/0.00e+00 o 1.70e-08/2.07e-07 state 5.49e-08/1.15e-07 y 3.07e-06/3.56e-07
+real rows=5 distinct | iso fronts 1.37e-07/1.27e-07 hist 0.00e+00/0.00e+00 | scan o 1.46e-08/2.73e-07 state 1.21e-07/2.63e-07 | close y 2.17e-06/1.94e-07 | chain fronts 1.37e-07/1.27e-07 hist 0.00e+00/0.00e+00 o 1.58e-08/2.95e-07 state 1.44e-07/3.12e-07 y 2.69e-06/2.41e-07
+real rows=5 distinct | head mapping h % hk differs from h / (hv / hk) by 7.10e-02/1.33e+00
+small rows=5 distinct | iso fronts 8.98e-08/1.23e-07 hist 0.00e+00/0.00e+00 | scan o 8.59e-09/1.79e-07 state 5.08e-08/1.72e-07 | close y 7.76e-07/1.15e-07 | chain fronts 8.98e-08/1.23e-07 hist 0.00e+00/0.00e+00 o 1.06e-08/2.21e-07 state 5.01e-08/1.70e-07 y 1.14e-06/1.69e-07
+small rows=5 distinct | head mapping h % hk differs from h / (hv / hk) by 8.14e-02/1.70e+00
+store rows=8 | store false: state and history untouched, outputs equal | store true j=1..8: bitwise
+store rows=8 | store false: state and history untouched, outputs equal | store true j=1..8: bitwise
+bf16 state k=64 | 8 rows, alone and as a lane: bitwise the rounded fp32 scan
+bf16 state k=32 | 8 rows, alone and as a lane: bitwise the rounded fp32 scan
+bf16 state k=16 | 8 rows, alone and as a lane: bitwise the rounded fp32 scan
+bf16 state k=128 | 8 rows, alone and as a lane: bitwise the rounded fp32 scan
+lanes real n=1 store mixed | 8 rows in 1 lanes, span 8 | outputs, states, histories bitwise vs old calls
+lanes small n=1 store all | 2 rows in 1 lanes, span 3 | outputs, states, histories bitwise vs old calls
+kv_put n=1 | k and v caches bitwise vs f32_to_f16_bulk
+lanes real n=3 store mixed | 14 rows in 3 lanes, span 17 | outputs, states, histories bitwise vs old calls
+lanes small n=3 store all | 18 rows in 3 lanes, span 21 | outputs, states, histories bitwise vs old calls
+kv_put n=3 | k and v caches bitwise vs f32_to_f16_bulk
+lanes real n=32 store mixed | 130 rows in 32 lanes, span 167 | outputs, states, histories bitwise vs old calls
+lanes small n=32 store all | 125 rows in 32 lanes, span 152 | outputs, states, histories bitwise vs old calls
+kv_put n=32 | k and v caches bitwise vs f32_to_f16_bulk
+lanes real n=64 store mixed | 285 rows in 64 lanes, span 351 | outputs, states, histories bitwise vs old calls
+lanes small n=64 store all | 271 rows in 64 lanes, span 331 | outputs, states, histories bitwise vs old calls
+kv_put n=64 | k and v caches bitwise vs f32_to_f16_bulk
+deferred writes k=64 fp32 lanes=32 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+deferred writes k=32 fp32 lanes=5 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+deferred writes k=16 fp32 lanes=3 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+deferred writes k=128 fp32 lanes=7 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+deferred writes k=64 bf16 lanes=32 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+deferred writes k=32 bf16 lanes=5 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+deferred writes k=16 bf16 lanes=3 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+deferred writes k=128 bf16 lanes=7 | 12 tokens a lane, flushes in between: bitwise gdp_scan
+timing n=32 one-row lanes: lanes call 0.1219 ms, 32 old calls 0.2383 ms (median of 50, real shape)
+timing n=8 one-row lanes: lanes call 0.0201 ms, 8 old calls 0.0479 ms (median of 50, real shape)
+GDP PARITY: ok

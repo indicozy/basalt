@@ -1,0 +1,15 @@
+fp16 attn_qk_prepare across the split: the two buffers hold the one buffer's bytes: bitwise
+fp16 gqa_decode_attn, windows of 1-16 rows, far cells in host memory: bitwise
+fp16 gqa_decode_attn, a device first cell and a window before the split: bitwise
+fp16 gqa_decode_attn_segs, a split segment beside a one-buffer one: bitwise
+fp16 gqa_prompt_attn, 300 rows, far cells in device memory: bitwise
+fp16 gqa_prompt_attn, 300 rows split, far cells in device memory: bitwise
+fp16 gqa_prompt_attn, 2048 rows, far cells in device memory: bitwise
+int8 attn_qk_prepare across the split: the two buffers hold the one buffer's bytes: bitwise
+int8 gqa_decode_attn, windows of 1-16 rows, far cells in host memory: bitwise
+int8 gqa_decode_attn, a device first cell and a window before the split: bitwise
+int8 gqa_decode_attn_segs, a split segment beside a one-buffer one: bitwise
+int8 gqa_prompt_attn (and _bf16), 300 rows, far cells in device memory: bitwise
+int8 gqa_prompt_attn (and _bf16), 300 rows split, far cells in device memory: bitwise
+int8 gqa_prompt_attn (and _bf16), 2048 rows, far cells in device memory: bitwise
+PASS

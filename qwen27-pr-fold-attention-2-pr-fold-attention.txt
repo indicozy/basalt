@@ -1,0 +1,14 @@
+basalt-bench: starting /mnt/ai_models/airig-engines/cmp-dory2/pr/pr-fold-attention/basalt (log: /tmp/basalt-bench-1762286/engine.log)
+basalt-bench: loading 18.4 GiB
+basalt-bench: loading weights 18.4 / 18.4 GiB done (3 s)
+basalt-bench: engine ready in 5 s
+  run 1 struct  246.1 tok/s, 7630 tokens
+  run 1 prose   56.2 tok/s, 1200 tokens
+  run 1 pp16384 16676 tokens, 5340 t/s engine, 5257 t/s wall
+basalt-bench  build 958b8a04b1  power limit 150 W
+
+| test      |  t/s | accept % | draft len |
+| --------- | ---: | -------: | --------: |
+| pp16384   | 5340 |        - |         - |
+| tg struct |  246 |     87.1 |     14.22 |
+| tg prose  |   56 |     28.8 |      5.66 |

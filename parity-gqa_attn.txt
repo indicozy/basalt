@@ -1,0 +1,33 @@
+attn_qk_prepare: q max abs 5.78e-07 rel 7.9e-06; k (fp16 cache) max abs 0.00151 rel 0.000484
+attn_qk_prepare (YaRN x2): q max abs 5.76e-07 rel 5.9e-06; k (fp16 cache) max abs 0.000976 rel 0.000478
+attn_qk_prepare (nvfp4 cache): q (Hadamard-turned) max abs 6.4e-07 rel 2.57e-05; k: 0 of 192 scales and 0 of 3072 codes off the rule on the double reference, 0 codes past the format's bound; v rows off the rule: 0
+attn_qk_prepare (nvfp4 cache): each row's q, codes and scales bitwise the full launch's in 5 windows of 1-2 rows at other cells: yes
+attn_qk_prepare_bf16 (nvfp4 cache): the same codes and scales as the fp32 form: yes
+gqa_decode_attn: max abs 0.000592 rel 0.0219 vs double; the last row bitwise equal across widths 1-128: yes
+gqa tree attention: max abs 0.000569 rel 0.0334 vs double
+gqa_decode_attn: device first cell at 11992 of 65536 cells bitwise the host launch: yes
+gqa_decode_attn: queries at a 4-byte offset bitwise the aligned launch: yes
+gqa_decode_attn_segs: windows of 5 and 7 rows in one launch bitwise their own launches: yes
+gqa_decode_attn_segs_dev (ntl=1): fp16 device table bitwise solo launches: yes
+gqa_decode_attn_segs_dev (ntl=1): captured graph replayed with swapped segments bitwise solo: yes
+gqa_decode_attn_segs_dev (ntl=2): fp16 device table bitwise solo launches: yes
+gqa_decode_attn_segs_dev (ntl=2): captured graph replayed with swapped segments bitwise solo: yes
+bench: decode 1 row x 3000 cells in 65536: 27.9 us host first cell, 28.1 us device first cell
+bench: decode 1 rows x 11992 cells: 132.3 us
+bench: decode 8 rows x 11992 cells: 289.0 us
+bench: decode 16 rows x 11992 cells: 464.3 us
+gqa_prompt_attn: max abs 0.00063 rel 0.0227 vs double (fp16 q and p)
+int8 cache: decode max abs 0.000594 rel 0.0232 vs double on the dequantized cells
+int8 cache: prompt 300 rows max abs 0.0135 (0.0112 against int8-rounded queries) vs double on the dequantized cells
+int8 cache: prompt 300 rows split max abs 0.0135 (0.0112 against int8-rounded queries) vs double on the dequantized cells
+int8 cache: prompt 2048 rows max abs 0.0248 (0.0156 against int8-rounded queries) vs double on the dequantized cells
+nvfp4 cache: decode max abs 0.000484 rel 0.0162 vs double on the decoded cells; the last row bitwise equal across widths 1-128: yes
+nvfp4 cache: windows of 5 and 7 rows in one launch bitwise their own launches: yes
+nvfp4 cache: gqa_decode_attn_segs_dev (ntl=1) bitwise solo launches: yes
+nvfp4 cache: gqa_decode_attn_segs_dev (ntl=2) bitwise solo launches: yes
+nvfp4 cache: prompt 300 rows through the int8 copy max abs 0.0171 rel 0.973 vs double on the decoded cells
+bench: decode 1 row x 3000 cells 28.7 us (428 GB/s of K/V); prompt 300 rows 863.5 us (24.3 TFLOP/s)
+kv4_to_int8: 0 of 2080000 codes and scales differ from the int8 rule on the decoded values
+decode hashes: 430a8888287f57fa b6471ecdf9c79b73 1c64ae81d108b6b5 24e2ead0c780fabe (dev1 24e2ead0c780fabe dev2 24e2ead0c780fabe)
+decode kernel bits against the frozen hashes: identical
+PASS

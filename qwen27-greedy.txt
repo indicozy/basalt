@@ -1,0 +1,40 @@
+o26 [--spec 0] 5880496ad760 128 basalt-dory2-pr0
+o26 [drafts] 5880496ad760 128 basalt-dory2-pr0
+o30 [--spec 0] d1116c4ce905 128 basalt-dory2-pr0
+o30 [drafts] d1116c4ce905 128 basalt-dory2-pr0
+o33 [--spec 0] 8c897964c3ff 128 basalt-dory2-pr0
+o33 [drafts] 8c897964c3ff 128 basalt-dory2-pr0
+o60 [--spec 0] 8946da03c2af 128 basalt-dory2-pr0
+o60 [drafts] 8946da03c2af 128 basalt-dory2-pr0
+o1053 [--spec 0] 84b994b52b32 128 basalt-dory2-pr0
+o1053 [drafts] 84b994b52b32 128 basalt-dory2-pr0
+o26 [--spec 0] 5880496ad760 128 pr-window-gemm-wide
+o26 [drafts] 5880496ad760 128 pr-window-gemm-wide
+o30 [--spec 0] d1116c4ce905 128 pr-window-gemm-wide
+o30 [drafts] d1116c4ce905 128 pr-window-gemm-wide
+o33 [--spec 0] 8c897964c3ff 128 pr-window-gemm-wide
+o33 [drafts] 8c897964c3ff 128 pr-window-gemm-wide
+o60 [--spec 0] 8946da03c2af 128 pr-window-gemm-wide
+o60 [drafts] 8946da03c2af 128 pr-window-gemm-wide
+o1053 [--spec 0] 84b994b52b32 128 pr-window-gemm-wide
+o1053 [drafts] 84b994b52b32 128 pr-window-gemm-wide
+o26 [--spec 0] 5880496ad760 128 pr-fold-attention
+o26 [drafts] 5880496ad760 128 pr-fold-attention
+o30 [--spec 0] d1116c4ce905 128 pr-fold-attention
+o30 [drafts] d1116c4ce905 128 pr-fold-attention
+o33 [--spec 0] 8c897964c3ff 128 pr-fold-attention
+o33 [drafts] 8c897964c3ff 128 pr-fold-attention
+o60 [--spec 0] 8946da03c2af 128 pr-fold-attention
+o60 [drafts] 8946da03c2af 128 pr-fold-attention
+o1053 [--spec 0] 84b994b52b32 128 pr-fold-attention
+o1053 [drafts] 84b994b52b32 128 pr-fold-attention
+o26 [--spec 0] 5880496ad760 128 basalt-dory2-pr0
+o26 [drafts] 5880496ad760 128 basalt-dory2-pr0
+o30 [--spec 0] d1116c4ce905 128 basalt-dory2-pr0
+o30 [drafts] d1116c4ce905 128 basalt-dory2-pr0
+o33 [--spec 0] 8c897964c3ff 128 basalt-dory2-pr0
+o33 [drafts] 8c897964c3ff 128 basalt-dory2-pr0
+o60 [--spec 0] 8946da03c2af 128 basalt-dory2-pr0
+o60 [drafts] 8946da03c2af 128 basalt-dory2-pr0
+o1053 [--spec 0] 84b994b52b32 128 basalt-dory2-pr0
+o1053 [drafts] 84b994b52b32 128 basalt-dory2-pr0

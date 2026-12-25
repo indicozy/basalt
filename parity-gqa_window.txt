@@ -1,0 +1,16 @@
+gqa_window_attn: max abs 0.00117 rel 0.068 vs double over 14 windows of 32 rows
+gqa_window_attn: rows bitwise the same at every width 1-32: yes (0 of 448 differ)
+gqa_window_attn: a deep window's rows bitwise their one-row windows: yes (0 of 96 differ)
+gqa_window_attn hash: 966f4088b1f5f753 (bits against the frozen hash: identical)
+gqa_window_attn_segs: 64 segments of 5 rows in one launch = each alone: yes (0 differ)
+gqa_window_attn int8: bitwise the fp16 path on the decoded cache: yes (0 of 14 windows differ)
+gqa_window_attn int8: max abs 0.00114 vs double on the decoded cache
+gqa_window_attn int8: rows bitwise the same at widths 1, 3, 8, 17, 32: yes (0 of 70 differ)
+gqa_window_attn_segs: segments bitwise their solo calls (int8 x 3, fp16 rings x 2): yes (0 of 5 differ)
+gqa_window_attn_segs: segment 1 read with segment 0's scales differs: yes
+gqa_window_attn_segs wide, DFlash 2 window: max abs 0.000852 vs double
+gqa_window_attn_segs wide: 16 segments' rows, mixed depths, = each alone: yes (0 differ)
+gqa_window_attn_segs pos_dev: bitwise the host call's rows: yes
+pos_dev captured sliding-window parity (0..256000, floor, wide fp16/int8): 62/62 bitwise equal; pos=256000 vs double: max abs 8.47e-05 rel 0.00586
+DMTP HD=256 captured wide graph: dyn_smem=49664 B (NTL=2); 4/4 bitwise equal; pos=131072 vs double: max abs 4.41e-05 rel 0.00362
+PASS

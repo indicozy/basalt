@@ -1,0 +1,28 @@
+FP4 qgkv 8704x6656       tiles 0, slices 1
+FP4 qgkv 8704x6656         32.6 MB  T= 8    77.6 us (  420 GB/s,  11.9 TFLOPS)
+FP4 qgkv 8704x6656         32.6 MB  T=16    78.7 us (  414 GB/s,  23.6 TFLOPS)
+FP4 qgkv 8704x6656         32.6 MB  T=24    81.4 us (  400 GB/s,  34.2 TFLOPS)
+FP4 qgkv 8704x6656         32.6 MB  T=32    98.0 us (  332 GB/s,  37.8 TFLOPS)
+FP4 qgkv 8704x6656         32.6 MB  T=48   129.8 us (  251 GB/s,  42.8 TFLOPS)
+FP4 qgkv 8704x6656         32.6 MB  T=64   167.7 us (  194 GB/s,  44.2 TFLOPS)
+FP4 o 6656x4096          tiles 104, slices 2
+FP4 o 6656x4096            15.3 MB  T= 8    35.9 us (  427 GB/s,  12.1 TFLOPS)
+FP4 o 6656x4096            15.3 MB  T=16    37.6 us (  407 GB/s,  23.2 TFLOPS)
+FP4 o 6656x4096            15.3 MB  T=24    40.6 us (  378 GB/s,  32.2 TFLOPS)
+FP4 o 6656x4096            15.3 MB  T=32    50.3 us (  305 GB/s,  34.7 TFLOPS)
+FP4 o 6656x4096            15.3 MB  T=48    66.6 us (  230 GB/s,  39.3 TFLOPS)
+FP4 o 6656x4096            15.3 MB  T=64    86.6 us (  177 GB/s,  40.3 TFLOPS)
+FP4 gate+up 19968x6656   tiles 0, slices 1
+FP4 gate+up 19968x6656    149.5 MB  T= 8   354.0 us (  422 GB/s,  12.0 TFLOPS)
+FP4 gate+up 19968x6656    149.5 MB  T=16   359.1 us (  416 GB/s,  23.7 TFLOPS)
+FP4 gate+up 19968x6656    149.5 MB  T=24   400.6 us (  373 GB/s,  31.8 TFLOPS)
+FP4 gate+up 19968x6656    149.5 MB  T=32   441.0 us (  339 GB/s,  38.6 TFLOPS)
+FP4 gate+up 19968x6656    149.5 MB  T=48   641.5 us (  233 GB/s,  39.8 TFLOPS)
+FP4 gate+up 19968x6656    149.5 MB  T=64   848.4 us (  176 GB/s,  40.1 TFLOPS)
+FP4 down 6656x19968      tiles 104, slices 2
+FP4 down 6656x19968        74.8 MB  T= 8   177.3 us (  422 GB/s,  12.0 TFLOPS)
+FP4 down 6656x19968        74.8 MB  T=16   178.3 us (  419 GB/s,  23.9 TFLOPS)
+FP4 down 6656x19968        74.8 MB  T=24   182.0 us (  411 GB/s,  35.0 TFLOPS)
+FP4 down 6656x19968        74.8 MB  T=32   217.6 us (  344 GB/s,  39.1 TFLOPS)
+FP4 down 6656x19968        74.8 MB  T=48   289.6 us (  258 GB/s,  44.1 TFLOPS)
+FP4 down 6656x19968        74.8 MB  T=64   375.7 us (  199 GB/s,  45.3 TFLOPS)
