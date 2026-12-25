@@ -1,0 +1,2 @@
+== chats 16 loops 4 context 2048 draft 0 rc 0
+batch check: 992 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the stage

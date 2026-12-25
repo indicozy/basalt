@@ -1,0 +1,8 @@
+4 loops 32 chats basalt-old   1220.1 
+4 loops 32 chats basalt-new   1269.7 
+4 loops 32 chats basalt-new   1270.2 
+4 loops 32 chats basalt-old   1220.0 
+2 loops 32 chats basalt-old   1973.5 
+2 loops 32 chats basalt-new   2051.8 
+2 loops 32 chats basalt-new   2049.8 
+2 loops 32 chats basalt-old   1975.0 

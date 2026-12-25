@@ -1,0 +1,10 @@
+== chats 64 loops 4 context 1280 draft 0 rc 0
+batch check: 3052 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the stag
+== chats 64 loops 2 context 1856 draft 0 rc 0
+batch check: 3052 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the stag
+== chats 2 loops 4 context 2048 draft 7 rc 0
+batch check: 96 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the staged
+== chats 5 loops 2 context 4096 draft 0 rc 0
+batch check: 288 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the stage
+== chats 32 loops 2 context 2048 draft 0 rc 0
+batch check: 2014 windows compared, 0 differ, 0 not repeatable alone, 0 differ in the stag
