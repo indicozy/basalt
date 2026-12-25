@@ -1,0 +1,40 @@
+o26 [--spec 0] 5880496ad760 128 new-main
+o26 [drafts] 5880496ad760 128 new-main
+o30 [--spec 0] d1116c4ce905 128 new-main
+o30 [drafts] d1116c4ce905 128 new-main
+o33 [--spec 0] 8c897964c3ff 128 new-main
+o33 [drafts] 8c897964c3ff 128 new-main
+o60 [--spec 0] 8946da03c2af 128 new-main
+o60 [drafts] 8946da03c2af 128 new-main
+o1053 [--spec 0] 84b994b52b32 128 new-main
+o1053 [drafts] 84b994b52b32 128 new-main
+o26 [--spec 0] 5880496ad760 128 fx-window
+o26 [drafts] 5880496ad760 128 fx-window
+o30 [--spec 0] d1116c4ce905 128 fx-window
+o30 [drafts] d1116c4ce905 128 fx-window
+o33 [--spec 0] 8c897964c3ff 128 fx-window
+o33 [drafts] 8c897964c3ff 128 fx-window
+o60 [--spec 0] 8946da03c2af 128 fx-window
+o60 [drafts] 8946da03c2af 128 fx-window
+o1053 [--spec 0] 84b994b52b32 128 fx-window
+o1053 [drafts] 84b994b52b32 128 fx-window
+o26 [--spec 0] 5880496ad760 128 fx-fold
+o26 [drafts] 5880496ad760 128 fx-fold
+o30 [--spec 0] d1116c4ce905 128 fx-fold
+o30 [drafts] d1116c4ce905 128 fx-fold
+o33 [--spec 0] 8c897964c3ff 128 fx-fold
+o33 [drafts] 8c897964c3ff 128 fx-fold
+o60 [--spec 0] 8946da03c2af 128 fx-fold
+o60 [drafts] 8946da03c2af 128 fx-fold
+o1053 [--spec 0] 84b994b52b32 128 fx-fold
+o1053 [drafts] 84b994b52b32 128 fx-fold
+o26 [--spec 0] 5880496ad760 128 new-main
+o26 [drafts] 5880496ad760 128 new-main
+o30 [--spec 0] d1116c4ce905 128 new-main
+o30 [drafts] d1116c4ce905 128 new-main
+o33 [--spec 0] 8c897964c3ff 128 new-main
+o33 [drafts] 8c897964c3ff 128 new-main
+o60 [--spec 0] 8946da03c2af 128 new-main
+o60 [drafts] 8946da03c2af 128 new-main
+o1053 [--spec 0] 84b994b52b32 128 new-main
+o1053 [drafts] 84b994b52b32 128 new-main
