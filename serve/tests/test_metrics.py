@@ -228,6 +228,23 @@ class Http(unittest.TestCase):
         for part in (b"web/app.js", b"web/monitor.js", b"web/shell.js", b'id="view-console"', b'id="view-requests"'):
             self.assertIn(part, body)
 
+    def test_experts_view_serves_the_shell_and_its_grid_is_unsupported_on_the_mock(self):
+        with urllib.request.urlopen(self.base + "/experts", timeout=10) as r:
+            self.assertEqual(r.status, 200)
+            self.assertTrue(r.headers["Content-Type"].startswith("text/html"))
+            self.assertEqual(r.headers["Cache-Control"], "no-cache")
+            self.assertEqual(r.read(), self.call_raw("/"))
+        code, grid = self.call("/api/experts/grid")
+        self.assertEqual(code, 200)
+        self.assertEqual(set(grid), {"model", "supported", "grid"})
+        self.assertIs(grid["supported"], False)                 # the mock engine has no expert_grid
+        self.assertIsNone(grid["grid"])
+        self.assertEqual(self.call("/api/experts/grid?model=nope")[0], 404)
+
+    def call_raw(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=10) as r:
+            return r.read()
+
     def test_monitor_keeps_timings_with_the_request_that_ran(self):
         body = {"model": "basalt", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 64}
         self.assertEqual(self.call("/v1/messages", body)[0], 200)

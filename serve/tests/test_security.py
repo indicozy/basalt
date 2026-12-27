@@ -285,6 +285,11 @@ class OverHttp(unittest.TestCase):
         self.assertEqual(self.req("POST", "/v1/chat/completions", self.chat_body(),
                                   {**headers, "Authorization": "Bearer s3cret"})[0], 200)
 
+    def test_the_experts_grid_needs_the_key(self):
+        self.start(api_key="s3cret")
+        self.assertEqual(self.req("GET", "/api/experts/grid")[0], 401)
+        self.assertEqual(self.req("GET", "/api/experts/grid", headers={"Authorization": "Bearer s3cret"})[0], 200)
+
     # --- /unload and /load
     def test_control_body_arrives_before_the_operation_and_reply(self):
         self.start()

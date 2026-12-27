@@ -147,6 +147,8 @@ class SplitListeners(unittest.TestCase):
         self.assertEqual(_request(self.api_port, "/api/monitor", "k3y")[0], 404)   # the key does not bring them back
         self.assertEqual(_request(self.api_port, "/api/state/stream", "k3y")[0], 404)
         self.assertEqual(_request(self.api_port, "/status", "k3y")[0], 404)         # it shows the live answer's tail
+        self.assertEqual(_request(self.api_port, "/experts", "k3y")[0], 404)       # the view is the page's
+        self.assertEqual(_request(self.api_port, "/api/experts/grid", "k3y")[0], 404)
         self.assertEqual(_request(self.api_port, "/v1/chat/completions", "k3y", "POST",
                                   {"messages": [{"role": "user", "content": "hi"}]})[0], 200)
         self.assertEqual(_request(self.api_port, "/metrics", "k3y")[0], 200)
@@ -161,6 +163,12 @@ class SplitListeners(unittest.TestCase):
         self.assertEqual(_request(self.web_port, "/v1/chat/completions", "k3y", "POST",
                                   {"messages": [{"role": "user", "content": "hi"}]})[0], 404)
         self.assertEqual(_request(self.web_port, "/metrics", "k3y")[0], 404)
+
+    def test_the_experts_view_and_its_grid_are_on_the_web_port(self):
+        self._start("k3y")
+        self.assertEqual(_request(self.web_port, "/experts")[0], 200)
+        self.assertEqual(_request(self.web_port, "/api/experts/grid")[0], 401)
+        self.assertEqual(_request(self.web_port, "/api/experts/grid", "k3y")[0], 200)
 
     def test_health_answers_on_both(self):
         self._start("k3y")
