@@ -3,8 +3,8 @@ import threading
 import unittest
 from pathlib import Path
 
-from serve.engine.console import (ConsoleLines, engine_facts, hardware_view, parse_cards, parse_l3, parse_xgap,
-                                  parse_xmap, parse_xslot)
+from serve.engine.console import (STALE_S, ConsoleLines, engine_facts, hardware_view, parse_cards, parse_l3,
+                                  parse_xexp, parse_xgap, parse_xmap, parse_xslot)
 from serve.engine.mock import MockEngine
 from serve.frontend import ChatTemplate
 from serve.service import Service
@@ -299,6 +299,66 @@ class Served(unittest.TestCase):
         for _ in svc.run(tok.encode("hi"), False, None, 16, {}, threading.Event()):
             pass
         self.assertEqual((seen[0]["drafts_offered"], seen[0]["accept_pos"]), (None, None))   # no window of its own yet
+
+class ExpertGridLines(unittest.TestCase):
+    """XEXP: the per-pair homes and lookups of the view at /experts (the lookups a second over about a second)."""
+
+    def test_parse_xexp(self):
+        self.assertEqual(parse_xexp("XEXP 1 4 0123 4,,1,0"), (1, 4, [0, 1, 2, 3], [4, 0, 1, 0]))
+        self.assertEqual(parse_xexp("XEXP 1 4 = 4,,1,0"), (1, 4, None, [4, 0, 1, 0]))
+        self.assertEqual(parse_xexp("XEXP 2 2 0123 -"), (2, 2, [0, 1, 2, 3], [0, 0, 0, 0]))
+        self.assertEqual(parse_xexp("XEXP 1 4 = -"), (1, 4, None, [0, 0, 0, 0]))
+        self.assertIsNone(parse_xexp("XEXP 1 4 012 -"))                      # homes of the wrong length
+        self.assertIsNone(parse_xexp("XEXP 1 4 0124 -"))                    # a home outside 0-3
+        self.assertIsNone(parse_xexp("XEXP 1 4 0123 4,1"))                  # counts of the wrong length
+        self.assertIsNone(parse_xexp("XEXP 1 4 0123 4,x,1,0"))
+        self.assertIsNone(parse_xexp("XEXP 1 4 0123 4,-1,1,0"))             # a negative count
+        self.assertIsNone(parse_xexp("XEXP 1 4 0123"))                      # no counts field
+        self.assertIsNone(parse_xexp("XEXP x 4 0123 -"))
+
+    def test_rate_over_two_lines_with_an_injected_clock(self):
+        clk = Clock()
+        c = ConsoleLines(clock=clk)
+        self.assertIsNone(c.expert_grid())
+        c.feed("XEXP 1 4 0123 4,0,0,0")
+        g = c.expert_grid()
+        self.assertEqual((g["layers"], g["experts"], g["tier"], g["span_s"], g["lookups"]),
+                         (1, 4, "0123", 1.0, "4,,,"))
+        clk.t += 0.5
+        c.feed("XEXP 1 4 = 1,0,0,0")
+        g = c.expert_grid()                                 # the second line covers 0.5 s, the first 1.5 s in all
+        self.assertEqual((g["tier"], g["span_s"], g["lookups"]), ("0123", 1.5, "5,,,"))
+        clk.t += 0.9                                        # the newest two lines reach 1.4 s: the first is out
+        c.feed("XEXP 1 4 = 0,2,0,0")
+        g = c.expert_grid()
+        self.assertEqual((g["span_s"], g["lookups"]), (1.4, "1,2,,"))
+
+    def test_stale_gives_zeros(self):
+        clk = Clock()
+        c = ConsoleLines(clock=clk)
+        c.feed("XEXP 1 4 0123 4,0,0,0")
+        clk.t += STALE_S + 0.1
+        g = c.expert_grid()
+        self.assertEqual((g["tier"], g["span_s"], g["lookups"]), ("0123", 0, ",,,"))
+
+    def test_an_equals_line_before_any_tier_is_ignored(self):
+        clk = Clock()
+        c = ConsoleLines(clock=clk)
+        self.assertTrue(c.feed("XEXP 1 4 = 1,2,3,4"))
+        self.assertIsNone(c.expert_grid())
+        self.assertIsNone(c.gap)                            # an XEXP line is not an XGAP line
+
+    def test_an_equals_line_of_another_shape_is_ignored(self):
+        clk = Clock()
+        c = ConsoleLines(clock=clk)
+        c.feed("XEXP 1 4 0123 1,1,1,1")
+        c.feed("XEXP 2 4 = 1,1,1,1,1,1,1,1")
+        g = c.expert_grid()
+        self.assertEqual((g["layers"], g["experts"], g["tier"], g["lookups"]), (1, 4, "0123", "1,1,1,1"))
+        c.feed("XEXP 2 2 0101 1,0,0,1")                     # a new shape with homes replaces the grid
+        g = c.expert_grid()
+        self.assertEqual((g["layers"], g["experts"], g["tier"]), (2, 2, "0101"))
+
 
 if __name__ == "__main__":
     unittest.main()

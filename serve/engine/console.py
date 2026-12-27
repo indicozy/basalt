@@ -8,6 +8,10 @@
         3 file) and its lookups since the last XMAP line.  kind "experts": a cell is a slice of the model's
         (layer, expert) pairs, its home the slowest tier serving over a quarter of its lookups; kind "weights" (a
         dense model): a slice of the layers' weight bytes, its home where most of them live, all counts 0
+    XEXP <layers> <experts> <homes> <counts>
+        the per-pair view of /experts: one home digit per pair, layer-major (0 VRAM, 1 peer card, 2 RAM, 3 file), or
+        "=" when unchanged since the last XEXP line; the lookups since the last line, comma-separated, zero written
+        as nothing, "-" when all are zero.  Sent only after the server asks with XEXP 1 (src/program/serve).
     XGAP v=1 enabled=... bar_ms=... now_ms=... start_ms=... counts=... gap_max_ms=... decode_busy_s=...
         decode_tokens=... last=... slots=...
         the decode-gap warnings (src/program/serve/decode_gaps.hpp): the over-bar gap counts by cause, the latest
@@ -22,7 +26,7 @@ import re
 import threading
 import time
 
-LINES = ("XSLOT ", "XMAP ", "XGAP ")
+LINES = ("XSLOT ", "XMAP ", "XGAP ", "XEXP ")
 HISTORY = 60            # seconds of tokens per window kept per slot
 RATE_SPAN_S = 2.0       # the lookup rates are over the lines of the last seconds
 STALE_S = 2.5           # no line for this long: no window runs (a prompt read, or idle), the rates are 0
@@ -63,6 +67,32 @@ def parse_xmap(line: str) -> tuple[str, int, list[int], list[int]] | None:
     except ValueError:
         return None
     return (f[1], total, homes, routed) if len(homes) == len(routed) else None
+
+
+def parse_xexp(line: str) -> tuple[int, int, list[int] | None, list[int]] | None:
+    """An XEXP line as (layers, experts, homes, counts); homes is None for "=", counts are per pair.  None when it
+    is not one, a field does not parse, the homes are not one digit 0-3 per pair, or the counts are not one per pair."""
+    f = line.split()
+    if len(f) != 5 or f[0] != "XEXP":
+        return None
+    try:
+        layers, experts = int(f[1]), int(f[2])
+        n = layers * experts
+        if layers < 1 or experts < 1:
+            return None
+        homes = None if f[3] == "=" else [int(c) for c in f[3]]
+        if homes is not None and (len(homes) != n or any(h not in (0, 1, 2, 3) for h in homes)):
+            return None
+        if f[4] == "-":
+            counts = [0] * n
+        else:
+            items = f[4].split(",")
+            counts = [int(x) if x else 0 for x in items]
+            if len(counts) != n or any(x < 0 for x in counts):
+                return None
+    except ValueError:
+        return None
+    return layers, experts, homes, counts
 
 
 def parse_xgap(line: str) -> dict | None:
@@ -118,13 +148,14 @@ class ConsoleLines:
         self.deltas: dict[int, collections.deque] = {}      # slot -> (time, d counts)
         self.per_s: dict[int, collections.deque] = {}       # slot -> (second, d tokens, d windows)
         self.map: dict | None = None
+        self.grid: dict | None = None                    # the latest XEXP's shape and tier, and its lines
         self.gap: tuple[dict, float] | None = None       # the latest XGAP and the time it was received
         self._expert_totals = {"vram": 0, "peer": 0, "bus": 0, "ram": 0, "ssd": 0}
         self._has_expert_lookups = False
         self._accept_pos: list[list[int]] = []           # [accepted, offered] per 0-based draft position
 
     def feed(self, line: str) -> bool:
-        """Take an XSLOT, XMAP or XGAP line; False for any other line."""
+        """Take an XSLOT, XMAP, XGAP or XEXP line; False for any other line."""
         if not line.startswith(LINES):
             return False
         now = self.clock()
@@ -136,7 +167,11 @@ class ConsoleLines:
             got = parse_xmap(line)
             if got is not None:
                 self._map(*got, now)
-        else:
+        elif line.startswith("XEXP "):
+            got = parse_xexp(line)
+            if got is not None:
+                self._grid(*got, now)
+        elif line.startswith("XGAP "):
             got = parse_xgap(line)
             if got is not None:
                 with self.lock:
@@ -196,6 +231,45 @@ class ConsoleLines:
             lines.append((now, dt, routed))
             self.map = {"t": now, "kind": kind, "total": total, "homes": homes, "lines": lines,
                         "recent": [r + n for r, n in zip(recent, routed)]}
+
+    def _grid(self, layers: int, experts: int, homes: list[int] | None, counts: list[int], now: float) -> None:
+        with self.lock:
+            g = self.grid
+            same = g is not None and (g["layers"], g["experts"]) == (layers, experts)
+            if homes is None:
+                if not same:                    # no tier held, or the shape changed: the homes are unknown
+                    return
+                tier, lines = g["tier"], g["lines"]
+                dt = min(5.0, max(0.05, now - g["t"]))
+            else:
+                tier = "".join(str(h) for h in homes)
+                lines = g["lines"] if same else collections.deque(maxlen=8)
+                dt = min(5.0, max(0.05, now - g["t"])) if same else 1.0
+            lines.append((now, dt, counts))
+            self.grid = {"layers": layers, "experts": experts, "tier": tier, "t": now, "lines": lines}
+
+    def expert_grid(self) -> dict | None:
+        """The per-pair view: the tier of each pair and its lookups a second over the lines of about the last second
+        (span_s seconds of them; the page divides by span_s). None before the first XEXP line."""
+        now = self.clock()
+        with self.lock:
+            g = self.grid
+            if g is None:
+                return None
+            tier, t_last, lines = g["tier"], g["t"], list(g["lines"])
+            n = g["layers"] * g["experts"]
+        span, sums = 0.0, [0] * n
+        if now - t_last <= STALE_S:
+            for _, dt, counts in reversed(lines):
+                if span >= RATE_MAP_S:
+                    break
+                span += dt
+                sums = [a + b for a, b in zip(sums, counts)]
+        else:
+            span = 0.0
+            sums = [0] * n
+        return {"layers": g["layers"], "experts": g["experts"], "tier": tier, "span_s": round(span, 3),
+                "lookups": ",".join(str(v) if v else "" for v in sums)}
 
     def slot(self, b: int, since: float | None = None) -> dict:
         """Slot `b`'s console fields: acceptance by draft position and its own expert split over the request that
