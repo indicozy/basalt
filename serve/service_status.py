@@ -230,6 +230,13 @@ class ServiceStatus:
                 "phase": s.get("phase") if busy else None,
                 "prefill_tok_s_mean": getattr(self.engine, "prefill_tok_s_mean", None) if busy else None}
 
+    def expert_grid(self) -> dict:
+        """The /experts view's per-pair grid; an engine without one (the mock) is unsupported."""
+        fn = getattr(self.engine, "expert_grid", None)
+        if fn is None:
+            return {"model": self.model, "supported": False, "grid": None}
+        return {"model": self.model, **fn()}
+
     def metrics(self, include_slots: bool = False) -> dict:
         """GET /metrics: engine facts, live state, recent requests, hardware and speed history."""
         account = self.accounting

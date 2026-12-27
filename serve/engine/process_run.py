@@ -40,6 +40,8 @@ class EngineRun:
         self.on_left = None                             # called with the engine's answers to LEFT
         self.slot_ends = 0                              # BDONE lines so far: a request that got BWAIT waits for the next
         self.batch_progress = 0.0                       # batch replies can advance while a slot or admission waits
+        self.grid_on = False                            # XEXP 1 was sent on this run, and no XEXP 0 since
+        self.grid_until = 0.0                           # monotonic time the /experts poll's lease runs to
 
     def note_load(self, status: dict) -> None:
         self.load_status = status
@@ -90,6 +92,17 @@ class EngineRun:
             except (OSError, ValueError):
                 pass
 
+    def _grid_lease_check(self, proc) -> None:
+        """An XEXP line while the view's lease is off the air: the engine is told to stop them (XEXP 0), once."""
+        with self.wlock:
+            if self.grid_on and time.monotonic() > self.grid_until:
+                self.grid_on = False
+                try:
+                    proc.stdin.write("XEXP 0\n")
+                    proc.stdin.flush()
+                except (OSError, ValueError):
+                    pass
+
     def read_output(self, proc, slot_cv):
         lines, log = self.lines, self.log
         slot_q, prompt_q, trace_q, cache_q = self.slot_q, self.prompt_q, self.trace_q, self.cache_q
@@ -108,6 +121,8 @@ class EngineRun:
                     continue
                 if line.startswith(CONSOLE_LINES):          # the console's figures (STATS); never a reply line
                     self.console.feed(line)
+                    if line.startswith("XEXP ") and self.grid_on:
+                        self._grid_lease_check(proc)
                     continue
                 if line.startswith("CONV "):                # the conversation cache's figures; never a reply line
                     facts = conversation_facts(line)

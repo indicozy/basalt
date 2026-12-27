@@ -15,6 +15,7 @@ from serve.engine.process_lines import request_err
 
 
 _WAKE = object()
+GRID_LEASE_S = 3.0      # the /experts view polls once a second; the engine sends its XEXP lines this long after a poll
 
 
 def _enc_path(path) -> str:
@@ -483,6 +484,25 @@ class EngineControl:
         finally:
             if have_ctl:
                 self._release_control()
+
+    def expert_grid(self) -> dict:
+        """The /experts view's grid. The engine sends its XEXP lines only while a poll's lease holds: a poll sets the
+        lease and sends XEXP 1 when the run is not on yet, and the output pump sends XEXP 0 once the lease ran out.
+        An engine that does not say expert_grid=1 on its INFO line is unsupported, and nothing is written to it."""
+        run = self._run
+        supported = (run.info or {}).get("expert_grid") == 1
+        if supported and self.alive():
+            with run.wlock:                            # short: the pump checks the lease under this lock too
+                run.grid_until = time.monotonic() + GRID_LEASE_S
+                arm = not run.grid_on
+                run.grid_on = True
+            if arm:
+                try:
+                    self._send("XEXP 1", target=(run.proc, run.wlock))
+                except EngineDied:
+                    with run.wlock:
+                        run.grid_on = False
+        return {"supported": supported, "grid": run.console.expert_grid() if supported else None}
 
     def _wlock(self) -> threading.Lock:
         """The lock serializing writes, flushes and closes on `self.proc.stdin` (also for bare test instances)."""
