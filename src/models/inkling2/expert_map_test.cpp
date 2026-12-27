@@ -14,7 +14,7 @@ int failures = 0;
 void take_map(ResidentExpertMap& map, const std::vector<uint32_t>& counts, int n_expert, int64_t& total,
               std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
     basalt::core::ExpertGrid g;
-    map.take(counts, n_expert, g);
+    map.take(counts, n_expert, 0, g);
     total = (int64_t) g.home.size();
     basalt::core::expert_map_build(g.home, g.lookups, homes, routed);
 }

@@ -154,6 +154,7 @@ public:
     ExpertCounts expert_counts() const override;
     std::vector<CardExperts> experts_by_card() const override;
     bool expert_grid(core::ExpertGrid& g) override;
+    bool expert_live() const override { return true; }
     std::string info_words() const override;
 
     /// A new request in the slot: its drafter's length rule and draft share start over.

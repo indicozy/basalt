@@ -948,14 +948,23 @@ int64_t ExpertTier::gpu_slots() const {
     return n;
 }
 
-void ExpertTier::expert_pairs(std::vector<uint8_t>& pair_home, std::vector<uint32_t>& lookups) {
+void ExpertTier::expert_pairs(std::vector<uint8_t>& pair_home, std::vector<uint32_t>& lookups, std::vector<int8_t>& card,
+                              bool want_homes) {
     if (!map_.is_open()) map_.open(n_layers_, n_expert_);
     pair_home.clear();
-    for (int l = 0; l < n_layers_; ++l)
-        for (int e = 0; e < n_expert_; ++e) {
-            const Source s = locate(l, e);
-            pair_home.push_back((uint8_t) (s.dev ? ExpertHome::Vram : s.peer ? ExpertHome::Peer : s.pinned ? ExpertHome::Ram : ExpertHome::File));
-        }
+    card.clear();
+    if (want_homes) {
+        int dev = device_;   // the primary cache's card, as slots_by_card names it
+        if (dev < 0 && cudaGetDevice(&dev) != cudaSuccess) dev = 0;
+        for (int l = 0; l < n_layers_; ++l)
+            for (int e = 0; e < n_expert_; ++e) {
+                const Source s = locate(l, e);
+                pair_home.push_back((uint8_t) (s.dev ? ExpertHome::Vram : s.peer ? ExpertHome::Peer : s.pinned ? ExpertHome::Ram : ExpertHome::File));
+                // a peer's copy is on the peer that holds it (peer_blob takes home_card's)
+                const int c = s.peer ? home_card(l, e) : -1;
+                card.push_back((int8_t) (s.dev ? dev : s.peer && c >= 0 ? peers_[(size_t) c]->device() : -1));
+            }
+    }
     map_.take(lookups);
 }
 

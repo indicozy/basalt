@@ -71,9 +71,10 @@ private:
 
 class ResidentExpertMap {
 public:
-    /// The grid from `counts` (the card's running counts, [layer * n_expert + e]): every pair in VRAM, and each pair's
-    /// lookups since the last call; the first call starts the counting (all zero).
-    void take(const std::vector<uint32_t>& counts, int n_expert, core::ExpertGrid& g) {
+    /// The grid from `counts` (the card's running counts, [layer * n_expert + e]): every pair in VRAM on card `card_dev`,
+    /// and each pair's lookups since the last call; the first call starts the counting (all zero). want_homes false: the
+    /// lookups only (home and card stay empty).
+    void take(const std::vector<uint32_t>& counts, int n_expert, int card_dev, core::ExpertGrid& g) {
         g.n_expert = n_expert;
         std::vector<uint32_t> since(counts.size(), 0u);
         const bool first = last_.empty();
@@ -82,7 +83,12 @@ public:
             if (!first) since[i] = counts[i] - last_[i];   // the counts wrap at 2^32; the difference does not
             last_[i] = counts[i];
         }
-        g.home.assign(counts.size(), (uint8_t) core::ExpertHome::Vram);
+        g.home.clear();
+        g.card.clear();
+        if (g.want_homes) {
+            g.home.assign(counts.size(), (uint8_t) core::ExpertHome::Vram);
+            g.card.assign(counts.size(), (int8_t) card_dev);
+        }
         g.lookups = std::move(since);
     }
 

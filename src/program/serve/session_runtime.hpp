@@ -119,6 +119,7 @@ public:
     bool expert_grid(core::ExpertGrid& g) override {
         return sessions_[0]->expert_grid(g);
     }
+    bool expert_live() const override { return sessions_[0]->expert_live(); }
     bool weight_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) override {
         return sessions_[0]->weight_map(total, homes, routed);
     }

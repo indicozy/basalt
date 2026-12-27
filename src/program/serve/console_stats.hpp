@@ -12,12 +12,14 @@
 //       `total` (layer, expert) pairs, `homes` one digit per cell (core::ExpertHome, the slowest tier serving over a
 //       quarter of its lookups), `routed` its lookups since the last XMAP line; kind "weights" (a dense model): each
 //       cell a slice of the `total` bytes of the layers' weights, its home where most of them live, `routed` all 0
-//   XEXP <layers> <experts> <homes> <counts>
+//   XEXP <layers> <experts> <homes> <cards> <counts>
 //       the experts' grid, one entry per (layer, expert) pair, layer-major: `homes` one digit per pair (core::ExpertHome)
-//       or "=" when the digits equal the last XEXP line's; `counts` the lookups since the last XEXP line, comma
-//       separated, a zero written as nothing, "-" when all are zero. Sent only after `XEXP 1` (the server asks, and
-//       `XEXP 0` stops it: the server asks only while its expert view is open), and only with `expert_grid=1` on the
-//       engine's INFO line. The first line after `XEXP 1` (grid_reset) sends the digits in full.
+//       or "=" when the digits equal the last XEXP line's; `cards` one digit per pair, the index of the card that computes
+//       it in the order of INFO cards= (a card past the 10th, or none, and RAM or file: ".") or "=" when unchanged;
+//       `counts` the lookups since the last XEXP line, comma separated, a zero written as nothing, "-" when all are zero.
+//       Sent only after `XEXP 1` (the server asks, and `XEXP 0` stops it: the server asks only while its expert view is
+//       open), and only with `expert_grid=1` on the engine's INFO line. The first line after `XEXP 1` (grid_reset) sends
+//       the digits in full.
 //
 // The expert counts are those of DONE: `lookups` the main card or the CPU served, `hits` the main card's share of
 // them, `offloaded` what a bus copy or another card served (`peer` the second card's share of it, the rest crossed a
@@ -30,6 +32,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -125,7 +128,8 @@ public:
         return s + " " + std::to_string(t.look.peer) + "\n";
     }
     /// The XEXP line of one take (see the header), or "" when the grid does not fit its layer and expert counts.
-    std::string grid_line(const core::ExpertGrid& g) {
+    /// `card_digit`: each card's CUDA ordinal to its digit (its index in card_facts(), as stats_tick builds it).
+    std::string grid_line(const core::ExpertGrid& g, const std::map<int, int>& card_digit) {
         const size_t pairs = g.home.size();
         if (g.n_expert <= 0 || pairs == 0 || pairs % (size_t) g.n_expert != 0) return {};
         if (!g.lookups.empty() && g.lookups.size() != pairs) return {};
@@ -139,15 +143,22 @@ public:
             if (p) counts += ',';
             if (n) counts += std::to_string(n), any = true;
         }
+        std::string cards;
+        cards.reserve(pairs);
+        for (size_t p = 0; p < pairs; ++p) {
+            const auto d = p < g.card.size() ? card_digit.find((int) g.card[p]) : card_digit.end();
+            cards += d != card_digit.end() && d->second >= 0 && d->second <= 9 ? (char) ('0' + d->second) : '.';
+        }
         const std::string layers = std::to_string(pairs / (size_t) g.n_expert);
         const std::string experts = std::to_string(g.n_expert);
         std::string out = "XEXP " + layers + " " + experts + " " + (homes == grid_homes_ ? std::string("=") : homes) + " " +
-                          (any ? counts : std::string("-")) + "\n";
+                          (cards == grid_cards_ ? std::string("=") : cards) + " " + (any ? counts : std::string("-")) + "\n";
         grid_homes_ = homes;
+        grid_cards_ = cards;
         return out;
     }
     /// The next grid line sends its digits in full (the view was just opened).
-    void grid_reset() { grid_homes_.clear(); }
+    void grid_reset() { grid_homes_.clear(); grid_cards_.clear(); }
 
     const SlotTally* slot(int b) const { return b >= 0 && (size_t) b < tally_.size() ? &tally_[(size_t) b] : nullptr; }
 
@@ -175,6 +186,7 @@ private:
     LookupCounts look0_;
     Clock::time_point last_{};
     std::string grid_homes_;   ///< the last XEXP line's digits
+    std::string grid_cards_;   ///< the last XEXP line's card digits
 };
 
 }  // namespace basalt::program::serve

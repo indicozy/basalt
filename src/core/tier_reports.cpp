@@ -37,14 +37,17 @@ bool tier_grid(Tiers tiers, ExpertGrid& g) {
     g.n_expert = 0;
     g.home.clear();
     g.lookups.clear();
+    g.card.clear();
     for (ExpertTier* t : tiers) {
         if (!t) continue;
         std::vector<uint8_t> c_home;
         std::vector<uint32_t> c_look;
-        t->expert_pairs(c_home, c_look);   // the take: once per tick
+        std::vector<int8_t> c_card;
+        t->expert_pairs(c_home, c_look, c_card, g.want_homes);   // the take: once per tick
         if (!any) g.n_expert = t->n_expert();
         g.home.insert(g.home.end(), c_home.begin(), c_home.end());
         g.lookups.insert(g.lookups.end(), c_look.begin(), c_look.end());
+        g.card.insert(g.card.end(), c_card.begin(), c_card.end());
         any = true;
     }
     return any;

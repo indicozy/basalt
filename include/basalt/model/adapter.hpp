@@ -564,6 +564,8 @@ public:
     /// decode lookups since the last call, layer-major, with g.n_expert experts per layer; the first call starts the
     /// counting. One take per tick. False without routed experts.
     virtual bool expert_grid(core::ExpertGrid& g);
+    /// Whether the session can show each token's expert lookups as they happen (the server's live lines): false by default.
+    virtual bool expert_live() const { return false; }
     /// A dense model's weights as the server's map (core::weight_map_build): `total` bytes of its layers, kExpertMapCells
     /// cells each with its home (core::ExpertHome) and a count of 0. False for a model with routed experts.
     virtual bool weight_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed);

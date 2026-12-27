@@ -145,6 +145,7 @@ void Runtime::stats_tick(bool force) {
     int64_t total = 0;
     std::vector<uint8_t> homes;
     std::vector<uint32_t> routed;
+    const std::vector<CardFacts> facts = card_facts();   // the INFO cards= order: a card's XEXP digit is its index here
     core::ExpertGrid grid;   // the one take of this tick: the XMAP cells fold it
     if (expert_grid(grid)) {
         total = (int64_t) grid.home.size();
@@ -153,11 +154,15 @@ void Runtime::stats_tick(bool force) {
         const bool on = stats_grid_.load();   // the server asked (XEXP 1); XEXP 0 stops it
         if (on && !grid_was_on_) stats.grid_reset();   // the view was just opened: the digits in full
         grid_was_on_ = on;
-        if (on) out += stats.grid_line(grid);
+        if (on) {
+            std::map<int, int> card_digit;   // CUDA ordinal -> the card's index
+            for (size_t i = 0; i < facts.size(); ++i) card_digit.emplace(facts[i].device, (int) i);
+            out += stats.grid_line(grid, card_digit);
+        }
     }
     else if (weight_map(total, homes, routed)) out += ConsoleStats::map_line("weights", total, homes, routed);
     std::string cards;
-    for (const CardFacts& c : card_facts()) {
+    for (const CardFacts& c : facts) {
         char bus[32] = {}, gbps[32] = "-";
         if (cudaDeviceGetPCIBusId(bus, sizeof bus, c.device) != cudaSuccess) continue;
         if (c.h2d_gbps > 0) std::snprintf(gbps, sizeof gbps, "%.1f", c.h2d_gbps);

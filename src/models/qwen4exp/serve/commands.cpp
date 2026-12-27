@@ -46,19 +46,44 @@ bool Engine::expert_grid(core::ExpertGrid& grid) {
     const int64_t total = m.total();
     grid.n_expert = (int) g.n_expert;   // g is the engine's model geometry, not the grid
     const bool ram_ok = srcp == &src && src.complement_ready(), arena = srcp != &src;
-    grid.home.assign((size_t) total, 0);
-    for (int l = 0; l < (int) g.n_layers; ++l)
-        for (int e = 0; e < (int) g.n_expert; ++e) {
-            const int64_t p = (int64_t) l * g.n_expert + e;
-            bool on_gpu = (size_t) p < host_res.size() && host_res[(size_t) p] >= 0;
-            if (tp.active) on_gpu = on_gpu || ((size_t) p < tp.host_res.size() && tp.host_res[(size_t) p] >= 0);
-            for (const auto& st : stages) on_gpu = on_gpu || st->cache.slot_of(l, e) >= 0;
-            bool on_peer = peer.valid() && peer.has(l, e);
-            for (const auto& xpe : xpeers) on_peer = on_peer || (xpe->valid() && xpe->has(l, e));
-            grid.home[(size_t) p] = (uint8_t) (on_gpu ? basalt::core::ExpertHome::Vram : on_peer ? basalt::core::ExpertHome::Peer
-                                               : arena || (ram_ok && src.has_resident(l, e)) ? basalt::core::ExpertHome::Ram
-                                                                                             : basalt::core::ExpertHome::File);
-        }
+    if (grid.want_homes) {
+        grid.home.assign((size_t) total, 0);
+        grid.card.assign((size_t) total, -1);
+        const int main_dev = home_dev();   // CUDA0's ordinal: cudaGetDevice once, on this thread
+        for (int l = 0; l < (int) g.n_layers; ++l)
+            for (int e = 0; e < (int) g.n_expert; ++e) {
+                const int64_t p = (int64_t) l * g.n_expert + e;
+                // the card computing the pair is the first holder in the order of the home: the main card, the TP card, the
+                // layer split's stages (each one's own device), then the peers (each one's own device); -1: RAM or file
+                int card = -1;
+                bool on_gpu = (size_t) p < host_res.size() && host_res[(size_t) p] >= 0;
+                if (on_gpu) card = main_dev;
+                if (tp.active && (size_t) p < tp.host_res.size() && tp.host_res[(size_t) p] >= 0) {
+                    if (!on_gpu) card = tp.dev;
+                    on_gpu = true;
+                }
+                for (const auto& st : stages)
+                    if (st->cache.slot_of(l, e) >= 0) {
+                        if (!on_gpu) card = st->dev;
+                        on_gpu = true;
+                    }
+                bool on_peer = peer.valid() && peer.has(l, e);
+                if (on_peer && !on_gpu) card = peer.device();
+                for (const auto& xpe : xpeers)
+                    if (xpe->valid() && xpe->has(l, e)) {
+                        if (!on_gpu && !on_peer) card = xpe->device();
+                        on_peer = true;
+                    }
+                grid.home[(size_t) p] = (uint8_t) (on_gpu ? basalt::core::ExpertHome::Vram : on_peer ? basalt::core::ExpertHome::Peer
+                                                   : arena || (ram_ok && src.has_resident(l, e)) ? basalt::core::ExpertHome::Ram
+                                                                                                 : basalt::core::ExpertHome::File);
+                grid.card[(size_t) p] = (int8_t) (on_gpu || on_peer ? card : -1);
+            }
+    }
+    else {
+        grid.home.clear();
+        grid.card.clear();
+    }
     m.take(grid.lookups);
     // the zero-doorbell windows plan on the device and never show the host their routing: their counts come from the
     // plan kernels' tally, the lookups since the last map added to the host's own

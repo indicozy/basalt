@@ -554,7 +554,7 @@ double Session::off_card_expert_share() const {
 
 bool Session::expert_grid(core::ExpertGrid& g) {
     if (!refresh_tally()) return false;
-    map_.take(tally_h_, g_.n_expert, g);
+    map_.take(tally_h_, g_.n_expert, m_.card_device(0), g);   // the pairs are all taken as card 0's (no per-pair card kept)
     return true;
 }
 

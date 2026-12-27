@@ -30,10 +30,14 @@ constexpr int kExpertMapCells = 576;
 /// One take of a model's routed experts, per (layer, expert) pair, layer-major: `home[p]` (ExpertHome) where pair p
 /// lives now and `lookups[p]` how often decode looked it up since the last take. Layers = home.size() / n_expert.
 /// The XMAP cells (expert_map_build) and the XEXP line (ConsoleStats::grid_line) both come from one such take.
+/// `want_homes` false (set by the caller): the take still counts the lookups, but `home` and `card` stay empty.
+/// `card[p]` is the CUDA ordinal of the card that computes pair p, -1 for RAM or file (empty with want_homes false).
 struct ExpertGrid {
     int n_expert = 0;
     std::vector<uint8_t> home;
     std::vector<uint32_t> lookups;
+    std::vector<int8_t> card;
+    bool want_homes = true;
 };
 
 /// The cells of a map over `total` pairs (or bytes): kExpertMapCells, or one per pair when there are fewer.

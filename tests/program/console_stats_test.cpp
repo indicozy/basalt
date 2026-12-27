@@ -5,6 +5,7 @@
 #include "basalt/core/expert_map.hpp"
 
 #include <cstdio>
+#include <map>
 #include <set>
 #include <string>
 
@@ -177,26 +178,37 @@ void weight_slices() {
 void grid_lines() {
     using basalt::core::ExpertGrid;
     ConsoleStats s;
+    const std::map<int, int> cards = {{0, 0}, {1, 1}};   // CUDA 0 is the first card of INFO cards=, CUDA 1 the second
     ExpertGrid g;
     g.n_expert = 2;
     g.home = {0, 0, 2, 3};
+    g.card = {0, 1, -1, -1};
     g.lookups = {0, 5, 0, 12};
-    CHECK(s.grid_line(g) == "XEXP 2 2 0023 ,5,,12\n");
-    CHECK(s.grid_line(g) == "XEXP 2 2 = ,5,,12\n");
+    CHECK(s.grid_line(g, cards) == "XEXP 2 2 0023 01.. ,5,,12\n");
+    CHECK(s.grid_line(g, cards) == "XEXP 2 2 = = ,5,,12\n");
     g.lookups = {0, 0, 0, 0};
-    CHECK(s.grid_line(g) == "XEXP 2 2 = -\n");
+    CHECK(s.grid_line(g, cards) == "XEXP 2 2 = = -\n");
     g.home = {0, 1, 2, 3};
     g.lookups = {1, 0, 0, 0};
-    CHECK(s.grid_line(g) == "XEXP 2 2 0123 1,,,\n");
+    CHECK(s.grid_line(g, cards) == "XEXP 2 2 0123 = 1,,,\n");
     s.grid_reset();
-    CHECK(s.grid_line(g) == "XEXP 2 2 0123 1,,,\n");
+    CHECK(s.grid_line(g, cards) == "XEXP 2 2 0123 01.. 1,,,\n");
     g.n_expert = 3;   // 4 pairs over 3 experts: the sizes disagree
-    CHECK(s.grid_line(g).empty());
+    CHECK(s.grid_line(g, cards).empty());
     g.n_expert = 2;
     g.lookups = {1, 2, 3};   // lookups must match the pairs (or be empty)
-    CHECK(s.grid_line(g).empty());
+    CHECK(s.grid_line(g, cards).empty());
     ExpertGrid none;
-    CHECK(s.grid_line(none).empty());
+    CHECK(s.grid_line(none, cards).empty());
+    // the digit is the card's index in the map, not its ordinal; a card the map lacks writes "."
+    ConsoleStats t;
+    ExpertGrid h;
+    h.n_expert = 2;
+    h.home = {0, 0, 2, 3};
+    h.card = {0, 1, -1, -1};
+    CHECK(t.grid_line(h, {{1, 0}, {0, 1}}) == "XEXP 2 2 0023 10.. -\n");
+    h.card = {5, -1, -1, -1};
+    CHECK(t.grid_line(h, {{1, 0}, {0, 1}}) == "XEXP 2 2 = .... -\n");
 }
 
 void grid_routed_sum() {
@@ -216,7 +228,7 @@ void grid_routed_sum() {
     uint64_t routed = 0;
     for (const uint32_t v : r) routed += v;
     CHECK(h.size() == 576 && routed == sum);
-    CHECK(ConsoleStats().grid_line(g).rfind("XEXP 40 256 ", 0) == 0);
+    CHECK(ConsoleStats().grid_line(g, {{0, 0}}).rfind("XEXP 40 256 ", 0) == 0);
 }
 
 }  // namespace
