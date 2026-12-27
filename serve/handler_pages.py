@@ -1,6 +1,8 @@
 """The server's own routes: /props, the control bodies, the console's pages, logs and events, model lookups."""
 from __future__ import annotations
 
+import json
+import threading
 import time
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -323,3 +325,69 @@ def page_routes(router, shared):
                                                   "and /v1/messages"}})
 
     return PageRoutes
+
+
+EXPERT_VIEWERS = threading.BoundedSemaphore(8)      # the live Experts page: eight viewers at once, the ninth gets 503
+LIVE_WRITE_S = 5                                    # a viewer that stops reading is dropped after this long
+LIVE_HOT_MAX = 32                                   # the newest XHOT lines sent when more wait together
+
+
+def _live_service(router, name):
+    return router.shown() if name is None else router.service_for(name)
+
+
+def _live_run(svc):
+    return getattr(getattr(svc, "engine", None), "_run", None)
+
+
+def stream_experts(handler, router, name) -> None:
+    """GET /api/experts/live: `grid` at once and every second (the poll renews the live lease), `hot` for each XHOT
+    line as soon as it comes. Ends on server stop, on a client gone, or when the model's service or engine run
+    changed. No lock is held while writing: the feed only appends and notifies, and a stalled viewer times out."""
+    svc = _live_service(router, name)
+    if svc is None:
+        handler._json(404, {"error": {"message": "model not found"}})
+        return
+    if not EXPERT_VIEWERS.acquire(blocking=False):
+        handler._json(503, {"error": {"message": "Too many expert viewers (maximum 8)"}})
+        return
+    ui, got_timeout = handler.server.ui_state, False
+    try:
+        timeout = handler.connection.gettimeout()
+        got_timeout = True
+        handler.connection.settimeout(LIVE_WRITE_S)
+        handler._sse()
+        handler.close_connection = True
+        run = _live_run(svc)
+        console = getattr(run, "console", None)
+        mark, grid_at = console.hot_mark() if console is not None else 0, 0.0
+        while not ui.stop.is_set():
+            if _live_service(router, name) is not svc or _live_run(svc) != run:   # a method (the mock) is not `is`-equal
+                break
+            out, now = [], time.monotonic()
+            if now >= grid_at:
+                grid_at = now + 1.0
+                body = json.dumps(svc.expert_grid(live=True)).encode()
+                out.append(b"event: grid\ndata: " + body + b"\n\n")
+            wait = min(1.0, max(0.0, grid_at - time.monotonic()))
+            if console is None:
+                ui.stop.wait(wait)
+                lines = []
+            else:
+                lines = console.hot_since(mark, wait)     # waits on the feed's condition, holding no lock of ours
+            if lines:
+                mark = lines[-1][0]
+                out.extend(b"event: hot\ndata: " + text.encode() + b"\n\n" for _, text in lines[-LIVE_HOT_MAX:])
+            if out:
+                handler.wfile.write(b"".join(out))
+                handler.wfile.flush()
+    except OSError:
+        pass
+    finally:
+        try:
+            if got_timeout:
+                handler.connection.settimeout(timeout)
+        except OSError:
+            pass
+        finally:
+            EXPERT_VIEWERS.release()

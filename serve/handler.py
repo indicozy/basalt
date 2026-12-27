@@ -28,6 +28,7 @@ from serve.service_core import QUEUE_BEAT_S
 from serve.service import Service
 from serve.util.ui_state import stream_state
 from serve.handler_body import HTTP_HEAD_S, BadBody, _json_object, body_reading
+from serve.handler_pages import stream_experts
 from serve.handler_chat import ChatRoutes
 from serve.handler_pages import CONFIG_ROUTES, CONTROL_BODY_MAX, page_routes
 from serve.handler_raw import RawRoutes, stream_request
@@ -108,7 +109,7 @@ V1_V1_ALIASES = {"/v1/v1/messages": "/v1/messages", "/v1/v1/messages/count_token
 # checks answer on both: a proxy in front of the API reads them as much as a watcher of the page does.
 WEB_PATHS = frozenset({
     "", "/api-monitor", "/experts", "/status",
-    "/api/state/stream", "/api/experts/grid", "/api/logs", "/api/logs/stream", "/api/monitor", "/api/monitor/clear",
+    "/api/state/stream", "/api/experts/grid", "/api/experts/live", "/api/logs", "/api/logs/stream", "/api/monitor", "/api/monitor/clear",
     "/api/pricing", "/api/totals-reset", "/api/docs/search", "/api/docs/read", "/api/salty/config",
     "/api/salty/propose", "/api/salty/save", *CONFIG_ROUTES,
     "/load", "/unload", "/sleep", "/wake", "/pause", "/models/load", "/models/unload",
@@ -577,6 +578,9 @@ def make_handler(target: Service | Router, surface=None, web_port=None, api_scri
                         self._json(404, {"error": {"message": "model not found"}})
                     else:
                         self._json(200, svc.expert_grid(), {"Cache-Control": "no-store"})
+            elif path == "/api/experts/live":                # a text/event-stream: grid and hot lines of the live page
+                if self._authorized():
+                    stream_experts(self, router, parse_qs(urlsplit(self.path).query).get("model", [None])[0])
             elif path == "/v1/status":
                 if self._authorized():
                     self._v1_status()
