@@ -482,6 +482,7 @@ int Runtime::init_protocol() {
         while (getline_fd(l)) {
             if (!l.empty() && l.back() == '\r') l.pop_back();
             if (l == "STOP") { stop_request(); continue; }
+            if (l == "XEXP 1" || l == "XEXP 0") { stats_grid_.store(l.back() == '1'); continue; }   // the view's toggle (console_stats.hpp)
             if (l == "TRACE") {   // a flight-recorder dump on request: the recorder's ticket is taken here (its
                 // calls are thread-safe), the one answer line comes from the command thread; a TRACE while one
                 // is outstanding is dropped (the server sends one at a time).  The reader writes nothing.

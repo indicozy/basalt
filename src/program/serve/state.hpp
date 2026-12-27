@@ -291,6 +291,8 @@ public:
                                                 ///< before state 1, trace_reply clears it)
     std::atomic<uint64_t> trace_gap_ticket_{0}; ///< the gap trigger's dump ticket, 0 none (trace_on_gap sets it,
                                                 ///< trace_reply on the command thread clears it)
+    std::atomic<bool> stats_grid_{false};   ///< XEXP 1 / XEXP 0 (the reader thread sets it): the experts' grid lines on
+    bool grid_was_on_ = false;              ///< the grid lines were on at the last tick (the command thread only)
     std::atomic<int64_t> trace_gap_ms_at_{INT64_MIN};   ///< the last gap dump's steady ms: the once-a-minute limit
                                                         ///< (compare_exchange by any thread that runs rounds)
     basalt::program::CommonOptions& o;

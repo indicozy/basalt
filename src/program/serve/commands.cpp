@@ -150,6 +150,10 @@ void Runtime::stats_tick(bool force) {
         total = (int64_t) grid.home.size();
         core::expert_map_build(grid.home, grid.lookups, homes, routed);
         out += ConsoleStats::map_line("experts", total, homes, routed);
+        const bool on = stats_grid_.load();   // the server asked (XEXP 1); XEXP 0 stops it
+        if (on && !grid_was_on_) stats.grid_reset();   // the view was just opened: the digits in full
+        grid_was_on_ = on;
+        if (on) out += stats.grid_line(grid);
     }
     else if (weight_map(total, homes, routed)) out += ConsoleStats::map_line("weights", total, homes, routed);
     std::string cards;
