@@ -16,6 +16,15 @@ from serve.engine.process_lines import request_err
 
 _WAKE = object()
 GRID_LEASE_S = 3.0      # the /experts view polls once a second; the engine sends its XEXP lines this long after a poll
+GRID_LEVELS = (1, 2)    # the expert_grid fact of INFO: 1 the grid, 2 the grid and the live XHOT lines
+
+
+def grid_level_wanted(run, now: float) -> int:
+    """The XEXP level the engine should be at: 2 while a live viewer's lease holds, else 1 while a poll's does, else 0;
+    never above the engine's expert_grid fact (an engine that says 1 never gets XEXP 2)."""
+    lease = 2 if now < run.live_until else 1 if now < run.grid_until else 0
+    fact = (run.info or {}).get("expert_grid")
+    return min(lease, fact) if fact in GRID_LEVELS else 0
 
 
 def _enc_path(path) -> str:
@@ -485,23 +494,29 @@ class EngineControl:
             if have_ctl:
                 self._release_control()
 
-    def expert_grid(self) -> dict:
-        """The /experts view's grid. The engine sends its XEXP lines only while a poll's lease holds: a poll sets the
-        lease and sends XEXP 1 when the run is not on yet, and the output pump sends XEXP 0 once the lease ran out.
-        An engine that does not say expert_grid=1 on its INFO line is unsupported, and nothing is written to it."""
+    def expert_grid(self, live: bool = False) -> dict:
+        """The /experts view's grid. A live viewer (live=True) holds the level 2 lease, a poll the level 1 one; the
+        engine is sent XEXP at the level that holds (grid_level_wanted), only when that changes. The output pump steps
+        it down when a lease runs out. An engine that does not say expert_grid=1 or 2 on its INFO line is unsupported,
+        and nothing is written to it."""
         run = self._run
-        supported = (run.info or {}).get("expert_grid") == 1
+        supported = (run.info or {}).get("expert_grid") in GRID_LEVELS
         if supported and self.alive():
-            with run.wlock:                            # short: the pump checks the lease under this lock too
-                run.grid_until = time.monotonic() + GRID_LEASE_S
-                arm = not run.grid_on
-                run.grid_on = True
-            if arm:
-                try:
-                    self._send("XEXP 1", target=(run.proc, run.wlock))
-                except EngineDied:
-                    with run.wlock:
-                        run.grid_on = False
+            try:
+                with run.wlock:                        # short: the pump checks the lease under this lock too
+                    now = run.now()
+                    if live:
+                        run.live_until = now + GRID_LEASE_S
+                    else:
+                        run.grid_until = now + GRID_LEASE_S
+                    want = grid_level_wanted(run, now)
+                    if want != run.grid_level:
+                        run.proc.stdin.write(f"XEXP {want}\n")
+                        run.proc.stdin.flush()
+                        run.grid_level = want
+            except (OSError, ValueError, AttributeError):   # the pipe is gone: the next run starts at level 0
+                with run.wlock:
+                    run.grid_level = 0
         return {"supported": supported, "grid": run.console.expert_grid() if supported else None}
 
     def _wlock(self) -> threading.Lock:

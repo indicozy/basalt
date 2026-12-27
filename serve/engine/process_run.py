@@ -5,7 +5,7 @@ import threading
 import time
 
 from serve.engine.console import LINES as CONSOLE_LINES, ConsoleLines
-from serve.engine.process_control import slot_progress
+from serve.engine.process_control import grid_level_wanted, slot_progress
 from serve.engine.process_lines import AUTO_FLAGS, PreemptClock, conversation_facts, engine_line, info_facts, log_unparsed
 
 
@@ -40,8 +40,10 @@ class EngineRun:
         self.on_left = None                             # called with the engine's answers to LEFT
         self.slot_ends = 0                              # BDONE lines so far: a request that got BWAIT waits for the next
         self.batch_progress = 0.0                       # batch replies can advance while a slot or admission waits
-        self.grid_on = False                            # XEXP 1 was sent on this run, and no XEXP 0 since
-        self.grid_until = 0.0                           # monotonic time the /experts poll's lease runs to
+        self.grid_level = 0                             # the XEXP level last sent on this run (0 off, 1 grid, 2 live)
+        self.grid_until = 0.0                           # the poll's lease (level 1) runs to this time ...
+        self.live_until = 0.0                           # ... and a live viewer's lease (level 2) to this one
+        self.now = time.monotonic                       # the clock of the leases (a test sets its own)
 
     def note_load(self, status: dict) -> None:
         self.load_status = status
@@ -93,12 +95,13 @@ class EngineRun:
                 pass
 
     def _grid_lease_check(self, proc) -> None:
-        """An XEXP line while the view's lease is off the air: the engine is told to stop them (XEXP 0), once."""
+        """An XEXP or XHOT line while a lease ran out: the engine steps down to the level that still holds (0 or 1)."""
         with self.wlock:
-            if self.grid_on and time.monotonic() > self.grid_until:
-                self.grid_on = False
+            want = grid_level_wanted(self, self.now())
+            if want < self.grid_level:
+                self.grid_level = want
                 try:
-                    proc.stdin.write("XEXP 0\n")
+                    proc.stdin.write(f"XEXP {want}\n")
                     proc.stdin.flush()
                 except (OSError, ValueError):
                     pass
@@ -121,7 +124,7 @@ class EngineRun:
                     continue
                 if line.startswith(CONSOLE_LINES):          # the console's figures (STATS); never a reply line
                     self.console.feed(line)
-                    if line.startswith("XEXP ") and self.grid_on:
+                    if self.grid_level and line.startswith(("XEXP ", "XHOT ")):
                         self._grid_lease_check(proc)
                     continue
                 if line.startswith("CONV "):                # the conversation cache's figures; never a reply line

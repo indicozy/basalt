@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from serve.engine.console import engine_facts, hardware_view
+from serve.engine.console import card_gpus, engine_facts, hardware_view
 from serve.service_core import (BEST_MAX_READ_TOK_S, BEST_MIN_OUT, BEST_MIN_READ, RATE_MIN_SPAN_S, RATE_WINDOW_S,
                                 REQUESTS_SHOWN, spill_of)
 
@@ -230,12 +230,19 @@ class ServiceStatus:
                 "phase": s.get("phase") if busy else None,
                 "prefill_tok_s_mean": getattr(self.engine, "prefill_tok_s_mean", None) if busy else None}
 
-    def expert_grid(self) -> dict:
-        """The /experts view's per-pair grid; an engine without one (the mock) is unsupported."""
+    def expert_grid(self, live: bool = False) -> dict:
+        """The /experts view's per-pair grid; an engine without one (the mock) is unsupported. The grid carries its
+        cards string and gpus: the GPU of each card, in the order of the digits."""
         fn = getattr(self.engine, "expert_grid", None)
         if fn is None:
             return {"model": self.model, "supported": False, "grid": None}
-        return {"model": self.model, **fn()}
+        out = fn(live=live)
+        grid = out.get("grid")
+        if grid is not None:
+            info = getattr(self.engine, "info", {}) or {}
+            now, static = self.telemetry.current() if getattr(self, "telemetry", None) else ({}, {})
+            grid = {**grid, "gpus": card_gpus(info.get("cards"), (static or {}).get("gpus"))}
+        return {"model": self.model, **out, "grid": grid}
 
     def metrics(self, include_slots: bool = False) -> dict:
         """GET /metrics: engine facts, live state, recent requests, hardware and speed history."""

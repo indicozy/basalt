@@ -52,9 +52,11 @@ Protocol (one line each):
     is being written, the recorder is off, the dump did not finish).  At any time, also while a request decodes;
     one TRACE at a time, one that comes while a dump has not finished is dropped.  A long decode gap
     (`--trace-gap-ms MS`) dumps the recorder on its own too, at most once a minute.
-  * `XEXP 1` / `XEXP 0` (INFO expert_grid=1 only): `XEXP 1` starts the per-pair lines of the /experts view (`XEXP <layers>
-    <experts> <homes> <counts>`, about twice a second) and `XEXP 0` stops them; read on the stdin thread like STOP and TRACE,
-    no answer line. The server sends XEXP 1 on a poll and XEXP 0 once its lease runs out.
+  * `XEXP 0` / `XEXP 1` / `XEXP 2` (INFO expert_grid=1 or 2): `XEXP 1` starts the per-pair lines of the /experts view
+    (`XEXP <layers> <experts> <homes> <cards> <counts>`, about twice a second), `XEXP 2` adds the live `XHOT <layers>
+    <experts> <pairs>` lines (expert_grid=2 engines only; an expert_grid=1 engine never gets it), `XEXP 0` stops both; read
+    on the stdin thread like STOP and TRACE, no answer line. The server sends XEXP 1 on a poll, XEXP 2 for a live viewer,
+    and steps down once a lease runs out.
   * `ENC <image> <out> [<image> <out> ...]` (--vision): one `ENC OK <n> <nx> <ny> <ms>` per image, or `ENC ERR`;
     the encoder may add `fit=WxH`, the canvas it read the picture at. `ENCM`, advertised
     by `INFO media_cache=1`, also returns a `media=<handle>` for the engine-owned rows.
