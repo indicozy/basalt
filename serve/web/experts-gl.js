@@ -13,6 +13,7 @@
   const FAST_W = 0.55;                 // the share of the fast part; the slow part has the rest
   const PICK_GAIN = 0.25;              // a pick adds this share of the heat still missing, times its level
   const CUT = 0.03;                    // after the rise, under this a cell is zero
+  const EMBER_AT = 0.3;                // from this heat up a cell shows the pure ember colour; below, it blends into its base
   const GLOW_AT = 0.8;                 // cells above this get a soft glow past their edge
   const GLOW_GAIN = 0.8;               // the glow's peak brightness
   const HALO_FRAC = 0.35;              // the glow's falloff length, of the hexagon's circumradius
@@ -198,10 +199,8 @@ void main() {
   }
   float aa = max(fwidth(d), 1e-4);
   float cov = clamp(0.5 - d / aa, 0.0, 1.0);
-  vec3 col = vBase;
-  float a = vBaseA;
-  if (vHeat > 0.0) { col = heat(vHeat); a = max(a, vHeat); }
-  o = vec4(col * a * cov, a * cov);
+  float w = clamp(vHeat / ${glsl(EMBER_AT)}, 0.0, 1.0);                // the last embers melt into the base, never under it
+  o = mix(vec4(vBase * vBaseA, vBaseA), vec4(heat(vHeat), 1.0), w) * cov;
 }`;
 
   function create(canvas) {
