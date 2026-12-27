@@ -174,6 +174,51 @@ void weight_slices() {
     CHECK(h.empty() && r.empty());
 }
 
+void grid_lines() {
+    using basalt::core::ExpertGrid;
+    ConsoleStats s;
+    ExpertGrid g;
+    g.n_expert = 2;
+    g.home = {0, 0, 2, 3};
+    g.lookups = {0, 5, 0, 12};
+    CHECK(s.grid_line(g) == "XEXP 2 2 0023 ,5,,12\n");
+    CHECK(s.grid_line(g) == "XEXP 2 2 = ,5,,12\n");
+    g.lookups = {0, 0, 0, 0};
+    CHECK(s.grid_line(g) == "XEXP 2 2 = -\n");
+    g.home = {0, 1, 2, 3};
+    g.lookups = {1, 0, 0, 0};
+    CHECK(s.grid_line(g) == "XEXP 2 2 0123 1,,,\n");
+    s.grid_reset();
+    CHECK(s.grid_line(g) == "XEXP 2 2 0123 1,,,\n");
+    g.n_expert = 3;   // 4 pairs over 3 experts: the sizes disagree
+    CHECK(s.grid_line(g).empty());
+    g.n_expert = 2;
+    g.lookups = {1, 2, 3};   // lookups must match the pairs (or be empty)
+    CHECK(s.grid_line(g).empty());
+    ExpertGrid none;
+    CHECK(s.grid_line(none).empty());
+}
+
+void grid_routed_sum() {
+    using basalt::core::ExpertGrid;
+    ExpertGrid g;
+    g.n_expert = 256;
+    g.home.assign(40 * 256, (uint8_t) basalt::core::ExpertHome::Ram);
+    g.lookups.assign(40 * 256, 0u);
+    uint64_t sum = 0;
+    for (size_t p = 0; p < g.lookups.size(); p += 7) {
+        g.lookups[p] = (uint32_t) (p % 13 + 1);
+        sum += g.lookups[p];
+    }
+    std::vector<uint8_t> h;
+    std::vector<uint32_t> r;
+    basalt::core::expert_map_build(g.home, g.lookups, h, r);
+    uint64_t routed = 0;
+    for (const uint32_t v : r) routed += v;
+    CHECK(h.size() == 576 && routed == sum);
+    CHECK(ConsoleStats().grid_line(g).rfind("XEXP 40 256 ", 0) == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -182,6 +227,8 @@ int main() {
     map_line();
     clusters();
     weight_slices();
+    grid_lines();
+    grid_routed_sum();
     if (g_fail) return 1;
     std::printf("console_stats_test: ok\n");
     return 0;

@@ -27,6 +27,15 @@ enum class ExpertHome : uint8_t { Vram = 0, Peer = 1, Ram = 2, File = 3 };
 /// The cells every map has (the page draws a block of 36 x 16).
 constexpr int kExpertMapCells = 576;
 
+/// One take of a model's routed experts, per (layer, expert) pair, layer-major: `home[p]` (ExpertHome) where pair p
+/// lives now and `lookups[p]` how often decode looked it up since the last take. Layers = home.size() / n_expert.
+/// The XMAP cells (expert_map_build) and the XEXP line (ConsoleStats::grid_line) both come from one such take.
+struct ExpertGrid {
+    int n_expert = 0;
+    std::vector<uint8_t> home;
+    std::vector<uint32_t> lookups;
+};
+
 /// The cells of a map over `total` pairs (or bytes): kExpertMapCells, or one per pair when there are fewer.
 inline int expert_map_cells(int64_t total) { return total <= 0 ? 0 : total < kExpertMapCells ? (int) total : kExpertMapCells; }
 
