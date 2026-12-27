@@ -140,38 +140,52 @@ void Runtime::trace_on_gap(const WindowRecord& rec) {
 
 void Runtime::stats_tick(bool force) {
     gaps_flush();   // after every solo window and every batch round, never inside one
-    if (!stats.due(Clock::now(), force)) return;
-    std::string out = stats.slot_lines();
-    int64_t total = 0;
-    std::vector<uint8_t> homes;
-    std::vector<uint32_t> routed;
-    const std::vector<CardFacts> facts = card_facts();   // the INFO cards= order: a card's XEXP digit is its index here
-    core::ExpertGrid grid;   // the one take of this tick: the XMAP cells fold it
-    if (expert_grid(grid)) {
-        total = (int64_t) grid.home.size();
-        core::expert_map_build(grid.home, grid.lookups, homes, routed);
-        out += ConsoleStats::map_line("experts", total, homes, routed);
-        const bool on = stats_grid_.load();   // the server asked (XEXP 1); XEXP 0 stops it
-        if (on && !grid_was_on_) stats.grid_reset();   // the view was just opened: the digits in full
-        grid_was_on_ = on;
-        if (on) {
-            std::map<int, int> card_digit;   // CUDA ordinal -> the card's index
-            for (size_t i = 0; i < facts.size(); ++i) card_digit.emplace(facts[i].device, (int) i);
-            out += stats.grid_line(grid, card_digit);
+    const auto now = Clock::now();
+    const bool due = stats.due(now, force);   // once a tick: it moves the half-second clock
+    const bool live = stats.on && stats_live_.load() && expert_live();   // XEXP 2, on a model that can show it
+    const ConsoleStats::Plan plan = stats.plan(now, due, live);
+    if (plan.read == ConsoleStats::Read::none) return;
+    std::string& out = stats.begin_tick();   // the one reserved buffer
+    if (due) out += stats.slot_lines();
+    core::ExpertGrid grid;   // this tick's read: homes and cards only on the due one
+    grid.want_homes = plan.read == ConsoleStats::Read::due;
+    const bool got = expert_grid(grid);
+    if (got) {
+        stats.add(grid.lookups);
+        if (plan.hot) ConsoleStats::append_hot(out, grid.lookups, grid.n_expert);   // XHOT before XMAP
+    }
+    if (due) {
+        const std::vector<CardFacts> facts = card_facts();   // the INFO cards= order: a card's XEXP digit is its index here
+        std::vector<uint8_t> homes;
+        std::vector<uint32_t> routed;
+        int64_t total = 0;
+        if (got) {
+            total = (int64_t) stats.acc().size();
+            core::expert_map_build(grid.home, stats.acc(), homes, routed);
+            out += ConsoleStats::map_line("experts", total, homes, routed);
+            const bool on = stats_grid_.load();   // the server asked (XEXP 1 or 2); XEXP 0 stops it
+            if (on && !grid_was_on_) stats.grid_reset();   // the view was just opened: the digits in full
+            grid_was_on_ = on;
+            if (on) {
+                std::map<int, int> card_digit;   // CUDA ordinal -> the card's index
+                for (size_t i = 0; i < facts.size(); ++i) card_digit.emplace(facts[i].device, (int) i);
+                out += stats.grid_line(grid, stats.acc(), card_digit);
+            }
         }
-    }
-    else if (weight_map(total, homes, routed)) out += ConsoleStats::map_line("weights", total, homes, routed);
-    std::string cards;
-    for (const CardFacts& c : facts) {
-        char bus[32] = {}, gbps[32] = "-";
-        if (cudaDeviceGetPCIBusId(bus, sizeof bus, c.device) != cudaSuccess) continue;
-        if (c.h2d_gbps > 0) std::snprintf(gbps, sizeof gbps, "%.1f", c.h2d_gbps);
-        cards += (cards.empty() ? "" : ";") + std::string(bus) + "/" + std::to_string(c.expert_slots) + "/" + gbps + "/" +
-                 std::to_string(c.expert_bytes >> 20) + "/" + (c.kv_bytes >= 0 ? std::to_string(c.kv_bytes >> 20) : "-");
-    }
-    if (!cards.empty() && cards != cards_sent_) {
-        cards_sent_ = cards;
-        out += "INFO cards=" + cards + "\n";
+        else if (weight_map(total, homes, routed)) out += ConsoleStats::map_line("weights", total, homes, routed);
+        stats.clear_acc();
+        std::string cards;
+        for (const CardFacts& c : facts) {
+            char bus[32] = {}, gbps[32] = "-";
+            if (cudaDeviceGetPCIBusId(bus, sizeof bus, c.device) != cudaSuccess) continue;
+            if (c.h2d_gbps > 0) std::snprintf(gbps, sizeof gbps, "%.1f", c.h2d_gbps);
+            cards += (cards.empty() ? "" : ";") + std::string(bus) + "/" + std::to_string(c.expert_slots) + "/" + gbps + "/" +
+                     std::to_string(c.expert_bytes >> 20) + "/" + (c.kv_bytes >= 0 ? std::to_string(c.kv_bytes >> 20) : "-");
+        }
+        if (!cards.empty() && cards != cards_sent_) {
+            cards_sent_ = cards;
+            out += "INFO cards=" + cards + "\n";
+        }
     }
     if (out.empty()) return;
     std::fputs(out.c_str(), stdout);

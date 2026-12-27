@@ -295,6 +295,7 @@ public:
                                                 ///< trace_reply on the command thread clears it)
     std::atomic<bool> stats_grid_{false};   ///< XEXP 1 / XEXP 0 (the reader thread sets it): the experts' grid lines on
     bool grid_was_on_ = false;              ///< the grid lines were on at the last tick (the command thread only)
+    std::atomic<bool> stats_live_{false};   ///< XEXP 2 (the reader thread sets it, with stats_grid_): the XHOT lines on too
     std::atomic<int64_t> trace_gap_ms_at_{INT64_MIN};   ///< the last gap dump's steady ms: the once-a-minute limit
                                                         ///< (compare_exchange by any thread that runs rounds)
     basalt::program::CommonOptions& o;

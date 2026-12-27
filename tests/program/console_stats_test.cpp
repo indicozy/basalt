@@ -7,7 +7,9 @@
 #include <cstdio>
 #include <map>
 #include <set>
+#include <sstream>
 #include <string>
+#include <vector>
 
 using namespace basalt::program::serve;
 
@@ -184,31 +186,31 @@ void grid_lines() {
     g.home = {0, 0, 2, 3};
     g.card = {0, 1, -1, -1};
     g.lookups = {0, 5, 0, 12};
-    CHECK(s.grid_line(g, cards) == "XEXP 2 2 0023 01.. ,5,,12\n");
-    CHECK(s.grid_line(g, cards) == "XEXP 2 2 = = ,5,,12\n");
+    CHECK(s.grid_line(g, g.lookups, cards) == "XEXP 2 2 0023 01.. ,5,,12\n");
+    CHECK(s.grid_line(g, g.lookups, cards) == "XEXP 2 2 = = ,5,,12\n");
     g.lookups = {0, 0, 0, 0};
-    CHECK(s.grid_line(g, cards) == "XEXP 2 2 = = -\n");
+    CHECK(s.grid_line(g, g.lookups, cards) == "XEXP 2 2 = = -\n");
     g.home = {0, 1, 2, 3};
     g.lookups = {1, 0, 0, 0};
-    CHECK(s.grid_line(g, cards) == "XEXP 2 2 0123 = 1,,,\n");
+    CHECK(s.grid_line(g, g.lookups, cards) == "XEXP 2 2 0123 = 1,,,\n");
     s.grid_reset();
-    CHECK(s.grid_line(g, cards) == "XEXP 2 2 0123 01.. 1,,,\n");
+    CHECK(s.grid_line(g, g.lookups, cards) == "XEXP 2 2 0123 01.. 1,,,\n");
     g.n_expert = 3;   // 4 pairs over 3 experts: the sizes disagree
-    CHECK(s.grid_line(g, cards).empty());
+    CHECK(s.grid_line(g, g.lookups, cards).empty());
     g.n_expert = 2;
     g.lookups = {1, 2, 3};   // lookups must match the pairs (or be empty)
-    CHECK(s.grid_line(g, cards).empty());
+    CHECK(s.grid_line(g, g.lookups, cards).empty());
     ExpertGrid none;
-    CHECK(s.grid_line(none, cards).empty());
+    CHECK(s.grid_line(none, {}, cards).empty());
     // the digit is the card's index in the map, not its ordinal; a card the map lacks writes "."
     ConsoleStats t;
     ExpertGrid h;
     h.n_expert = 2;
     h.home = {0, 0, 2, 3};
     h.card = {0, 1, -1, -1};
-    CHECK(t.grid_line(h, {{1, 0}, {0, 1}}) == "XEXP 2 2 0023 10.. -\n");
+    CHECK(t.grid_line(h, {}, {{1, 0}, {0, 1}}) == "XEXP 2 2 0023 10.. -\n");
     h.card = {5, -1, -1, -1};
-    CHECK(t.grid_line(h, {{1, 0}, {0, 1}}) == "XEXP 2 2 = .... -\n");
+    CHECK(t.grid_line(h, {}, {{1, 0}, {0, 1}}) == "XEXP 2 2 = .... -\n");
 }
 
 void grid_routed_sum() {
@@ -228,7 +230,132 @@ void grid_routed_sum() {
     uint64_t routed = 0;
     for (const uint32_t v : r) routed += v;
     CHECK(h.size() == 576 && routed == sum);
-    CHECK(ConsoleStats().grid_line(g, {{0, 0}}).rfind("XEXP 40 256 ", 0) == 0);
+    CHECK(ConsoleStats().grid_line(g, g.lookups, {{0, 0}}).rfind("XEXP 40 256 ", 0) == 0);
+}
+
+
+using Read = ConsoleStats::Read;
+
+std::vector<uint64_t> parse_hot(const std::string& text, size_t n) {   // the XHOT lines' counts per pair
+    std::vector<uint64_t> sum(n, 0);
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line)) {
+        std::istringstream in(line);
+        std::string tag, pairs;
+        long layers = 0, experts = 0;
+        in >> tag >> layers >> experts >> pairs;
+        CHECK(tag == "XHOT");
+        long idx = -1;
+        std::istringstream items(pairs);
+        std::string item;
+        while (std::getline(items, item, ',')) {
+            const size_t colon = item.find(':');
+            idx += std::stol(item.substr(0, colon));
+            sum[(size_t) idx] += colon == std::string::npos ? 1 : std::stoull(item.substr(colon + 1));
+        }
+    }
+    return sum;
+}
+
+void hot_strings() {
+    std::string o;
+    ConsoleStats::append_hot(o, {0, 5, 0, 1}, 2);
+    CHECK(o == "XHOT 2 2 2:5,2\n");
+    o.clear();
+    ConsoleStats::append_hot(o, {1, 0, 0, 0}, 2);
+    CHECK(o == "XHOT 2 2 1\n");
+    o.clear();
+    ConsoleStats::append_hot(o, {0, 0, 0, 3}, 2);
+    CHECK(o == "XHOT 2 2 4:3\n");
+    o.clear();
+    ConsoleStats::append_hot(o, {0, 0, 0, 0}, 2);
+    CHECK(o.empty());
+    ConsoleStats::append_hot(o, {1, 2, 3}, 2);   // not whole layers
+    CHECK(o.empty());
+}
+
+void live_plan() {
+    ConsoleStats s;
+    const auto t0 = ConsoleStats::Clock::now();
+    auto at = [&](int n) { return t0 + std::chrono::milliseconds(n); };
+    CHECK(s.plan(at(0), false, false).read == Read::none);
+    ConsoleStats::Plan p = s.plan(at(20), false, true);   // live turns on: the first read is silent
+    CHECK(p.read == Read::silent && !p.hot);
+    CHECK(s.plan(at(22), false, true).read == Read::none);   // within 5 ms of the last read
+    p = s.plan(at(30), false, true);
+    CHECK(p.read == Read::live && p.hot);
+    p = s.plan(at(200), false, true);   // 170 ms gap
+    CHECK(p.read == Read::silent && !p.hot);
+    p = s.plan(at(210), false, true);
+    CHECK(p.read == Read::live && p.hot);
+    p = s.plan(at(300), true, true);   // due, 90 ms after the last read: not silent
+    CHECK(p.read == Read::due && p.hot);
+    CHECK(s.plan(at(400), false, false).read == Read::none);
+    p = s.plan(at(410), false, true);   // turned on again after a gap: silent
+    CHECK(p.read == Read::silent && !p.hot);
+    p = s.plan(at(420), true, false);   // a due tick with live off: homes, no XHOT
+    CHECK(p.read == Read::due && !p.hot);
+    ConsoleStats a;
+    a.add({5u, 0x80000001u});   // a count above 2^31 is a failed read: dropped
+    CHECK(a.acc()[0] == 5 && a.acc()[1] == 0);
+    a.add({1u, 1u});
+    CHECK(a.acc()[0] == 6 && a.acc()[1] == 1);
+}
+
+struct SimRun {
+    std::string xmap, hot;
+    std::vector<uint64_t> silent, xexp;   // the silent reads' counts; the due ticks' accumulator sums
+};
+
+// 2 x 2 pairs, a tick every 10 ms for 2 s, the engine's tally read by each tick that reads it.
+SimRun simulate(bool live) {
+    const size_t n = 4;
+    const std::vector<uint8_t> home = {0, 0, 2, 3};
+    ConsoleStats s;
+    s.on = true;
+    const auto t0 = ConsoleStats::Clock::now();
+    std::vector<uint32_t> tally(n, 0);
+    SimRun r;
+    r.silent.assign(n, 0);
+    r.xexp.assign(n, 0);
+    for (int t = 0; t <= 2000; t += 10) {
+        for (size_t p = 0; p < n; ++p) tally[p] += ((t / 10) * 7 + (int) p * 3) % 5 == 0 ? 1u : 0u;
+        if (t == 500) tally[3] += 2;
+        const auto now = t0 + std::chrono::milliseconds(t);
+        const bool due = s.due(now, false);
+        const ConsoleStats::Plan p = s.plan(now, due, live);
+        if (p.read == Read::none) continue;
+        const std::vector<uint32_t> read = tally;
+        std::fill(tally.begin(), tally.end(), 0u);
+        s.add(read);
+        if (!p.hot) for (size_t i = 0; i < n; ++i) r.silent[i] += read[i];
+        if (p.hot) ConsoleStats::append_hot(r.hot, read, 2);
+        if (p.read == Read::due) {
+            std::vector<uint8_t> h;
+            std::vector<uint32_t> routed;
+            basalt::core::expert_map_build(home, s.acc(), h, routed);
+            r.xmap += ConsoleStats::map_line("experts", (int64_t) n, h, routed);
+            for (size_t i = 0; i < n; ++i) r.xexp[i] += s.acc()[i];
+            s.clear_acc();
+        }
+    }
+    return r;
+}
+
+void live_sums() {
+    const SimRun off = simulate(false);
+    const SimRun on = simulate(true);
+    CHECK(off.hot.empty());
+    CHECK(!on.hot.empty());
+    CHECK(off.xmap == on.xmap);   // the XMAP text does not depend on the live lines
+    CHECK(!on.xmap.empty());
+    CHECK(on.xexp == off.xexp);
+    const std::vector<uint64_t> hot = parse_hot(on.hot, 4);
+    for (size_t i = 0; i < 4; ++i) CHECK(hot[i] + on.silent[i] == on.xexp[i]);   // XHOT plus silent reads = XEXP
+    uint64_t total = 0;
+    for (const uint64_t v : on.xexp) total += v;
+    CHECK(total > 0 && on.xexp[3] >= 2);
 }
 
 }  // namespace
@@ -241,6 +368,9 @@ int main() {
     weight_slices();
     grid_lines();
     grid_routed_sum();
+    hot_strings();
+    live_plan();
+    live_sums();
     if (g_fail) return 1;
     std::printf("console_stats_test: ok\n");
     return 0;

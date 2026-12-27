@@ -19,7 +19,11 @@
 //       `counts` the lookups since the last XEXP line, comma separated, a zero written as nothing, "-" when all are zero.
 //       Sent only after `XEXP 1` (the server asks, and `XEXP 0` stops it: the server asks only while its expert view is
 //       open), and only with `expert_grid=1` on the engine's INFO line. The first line after `XEXP 1` (grid_reset) sends
-//       the digits in full.
+//       the digits in full.  `counts` are the lookups since the last XMAP (every due tick folds the reads in between).
+//   XHOT <layers> <experts> <pairs>
+//       one read's non-zero pairs (sent after `XEXP 2`, on the engine's `expert_grid=2`): comma separated, each `<gap>`
+//       or `<gap>:<count>` (count omitted when 1); gap = index - the previous index (the first from -1). A read with no
+//       lookups sends no line, a silent read (the first after XEXP 2, or after more than 100 ms without one) none either.
 //
 // The expert counts are those of DONE: `lookups` the main card or the CPU served, `hits` the main card's share of
 // them, `offloaded` what a bus copy or another card served (`peer` the second card's share of it, the rest crossed a
@@ -32,6 +36,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <map>
 #include <string>
 #include <vector>
@@ -56,8 +61,21 @@ class ConsoleStats {
 public:
     using Clock = std::chrono::steady_clock;
     static constexpr double kEverySeconds = 0.5;
+    static constexpr double kLiveGapSeconds = 0.005;    ///< a live tick reads no sooner than this after the last read
+    static constexpr double kSilentGapSeconds = 0.100;  ///< a read after a longer gap (or the first) is silent
+    static constexpr uint32_t kMaxCount = 1u << 31;     ///< a count above this is a failed buffer read: it drops out
+
+    /// What one tick reads: none; silent (counts only, into the accumulator); live (counts, and XHOT when `hot`);
+    /// due (counts with homes and cards, XMAP and XEXP fold the accumulator, XHOT when `hot`).
+    enum class Read { none, silent, live, due };
+    struct Plan {
+        Read read = Read::none;
+        bool hot = false;
+    };
 
     bool on = false;
+
+    ConsoleStats() { out_.reserve(kOutBytes); }   ///< the tick's output: reserved once, reused every tick
 
     /// A request's engine run starts in `slot`: its counts start from zero.
     void start(int slot) {
@@ -100,12 +118,66 @@ public:
         round_.clear();
         look0_ = c;
     }
-    /// Whether the lines are due now (half a second since the last ones), or `force`d.
+    /// Whether the lines are due now (half a second since the last ones), or `force`d. Call it once a tick: it moves
+    /// the half-second clock.
     bool due(Clock::time_point now, bool force) {
         if (!on) return false;
         if (!force && std::chrono::duration<double>(now - last_).count() < kEverySeconds) return false;
         last_ = now;
         return true;
+    }
+    /// This tick's read, given `due()` and whether the live lines are on (XEXP 2 and the engine can show them). Call it
+    /// once a tick, after due(). A non-due tick reads only while `live`, and not within kLiveGapSeconds of the last read.
+    Plan plan(Clock::time_point now, bool due_now, bool live) {
+        if (!live) fresh_ = true;   // the first live read after a turn-on is silent
+        const bool have = have_read_;
+        const double gap = have ? std::chrono::duration<double>(now - last_read_).count() : 0.0;
+        const bool quiet = !have || fresh_ || gap > kSilentGapSeconds;
+        Plan p;
+        if (due_now) p.read = Read::due;
+        else if (!live || (have && gap < kLiveGapSeconds)) return p;
+        else p.read = quiet ? Read::silent : Read::live;
+        p.hot = live && !quiet;
+        last_read_ = now;
+        have_read_ = true;
+        if (live) fresh_ = false;
+        return p;
+    }
+    /// One read's counts (per pair, layer-major) into the accumulator: a count above kMaxCount drops out, sums saturate.
+    /// A change of pair count starts it again from zero.
+    void add(const std::vector<uint32_t>& counts) {
+        if (acc_.size() != counts.size()) acc_.assign(counts.size(), 0u);
+        for (size_t i = 0; i < counts.size(); ++i) {
+            const uint32_t n = counts[i] > kMaxCount ? 0u : counts[i];
+            const uint32_t sum = acc_[i] + n;
+            acc_[i] = sum < acc_[i] ? UINT32_MAX : sum;
+        }
+    }
+    /// The lookups since the last due tick (XMAP and XEXP read it, then clear_acc()).
+    const std::vector<uint32_t>& acc() const { return acc_; }
+    void clear_acc() { std::fill(acc_.begin(), acc_.end(), 0u); }
+    /// The tick's output buffer, emptied (its capacity is kept).
+    std::string& begin_tick() { out_.clear(); return out_; }
+    /// The XHOT line of one read onto `out` (see the header); nothing when no pair is non-zero.
+    static void append_hot(std::string& out, const std::vector<uint32_t>& counts, int n_expert) {
+        if (n_expert <= 0 || counts.empty() || counts.size() % (size_t) n_expert != 0) return;
+        size_t first = 0;
+        while (first < counts.size() && counts[first] == 0) ++first;
+        if (first == counts.size()) return;
+        out += "XHOT ";
+        append_uint(out, counts.size() / (size_t) n_expert);
+        out += ' ';
+        append_uint(out, (uint64_t) n_expert);
+        out += ' ';
+        int64_t prev = -1;
+        for (size_t i = first, shown = 0; i < counts.size(); ++i) {
+            if (!counts[i]) continue;
+            if (shown++) out += ',';
+            append_uint(out, (uint64_t) ((int64_t) i - prev));
+            if (counts[i] != 1) { out += ':'; append_uint(out, counts[i]); }
+            prev = (int64_t) i;
+        }
+        out += '\n';
     }
     /// The XSLOT lines of the slots whose counts moved since the last call.
     std::string slot_lines() {
@@ -127,21 +199,22 @@ public:
             s += (j ? "," : "") + std::to_string(t.accepted[j]) + "/" + std::to_string(t.offered[j]);
         return s + " " + std::to_string(t.look.peer) + "\n";
     }
-    /// The XEXP line of one take (see the header), or "" when the grid does not fit its layer and expert counts.
-    /// `card_digit`: each card's CUDA ordinal to its digit (its index in card_facts(), as stats_tick builds it).
-    std::string grid_line(const core::ExpertGrid& g, const std::map<int, int>& card_digit) {
+    /// The XEXP line of one due tick (see the header), or "" when the grid does not fit its layer and expert counts.
+    /// `g` is that tick's read (homes and cards); `counts` the accumulator. `card_digit`: each card's CUDA ordinal to its
+    /// digit (its index in card_facts(), as stats_tick builds it).
+    std::string grid_line(const core::ExpertGrid& g, const std::vector<uint32_t>& counts, const std::map<int, int>& card_digit) {
         const size_t pairs = g.home.size();
         if (g.n_expert <= 0 || pairs == 0 || pairs % (size_t) g.n_expert != 0) return {};
-        if (!g.lookups.empty() && g.lookups.size() != pairs) return {};
+        if (!counts.empty() && counts.size() != pairs) return {};
         std::string homes;
         homes.reserve(pairs);
         for (const uint8_t h : g.home) homes += (char) ('0' + std::min<int>(h, 3));
-        std::string counts;
+        std::string text;
         bool any = false;
         for (size_t p = 0; p < pairs; ++p) {
-            const uint32_t n = p < g.lookups.size() ? g.lookups[p] : 0u;
-            if (p) counts += ',';
-            if (n) counts += std::to_string(n), any = true;
+            const uint32_t n = p < counts.size() ? counts[p] : 0u;
+            if (p) text += ',';
+            if (n) text += std::to_string(n), any = true;
         }
         std::string cards;
         cards.reserve(pairs);
@@ -152,7 +225,7 @@ public:
         const std::string layers = std::to_string(pairs / (size_t) g.n_expert);
         const std::string experts = std::to_string(g.n_expert);
         std::string out = "XEXP " + layers + " " + experts + " " + (homes == grid_homes_ ? std::string("=") : homes) + " " +
-                          (cards == grid_cards_ ? std::string("=") : cards) + " " + (any ? counts : std::string("-")) + "\n";
+                          (cards == grid_cards_ ? std::string("=") : cards) + " " + (any ? text : std::string("-")) + "\n";
         grid_homes_ = homes;
         grid_cards_ = cards;
         return out;
@@ -181,8 +254,19 @@ private:
         for (const int b : round_) if (b == slot) return true;
         return false;
     }
+    static constexpr size_t kOutBytes = 256 * 1024;   ///< a tick's output at the largest grid (40 x 256 pairs)
+    static void append_uint(std::string& out, uint64_t v) {
+        char buf[24];
+        const int n = std::snprintf(buf, sizeof buf, "%llu", (unsigned long long) v);
+        out.append(buf, (size_t) n);
+    }
     std::vector<SlotTally> tally_;
     std::vector<int> round_;
+    std::vector<uint32_t> acc_;   ///< the reads' counts since the last due tick, per pair
+    std::string out_;             ///< the tick's output, reused
+    bool have_read_ = false;      ///< a read has happened (last_read_ is set)
+    bool fresh_ = true;           ///< the next live read is silent (live was off, or nothing read yet)
+    Clock::time_point last_read_{};
     LookupCounts look0_;
     Clock::time_point last_{};
     std::string grid_homes_;   ///< the last XEXP line's digits
