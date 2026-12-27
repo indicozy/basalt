@@ -1,2 +1,0 @@
- 05:01:13 up 4 days, 20:11,  1 user,  load average: 1.26, 2.27, 2.06
- 05:01:28 up 4 days, 20:12,  1 user,  load average: 1.18, 2.20, 2.04

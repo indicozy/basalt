@@ -1,1 +1,66 @@
-[{"link":"localhost","name":"after","visit":"first","errors":0,"ttfb":9.2,"ready":130.8,"load":137,"fcp":108,"files":24,"fileTtfb":39.6,"conns":6,"kb":242.6},{"link":"localhost","name":"after","visit":"repeat","errors":0,"ttfb":8,"ready":105.9,"load":128.1,"fcp":88,"files":1,"fileTtfb":5.2,"conns":1,"kb":14.2},{"link":"10 Mbps, 60 ms","name":"after","visit":"first","errors":0,"ttfb":128.1,"ready":605.3,"load":750,"fcp":440,"files":24,"fileTtfb":311,"conns":6,"kb":291.3},{"link":"10 Mbps, 60 ms","name":"after","visit":"repeat","errors":0,"ttfb":65.9,"ready":177.3,"load":318.5,"fcp":152,"files":1,"fileTtfb":122.8,"conns":1,"kb":62.9}]
+{
+ "run": "3-B",
+ "build": "after",
+ "port": 18282,
+ "exit": 0,
+ "uptime_before": " 06:01:36 up 4 days, 21:12,  1 user,  load average: 1.82, 1.51, 1.06",
+ "uptime_after": " 06:01:51 up 4 days, 21:12,  1 user,  load average: 1.57, 1.47, 1.06",
+ "results": [
+  {
+   "link": "localhost",
+   "name": "after",
+   "visit": "first",
+   "errors": 0,
+   "ttfb": 8.6,
+   "ready": 131.9,
+   "load": 145.7,
+   "fcp": 112,
+   "files": 24,
+   "fileTtfb": 40,
+   "conns": 6,
+   "kb": 238.3
+  },
+  {
+   "link": "localhost",
+   "name": "after",
+   "visit": "repeat",
+   "errors": 0,
+   "ttfb": 7.8,
+   "ready": 107.5,
+   "load": 114.4,
+   "fcp": 84,
+   "files": 1,
+   "fileTtfb": 6.7,
+   "conns": 1,
+   "kb": 9.9
+  },
+  {
+   "link": "10 Mbps, 60 ms",
+   "name": "after",
+   "visit": "first",
+   "errors": 0,
+   "ttfb": 128,
+   "ready": 605.2,
+   "load": 747.7,
+   "fcp": 436,
+   "files": 24,
+   "fileTtfb": 310.6,
+   "conns": 6,
+   "kb": 250.1
+  },
+  {
+   "link": "10 Mbps, 60 ms",
+   "name": "after",
+   "visit": "repeat",
+   "errors": 0,
+   "ttfb": 65.2,
+   "ready": 178.1,
+   "load": 316.8,
+   "fcp": 152,
+   "files": 1,
+   "fileTtfb": 122.3,
+   "conns": 1,
+   "kb": 10.5
+  }
+ ]
+}

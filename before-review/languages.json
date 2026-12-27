@@ -1,0 +1,408 @@
+{
+ "base": {
+  "port": 18281,
+  "fresh": {
+   "en": {
+    "lang": "en",
+    "errors": [],
+    "chars": 310
+   },
+   "ar": {
+    "lang": "ar",
+    "errors": [],
+    "chars": 353
+   },
+   "es": {
+    "lang": "es",
+    "errors": [],
+    "chars": 342
+   },
+   "fr": {
+    "lang": "fr",
+    "errors": [],
+    "chars": 370
+   },
+   "hu": {
+    "lang": "hu",
+    "errors": [],
+    "chars": 334
+   },
+   "it": {
+    "lang": "it",
+    "errors": [],
+    "chars": 347
+   },
+   "ko": {
+    "lang": "ko",
+    "errors": [],
+    "chars": 35
+   },
+   "ru": {
+    "lang": "ru",
+    "errors": [],
+    "chars": 315
+   },
+   "tr": {
+    "lang": "tr",
+    "errors": [],
+    "chars": 266
+   },
+   "zh": {
+    "lang": "zh",
+    "errors": [],
+    "chars": 143
+   }
+  },
+  "switched": {
+   "en": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "ar": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "es": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "fr": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "hu": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "it": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "ko": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "ru": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "tr": {
+    "reached": true,
+    "matchesFresh": true
+   },
+   "zh": {
+    "reached": true,
+    "matchesFresh": true
+   }
+  },
+  "switchErrors": []
+ },
+ "new": {
+  "port": 18282,
+  "fresh": {
+   "en": {
+    "lang": "en",
+    "errors": [],
+    "chars": 310
+   },
+   "ar": {
+    "lang": "ar",
+    "errors": [],
+    "chars": 353
+   },
+   "es": {
+    "lang": "es",
+    "errors": [],
+    "chars": 342
+   },
+   "fr": {
+    "lang": "fr",
+    "errors": [],
+    "chars": 370
+   },
+   "hu": {
+    "lang": "hu",
+    "errors": [],
+    "chars": 334
+   },
+   "it": {
+    "lang": "it",
+    "errors": [],
+    "chars": 347
+   },
+   "ko": {
+    "lang": "ko",
+    "errors": [],
+    "chars": 212
+   },
+   "ru": {
+    "lang": "ru",
+    "errors": [],
+    "chars": 268
+   },
+   "tr": {
+    "lang": "tr",
+    "errors": [],
+    "chars": 63
+   },
+   "zh": {
+    "lang": "zh",
+    "errors": [],
+    "chars": 143
+   }
+  },
+  "switched": {
+   "en": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "ar": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "es": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "fr": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "hu": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "it": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "ko": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "ru": {
+    "reached": true,
+    "matchesFresh": true
+   },
+   "tr": {
+    "reached": true,
+    "matchesFresh": false
+   },
+   "zh": {
+    "reached": true,
+    "matchesFresh": true
+   }
+  },
+  "switchErrors": []
+ },
+ "crossBuild": {
+  "en": {
+   "equal": true,
+   "diffLines": 0,
+   "diff": []
+  },
+  "ar": {
+   "equal": true,
+   "diffLines": 0,
+   "diff": []
+  },
+  "es": {
+   "equal": true,
+   "diffLines": 0,
+   "diff": []
+  },
+  "fr": {
+   "equal": true,
+   "diffLines": 0,
+   "diff": []
+  },
+  "hu": {
+   "equal": true,
+   "diffLines": 0,
+   "diff": []
+  },
+  "it": {
+   "equal": true,
+   "diffLines": 0,
+   "diff": []
+  },
+  "ko": {
+   "equal": false,
+   "diffLines": 28,
+   "diff": [
+    {
+     "line": 4,
+     "base": "오프라인",
+     "new": "basalt"
+    },
+    {
+     "line": 5,
+     "base": "디코드",
+     "new": "준비됨"
+    },
+    {
+     "line": 6,
+     "base": "-",
+     "new": "디코드"
+    },
+    {
+     "line": 7,
+     "base": "프리필",
+     "new": "-"
+    },
+    {
+     "line": 8,
+     "base": "-",
+     "new": "슬롯 #개 · 대기"
+    },
+    {
+     "line": 9,
+     "base": "전문가",
+     "new": "#"
+    },
+    {
+     "line": 10,
+     "base": "-",
+     "new": "프리필"
+    },
+    {
+     "line": 11,
+     "base": null,
+     "new": "-"
+    },
+    {
+     "line": 12,
+     "base": null,
+     "new": "#"
+    },
+    {
+     "line": 13,
+     "base": null,
+     "new": "전문가"
+    },
+    {
+     "line": 14,
+     "base": null,
+     "new": "-VRAM"
+    },
+    {
+     "line": 15,
+     "base": null,
+     "new": "CPU"
+    }
+   ]
+  },
+  "ru": {
+   "equal": false,
+   "diffLines": 7,
+   "diff": [
+    {
+     "line": 25,
+     "base": "#",
+     "new": "ОЧЕРЕДЬ"
+    },
+    {
+     "line": 26,
+     "base": "ОЧЕРЕДЬ",
+     "new": "Очередь пуста · запросы не ждут"
+    },
+    {
+     "line": 27,
+     "base": "Очередь пуста · запросы не ждут",
+     "new": "НЕДАВНИЕ ЗАПРОСЫ"
+    },
+    {
+     "line": 28,
+     "base": "НЕДАВНИЕ ЗАПРОСЫ",
+     "new": "Запросов пока нет"
+    },
+    {
+     "line": 29,
+     "base": "Запросов пока нет",
+     "new": "# запросов · # ввод · # вывод"
+    },
+    {
+     "line": 30,
+     "base": "#  сервер  weights  loaded, ctx=# images=off",
+     "new": null
+    },
+    {
+     "line": 31,
+     "base": "# запросов · # ввод · # вывод",
+     "new": null
+    }
+   ]
+  },
+  "tr": {
+   "equal": false,
+   "diffLines": 26,
+   "diff": [
+    {
+     "line": 4,
+     "base": "basalt",
+     "new": "Çevrimdışı"
+    },
+    {
+     "line": 5,
+     "base": "Hazır",
+     "new": "DECODE"
+    },
+    {
+     "line": 6,
+     "base": "DECODE",
+     "new": "-"
+    },
+    {
+     "line": 7,
+     "base": "-",
+     "new": "PREFİLL"
+    },
+    {
+     "line": 8,
+     "base": "# slot · boşta",
+     "new": "-"
+    },
+    {
+     "line": 9,
+     "base": "#",
+     "new": "UZMANLAR"
+    },
+    {
+     "line": 10,
+     "base": "PREFİLL",
+     "new": "-"
+    },
+    {
+     "line": 11,
+     "base": "-",
+     "new": null
+    },
+    {
+     "line": 12,
+     "base": "#",
+     "new": null
+    },
+    {
+     "line": 13,
+     "base": "UZMANLAR",
+     "new": null
+    },
+    {
+     "line": 14,
+     "base": "-VRAM",
+     "new": null
+    },
+    {
+     "line": 15,
+     "base": "CPU",
+     "new": null
+    }
+   ]
+  },
+  "zh": {
+   "equal": true,
+   "diffLines": 0,
+   "diff": []
+  }
+ }
+}

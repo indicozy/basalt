@@ -1,0 +1,6 @@
+first request ok: 1
+share card open/close
+  heap MB  1.46 1.52 1.58 1.59 1.6 1.6 1.61
+  nodes    1312 1312 1312 1312 1312 1312 1312
+  listen   57 57 57 57 57 57 57
+  blobs    0 0 0 0 0 0 0  (0 0 0 0 0 0 0 MB)

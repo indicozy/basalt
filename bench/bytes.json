@@ -1,0 +1,433 @@
+{
+ "unit": "KB = bytes/1024, median of 5 fresh contexts",
+ "links": {
+  "localhost": {
+   "before": {
+    "first": {
+     "median": {
+      "consoleKB": 834.7,
+      "otherKB": 9.6,
+      "requests": 37,
+      "full": 37,
+      "cached": 0,
+      "status304": 0
+     },
+     "runs": [
+      {
+       "consoleKB": 834.7,
+       "otherKB": 15.5,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 9.6,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 15.5,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 9.6,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 9.2,
+       "requests": 37,
+       "full": 36,
+       "cached": 0,
+       "status304": 0
+      }
+     ]
+    },
+    "repeat": {
+     "median": {
+      "consoleKB": 783.1,
+      "otherKB": 15.5,
+      "requests": 37,
+      "full": 35,
+      "cached": 2,
+      "status304": 0
+     },
+     "runs": [
+      {
+       "consoleKB": 783.1,
+       "otherKB": 15.5,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 15.5,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 9.6,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 15.5,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 9.2,
+       "requests": 37,
+       "full": 34,
+       "cached": 2,
+       "status304": 0
+      }
+     ]
+    }
+   },
+   "after": {
+    "first": {
+     "median": {
+      "consoleKB": 228.9,
+      "otherKB": 15.1,
+      "requests": 28,
+      "full": 28,
+      "cached": 0,
+      "status304": 0
+     },
+     "runs": [
+      {
+       "consoleKB": 228.9,
+       "otherKB": 15.5,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 9.6,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 9.6,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 15.5,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 15.1,
+       "requests": 28,
+       "full": 27,
+       "cached": 0,
+       "status304": 0
+      }
+     ]
+    },
+    "repeat": {
+     "median": {
+      "consoleKB": 0.6,
+      "otherKB": 15.1,
+      "requests": 28,
+      "full": 3,
+      "cached": 23,
+      "status304": 2
+     },
+     "runs": [
+      {
+       "consoleKB": 0.6,
+       "otherKB": 9.6,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 15.5,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 15.5,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 9.6,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 15.1,
+       "requests": 28,
+       "full": 2,
+       "cached": 23,
+       "status304": 2
+      }
+     ]
+    }
+   }
+  },
+  "10 Mbps, 60 ms": {
+   "before": {
+    "first": {
+     "median": {
+      "consoleKB": 834.7,
+      "otherKB": 19.9,
+      "requests": 37,
+      "full": 37,
+      "cached": 0,
+      "status304": 0
+     },
+     "runs": [
+      {
+       "consoleKB": 834.7,
+       "otherKB": 19.9,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 19.9,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 19.9,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 19.9,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 834.7,
+       "otherKB": 14.0,
+       "requests": 37,
+       "full": 37,
+       "cached": 0,
+       "status304": 0
+      }
+     ]
+    },
+    "repeat": {
+     "median": {
+      "consoleKB": 783.1,
+      "otherKB": 14.0,
+      "requests": 37,
+      "full": 35,
+      "cached": 2,
+      "status304": 0
+     },
+     "runs": [
+      {
+       "consoleKB": 783.1,
+       "otherKB": 14.0,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 14.0,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 14.0,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 20.8,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      },
+      {
+       "consoleKB": 783.1,
+       "otherKB": 19.9,
+       "requests": 37,
+       "full": 35,
+       "cached": 2,
+       "status304": 0
+      }
+     ]
+    }
+   },
+   "after": {
+    "first": {
+     "median": {
+      "consoleKB": 228.9,
+      "otherKB": 19.9,
+      "requests": 28,
+      "full": 28,
+      "cached": 0,
+      "status304": 0
+     },
+     "runs": [
+      {
+       "consoleKB": 228.9,
+       "otherKB": 19.9,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 19.9,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 19.9,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 18.4,
+       "requests": 28,
+       "full": 28,
+       "cached": 0,
+       "status304": 0
+      },
+      {
+       "consoleKB": 228.9,
+       "otherKB": 21.0,
+       "requests": 28,
+       "full": 27,
+       "cached": 0,
+       "status304": 0
+      }
+     ]
+    },
+    "repeat": {
+     "median": {
+      "consoleKB": 0.6,
+      "otherKB": 19.9,
+      "requests": 28,
+      "full": 3,
+      "cached": 23,
+      "status304": 2
+     },
+     "runs": [
+      {
+       "consoleKB": 0.6,
+       "otherKB": 19.9,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 19.9,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 19.9,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 18.4,
+       "requests": 28,
+       "full": 3,
+       "cached": 23,
+       "status304": 2
+      },
+      {
+       "consoleKB": 0.6,
+       "otherKB": 19.5,
+       "requests": 28,
+       "full": 2,
+       "cached": 23,
+       "status304": 2
+      }
+     ]
+    }
+   }
+  }
+ }
+}

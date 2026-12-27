@@ -1,0 +1,44 @@
+{
+ "base": {},
+ "new": {},
+ "en 1000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ },
+ "en 4000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ },
+ "ko 1000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ },
+ "ko 4000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ },
+ "ru 1000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ },
+ "ru 4000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ },
+ "tr 1000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ },
+ "tr 4000ms": {
+  "baseEqualsNew": true,
+  "baseLines": 31,
+  "newLines": 31
+ }
+}

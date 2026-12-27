@@ -1,0 +1,107 @@
+{
+ "size": "1280x900",
+ "settings": "en/ar/zh x console/chat/config/share; clock fixed 2026-06-15T12:00Z; animations and transitions off; en-US locale; /api responses recorded once from the base server and replayed to every build with page.route (streams: first event only)",
+ "share": "BTShare.open(fixed best session); #sh-dl checked",
+ "base_vs_base2": {
+  "en-console": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "en-chat": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "en-config": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "en-share": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-console": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-chat": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-config": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-share": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-console": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-chat": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-config": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-share": {
+   "pixels": 0,
+   "bbox": null
+  }
+ },
+ "base_vs_new": {
+  "en-console": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "en-chat": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "en-config": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "en-share": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-console": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-chat": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-config": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "ar-share": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-console": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-chat": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-config": {
+   "pixels": 0,
+   "bbox": null
+  },
+  "zh-share": {
+   "pixels": 0,
+   "bbox": null
+  }
+ },
+ "total_base_vs_base2": 0,
+ "total_base_vs_new": 0
+}
