@@ -1,0 +1,34 @@
+{
+ "label": "combined",
+ "nonstream": {
+  "status": 200,
+  "connection_header": null,
+  "content_length": "477",
+  "chunked": null,
+  "bytes": 477,
+  "has_choices": true
+ },
+ "stream": {
+  "status": 200,
+  "connection_header": null,
+  "content_length": null,
+  "chunked": null,
+  "bytes": 5327,
+  "done": true
+ },
+ "get_then_post_get": {
+  "status": 200,
+  "bytes": 8941,
+  "post_status": 200,
+  "post_has_choices": true
+ },
+ "concurrent": {
+  "pages_ok": 50,
+  "pages_total": 50,
+  "errors": [],
+  "stream": {
+   "status": 200,
+   "done": true
+  }
+ }
+}
