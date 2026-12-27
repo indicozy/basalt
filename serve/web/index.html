@@ -45,6 +45,8 @@ window.BASALT_LOCALE_FILES = {
 <script defer src="web/console-panes.js"></script>
 <script defer src="web/app.js"></script>
 <script defer src="web/monitor.js"></script>
+<script defer src="web/experts-gl.js"></script>
+<script defer src="web/experts-live.js"></script>
 <script defer src="web/experts.js"></script>
 <script defer src="web/shell.js"></script>
 </head>
@@ -133,7 +135,7 @@ window.BASALT_LOCALE_FILES = {
 </main>
 
 <main id="view-experts" tabindex="-1" aria-label="Basalt experts" data-i18n-aria-label="expertsView.title" hidden>
-  <div class="xp-wrap" id="xp-wrap"><canvas id="xp-cv" aria-hidden="true"></canvas></div>
+  <div class="xp-wrap" id="xp-wrap"><div class="xp-stage" id="xp-stage" hidden><canvas id="xp-cv" aria-hidden="true"></canvas><div id="xp-gpus"></div></div></div>
   <div class="xp-tip" id="xp-tip" role="tooltip" hidden></div>
 </main>
 

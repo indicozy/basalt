@@ -3,7 +3,10 @@
 /* the small-screen rule lets the body grow with its content (app.css): here the box scrolls instead, so the caption stays on screen */
 body:has(> #view-experts:not([hidden])) { height: calc(100 * var(--vh)); min-height: 0; }
 .xp-wrap { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 12px 0; }
-.xp-wrap canvas { display: block; flex: none; margin: auto; }
+.xp-stage { position: relative; flex: none; margin: auto 0; }
+.xp-stage[hidden] { display: none; }
+.xp-stage canvas { display: block; position: sticky; top: 0; }          /* viewport-sized: it stays, the picture scrolls in it */
+.xp-gpu { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: solid var(--c); border-width: 1px 0 1px 1px; border-radius: 4px 0 0 4px; color: var(--c); font: 500 11px/1 var(--font-mono); writing-mode: vertical-rl; width: 22px; }
 #foot-experts #xp-cap { color: var(--fg-2); font-family: var(--font-mono); font-size: var(--fs-meta); }
 .xp-tip { position: absolute; z-index: 5; max-width: 280px; padding: 6px 10px; background: #090B0D; border: 1px solid var(--line); border-radius: 6px; color: var(--fg); font-family: var(--font-mono); font-size: var(--fs-meta); line-height: 1.4; pointer-events: none; }
 .xp-tip[hidden] { display: none; }

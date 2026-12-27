@@ -111,13 +111,13 @@
     return Math.sqrt(Math.min(1, rate / top));
   }
 
-  // ---- the view: hexagons on one canvas, the caption in the footer, a tooltip; the shell calls start/stop ----
-  const TIER_VARS = ["--t-vram", "--t-peer", "--t-cpu", "--t-bus"];
+  // ---- the view: the WebGL picture (experts-gl.js), fed by the live stream (experts-live.js); the shell calls start/stop ----
+  const TIER_VARS = ["--t-vram", "--t-peer", "--t-cpu", "--warn"];
   const TIER_KEYS = ["expertsView.vram", "expertsView.peer", "expertsView.ram", "expertsView.file"];
-  const LEVELS = 16;                       // brightness steps for lit cells
-  const RADIUS = 0.9 / Math.sqrt(3);       // hexagon circumradius per pitch: a gap of about a tenth between neighbours
-  const POLL_MS = 1000;
-  const MAX_PX = 12e6;                     // canvas pixels: the dpr is capped so width x height stays under this
+  const CARD_COLS = ["#c2cad0", "#5f9fd8", "#9a86e0", "#6fb89a", "#c9a25a", "#c77f9b", "#7fb2b8", "#a3a86a"];   // base tint per GPU
+  const LABELS_W = 56;                     // CSS pixels kept free on the left for the GPU labels
+  const GRID_URL = "api/experts/grid", LIVE_URL = "api/experts/live";
+  const SECOND = 1000, BUSY_MS = 10000;    // the poll and reconnect pause; the pause when the server has no free place
 
   const T = (k, p) => BTI18N.t(k, p);
   const fmtRate = x => (x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10));
@@ -128,109 +128,163 @@
     return Array.isArray(ms) && ms.length > 0 && !ms.some(x => (x.status?.value === "loaded" && x.parked_mib == null) || x.status?.value === "loading");
   };
 
-  let on = false, seq = 0, timer = 0, blocked = false, ro = null;
+  let on = false, gen = 0, timer = 0, blocked = false, ro = null, abort = null;
+  let gl = null, raf = 0, last = 0, capAt = 0;
+  let queue = null, levels = null, waiting = 0;   // steps received and not yet played
   let metrics = null;                      // the /metrics state from the shell's stream
-  let grid = null;                         // the last /api/experts/grid answer
-  let geo = null;                          // the grid on screen: { L, E, rates, tier, top, lay }
+  let grid = null;                         // the last grid answer
+  let geo = null;                          // the grid on screen: { L, E, rates, tier, card, gpus, top }
+  let lay = null, layKey = "", left = 0;   // its layout and the room kept for the labels
   let pinned = null;                       // a tapped cell (touch) keeps its tip up
   let at = null;                           // the last pointer position over the grid, in client pixels
   const el = {};
 
   function elements() {
-    el.main = document.getElementById("view-experts");
-    el.wrap = document.getElementById("xp-wrap");
-    el.cv = document.getElementById("xp-cv");
-    el.tip = document.getElementById("xp-tip");
-    el.cap = document.getElementById("xp-cap");
+    for (const [k, id] of [["main", "view-experts"], ["wrap", "xp-wrap"], ["stage", "xp-stage"], ["cv", "xp-cv"], ["gpus", "xp-gpus"], ["tip", "xp-tip"], ["cap", "xp-cap"]]) el[k] = document.getElementById(id);
   }
 
-  // a grid from the endpoint, read into per-cell rates and tiers; a malformed one gives null (the page shows idle)
+  // a grid from the server, read into per-cell rates, tiers and cards (-1: not on a card, or not told); a malformed one gives null
   function build(g) {
     const L = g.layers, E = g.experts, n = L * E;
     const lookups = parseLookups(g.lookups, n);
     if (!(L >= 1 && E >= 1) || !lookups || typeof g.tier !== "string" || g.tier.length !== n) return null;
-    const rates = new Float32Array(n);
-    for (let i = 0; i < n; i++) rates[i] = rateOf(lookups[i], g.span_s);
-    return { L, E, rates, tier: g.tier, top: scale(rates) };
+    const rates = new Float32Array(n), tier = new Uint8Array(n), card = new Int8Array(n).fill(-1);
+    const gpus = Array.isArray(g.gpus) ? g.gpus : [], cards = typeof g.cards === "string" && g.cards.length === n ? g.cards : null;
+    for (let i = 0; i < n; i++) {
+      rates[i] = rateOf(lookups[i], g.span_s);
+      tier[i] = tierOf(g.tier.charCodeAt(i));
+      const k = cards ? cards.charCodeAt(i) - 48 : -1;
+      if (k >= 0 && k < gpus.length) card[i] = k;
+    }
+    return { L, E, rates, tier, card, gpus, top: scale(rates) };
   }
 
-  // one state at a time, in this order: no model, a dense model, an engine without single experts, then the grid
+  // the runs of layers that sit whole on one card: [{ card, from, to }]
+  function cardRuns(b) {
+    const runs = [];
+    for (let l = 0; l < b.L; l++) {
+      const k = b.card[l * b.E];
+      let whole = k >= 0;
+      for (let e = 1; whole && e < b.E; e++) whole = b.card[l * b.E + e] === k;
+      const r = runs[runs.length - 1];
+      if (!whole) continue;
+      if (r && r.card === k && r.to === l - 1) r.to = l; else runs.push({ card: k, from: l, to: l });
+    }
+    return runs;
+  }
+
+  // each card's share of the last second's lookups, 0..1
+  function cardShares(b) {
+    const sum = b.gpus.map(() => 0);
+    let all = 0;
+    for (let i = 0; i < b.rates.length; i++) { all += b.rates[i]; if (b.card[i] >= 0) sum[b.card[i]] += b.rates[i]; }
+    return sum.map(s => (all > 0 ? s / all : 0));
+  }
+
+  function caption(now) {
+    let cap = "";
+    if (!gl) cap = T("expertsView.noWebgl");
+    else if (noModel(metrics)) cap = T("expertsView.noModel");
+    else if (metrics && metrics.experts_map && metrics.experts_map.kind === "weights") cap = T("expertsView.dense");
+    else if (grid && grid.supported === false) cap = T("expertsView.oldEngine");
+    else if (geo && geo.top > 0) {
+      const parts = [T("expertsView.caption", { layers: geo.L, experts: geo.E, top: fmtRate(geo.top) })];
+      const steps = Math.round(queue.rate(now));
+      if (steps > 0) parts.push(T("expertsView.steps", { n: steps }));
+      if (geo.gpus.length > 1) cardShares(geo).forEach((s, k) => parts.push(T("expertsView.cardShare", { n: geo.gpus[k].index, pct: Math.round(s * 100) })));
+      cap = parts.join(" · ");
+    } else if (grid) cap = T("expertsView.idle");
+    if (el.cap && el.cap.textContent !== cap) el.cap.textContent = cap;
+    capAt = now;
+  }
+
+  // the state after a grid, a resize or new metrics: no model, a dense model and an old engine show no grid
   function render() {
     if (!el.cv) return;
-    const none = noModel(metrics);
-    const dense = !!(metrics && metrics.experts_map && metrics.experts_map.kind === "weights");
-    const old = !!grid && grid.supported === false;
-    const b = grid && grid.grid && !old ? build(grid.grid) : null;
-    let cap = "";
-    if (none) cap = T("expertsView.noModel");
-    else if (dense) cap = T("expertsView.dense");
-    else if (old) cap = T("expertsView.oldEngine");
-    else if (b && b.top > 0) cap = T("expertsView.caption", { layers: b.L, experts: b.E, top: fmtRate(b.top) });
-    else if (grid) cap = T("expertsView.idle");
-    geo = !none && !dense && !old ? b : null;
-    paint(geo);
-    if (!geo) hideTip();
-    else if (at && !el.tip.hidden) showTip(cellFor(at.x, at.y), at.x, at.y);   // a tip that is up follows the new data
-    if (el.cap && el.cap.textContent !== cap) el.cap.textContent = cap;
+    const now = performance.now();
+    const hide = !gl || noModel(metrics) || !!(metrics && metrics.experts_map && metrics.experts_map.kind === "weights") || (!!grid && grid.supported === false);
+    const b = !hide && grid && grid.grid ? build(grid.grid) : null;
+    if (b && geo && (b.L !== geo.L || b.E !== geo.E)) forget();
+    geo = b;
+    el.stage.hidden = !b;
+    if (b) picture(b); else { hideTip(); layKey = ""; }
+    if (b && at && !el.tip.hidden) showTip(cellFor(at.x, at.y), at.x, at.y);   // a tip that is up follows the new data
+    caption(now);
+    if (b) kick();
   }
 
-  // the canvas: one fill per bucket (four tiers at base alpha, 16 brightness levels); no loop, drawn on data and resize only
-  function paint(b) {
-    const cv = el.cv, W = el.wrap.clientWidth, H = el.wrap.clientHeight - 24;   // less the padding of .xp-wrap
-    if (!b || !(W > 0) || !(H > 0)) { cv.width = 0; cv.height = 0; cv.style.width = ""; cv.style.height = ""; return; }
-    const lay = gridLayout(b.L, b.E, W, H);
-    if (!lay) return;
-    b.lay = lay;
-    const dpr = Math.max(1, Math.min(globalThis.devicePixelRatio || 1, 2, Math.sqrt(MAX_PX / (W * lay.height))));
-    cv.style.width = W + "px";
-    cv.style.height = lay.height + "px";
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(lay.height * dpr);
-    const g = cv.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, W, lay.height);
-    const zero = [0, 1, 2, 3].map(() => new Path2D()), lit = Array.from({ length: LEVELS }, () => new Path2D());
-    const R = lay.pitch * RADIUS;
-    for (let layer = 0; layer < b.L; layer++) {
-      for (let e = 0; e < b.E; e++) {
-        const i = layer * b.E + e, c = cellXY(lay, b.E, layer, e);
-        const br = bright(b.rates[i], b.top);
-        hexPath(br > 0 ? lit[Math.min(LEVELS - 1, Math.floor(br * LEVELS))] : zero[tierOf(b.tier.charCodeAt(i))], c.x, c.y, R);
-      }
+  function picture(b) {
+    const cs = getComputedStyle(el.wrap), W = el.wrap.clientWidth, H = el.wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (!(W > 0) || !(H > 0)) return;
+    const many = b.gpus.length > 1, room = many ? LABELS_W : 0, dpr = Math.max(1, Math.min(globalThis.devicePixelRatio || 1, 2));
+    const key = [b.L, b.E, W, H, room, dpr].join();
+    if (key !== layKey) {
+      layKey = key;
+      left = room;
+      lay = gridLayout(b.L, b.E, W - room, H);
+      const xy = new Float32Array(2 * b.L * b.E);
+      for (let l = 0, i = 0; l < b.L; l++) for (let e = 0; e < b.E; e++) { const c = cellXY(lay, b.E, l, e); xy[i++] = c.x + left; xy[i++] = c.y; }
+      gl.layout({ L: b.L, E: b.E, lay: xy, W, H: Math.min(H, Math.ceil(lay.height)), dpr, pitch: lay.pitch });
+      el.stage.style.height = Math.ceil(lay.height) + "px";
     }
-    const cs = getComputedStyle(document.documentElement);
-    zero.forEach((p, t) => { g.globalAlpha = 0.2; g.fillStyle = cs.getPropertyValue(TIER_VARS[t]).trim() || "#888"; g.fill(p); });
-    lit.forEach((p, k) => { g.globalAlpha = 1; g.fillStyle = BTConsoleKit.heatAt((k + 0.5) / LEVELS); g.fill(p); });
-    g.globalAlpha = 1;
+    const lv = new Float32Array(b.rates.length), card = new Uint8Array(b.rates.length);
+    for (let i = 0; i < lv.length; i++) { lv[i] = bright(b.rates[i], b.top); card[i] = b.card[i] < 0 ? 15 : b.card[i]; }
+    const root = getComputedStyle(document.documentElement);
+    gl.base(lv, b.tier, card, { tier: TIER_VARS.map(v => root.getPropertyValue(v).trim() || "#888888"), card: many ? b.gpus.map((_, k) => CARD_COLS[k % CARD_COLS.length]) : [] });
+    gl.scroll(el.wrap.scrollTop);
+    labels(many ? cardRuns(b) : [], b);
   }
 
-  function hexPath(p, cx, cy, R) {
-    for (let k = 0; k < 6; k++) {
-      const a = (Math.PI / 180) * (60 * k - 90);       // pointy-top: a vertex straight up
-      const x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
-      if (k) p.lineTo(x, y); else p.moveTo(x, y);
-    }
-    p.closePath();
+  function labels(runs, b) {
+    const key = JSON.stringify([layKey, runs, b.gpus]);
+    if (el.gpus.dataset.key === key) return;
+    el.gpus.dataset.key = key;
+    el.gpus.replaceChildren(...runs.map(r => {
+      const d = document.createElement("div"), top = cellXY(lay, b.E, r.from, 0).y - lay.pitch * HALF, end = cellXY(lay, b.E, r.to, b.E - 1).y + lay.pitch * HALF;
+      d.className = "xp-gpu";
+      d.textContent = "GPU " + b.gpus[r.card].index;
+      d.title = b.gpus[r.card].name || "";
+      d.style.cssText = `top:${top}px;height:${end - top}px;left:${Math.max(0, lay.x0)}px;--c:${CARD_COLS[r.card % CARD_COLS.length]}`;
+      return d;
+    }));
   }
+
+  // ---- the frame loop: plays the queued steps and lets the fires cool; it ends when nothing glows and nothing waits ----
+  function kick() { if (on && gl && geo && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
+  function frame(now) {
+    raf = 0;
+    if (!on || !gl || !geo) return;
+    const steps = queue.take(now, last ? now - last : 16);
+    last = now;
+    waiting = Math.max(0, waiting - steps.length);
+    for (const s of steps) {
+      if (s.layers !== geo.L || s.experts !== geo.E) continue;
+      gl.flash(s.idx, Float32Array.from(s.count, levels.level), now);
+    }
+    const glows = gl.draw(now);
+    if (now - capAt > SECOND) caption(now);
+    if (glows || waiting > 0) raf = requestAnimationFrame(frame);
+  }
+  function forget() { waiting = 0; if (queue) queue.clear(); }
 
   // ---- the tooltip: hit-tested by geometry, no DOM per cell ----
   function cellFor(clientX, clientY) {
-    if (!geo || !geo.lay) return null;
-    const r = el.cv.getBoundingClientRect();
-    return cellAt(geo.lay, geo.L, geo.E, clientX - r.left, clientY - r.top);
+    if (!geo || !lay) return null;
+    const r = el.stage.getBoundingClientRect();
+    return cellAt(lay, geo.L, geo.E, clientX - r.left - left, clientY - r.top);
   }
   function showTip(cell, clientX, clientY) {
     if (!cell || !geo) return hideTip();
-    const i = cell.layer * geo.E + cell.e;
-    const rate = geo.rates[i];
-    el.tip.textContent = T("expertsView.tip", { layer: cell.layer, expert: cell.e, rate: fmtRate(rate), where: T(TIER_KEYS[tierOf(geo.tier.charCodeAt(i))]) });
+    const i = cell.layer * geo.E + cell.e, gpu = geo.card[i] >= 0 ? geo.gpus[geo.card[i]] : null;
+    const where = gpu ? T("expertsView.tipGpu", { n: gpu.index }) : T(TIER_KEYS[geo.tier[i]]);
+    el.tip.textContent = T("expertsView.tip", { layer: cell.layer, expert: cell.e, rate: fmtRate(geo.rates[i]), where });
     el.tip.hidden = false;
     const box = el.main.getBoundingClientRect(), tw = el.tip.offsetWidth, th = el.tip.offsetHeight;
     const x = clientX - box.left, y = clientY - box.top;
-    let left = x + 14, top = y + 14;
-    if (left + tw > box.width - 8) left = x - tw - 14;
+    let l = x + 14, top = y + 14;
+    if (l + tw > box.width - 8) l = x - tw - 14;
     if (top + th > box.height - 8) top = y - th - 14;
-    el.tip.style.left = Math.max(4, left) + "px";
+    el.tip.style.left = Math.max(4, l) + "px";
     el.tip.style.top = Math.max(4, top) + "px";
   }
   function hideTip() { if (el.tip) el.tip.hidden = true; }
@@ -247,61 +301,92 @@
     pinned = cellFor(at.x, at.y);          // a tap pins the tip; a tap on a gap or outside clears it
     if (pinned) showTip(pinned, at.x, at.y); else hideTip();
   }
-  function onDoc(e) { if (pinned && !el.cv.contains(e.target)) { pinned = null; hideTip(); } }
+  function onDoc(e) { if (pinned && !el.stage.contains(e.target)) { pinned = null; hideTip(); } }
+  function onScroll() { hideTip(); if (gl && geo) { gl.scroll(el.wrap.scrollTop); kick(); } }
+  function onVisible() { if (document.hidden) disconnect(); else connect(); }
 
-  // ---- polling: one request a second while the view is on screen; a 401 waits for the key ----
-  async function poll(my) {
-    if (!on || my !== seq) return;
-    if (document.hidden) return schedule(my);
+  // ---- the data: the live stream; one grid a second instead with reduced motion or while the server has no free place ----
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function disconnect() {
+    ++gen;
+    clearTimeout(timer); timer = 0;
+    if (abort) { abort.abort(); abort = null; }
+    forget();
+  }
+  function later(ms, fn) { const my = gen; clearTimeout(timer); timer = setTimeout(() => { if (on && my === gen) fn(); }, ms); }
+  function gotGrid(body) { BTLock.hide(); grid = body; render(); }
+  function locked() { blocked = true; BTLock.show(!!BTLock.key()); }
+
+  function connect() {
+    disconnect();
+    if (!on || !gl || blocked || document.hidden) return;
+    if (still()) return poll(Infinity);
+    const my = gen, mine = f => (...a) => { if (on && my === gen) f(...a); };
+    abort = new AbortController();
+    BTViews.expertsLive.openStream({
+      url: LIVE_URL, key: BTLock.key(), signal: abort.signal,
+      onGrid: mine(gotGrid),
+      onHot: mine(s => { levels.note(s.count); queue.push(s, performance.now()); waiting++; kick(); }),
+      onState: mine(kind => {
+        if (kind === "401") locked();
+        else if (kind === "503") poll(performance.now() + BUSY_MS);
+        else if (kind !== "open") later(SECOND, connect);
+      }),
+    });
+  }
+
+  // one grid a second until `until`, then the stream is tried again
+  async function poll(until) {
+    const my = gen;
     try {
       const key = BTLock.key();
-      const r = await fetch("api/experts/grid", { cache: "no-store", headers: key ? { Authorization: "Bearer " + key } : {} });
-      if (my !== seq) return;
-      if (r.status === 401) { BTLock.show(!!key); blocked = true; return; }
+      const r = await fetch(GRID_URL, { cache: "no-store", headers: key ? { Authorization: "Bearer " + key } : {} });
+      if (!on || my !== gen) return;
+      if (r.status === 401) return locked();
       if (!r.ok) throw new Error("HTTP " + r.status);
       const body = await r.json();
-      if (my !== seq) return;
-      BTLock.hide();
-      grid = body;
-      render();
-    } catch (_) { /* keep the picture on screen; the next poll tries again */ }
-    schedule(my);
-  }
-  function schedule(my) {
-    clearTimeout(timer);
-    timer = 0;
-    if (on && !blocked && my === seq) timer = setTimeout(() => poll(my), POLL_MS);
+      if (!on || my !== gen) return;
+      gotGrid(body);
+    } catch (_) { if (!on || my !== gen) return; /* keep the picture on screen; the next poll tries again */ }
+    later(SECOND, () => (performance.now() >= until ? connect() : poll(until)));
   }
 
   function start() {
     elements();
     on = true; blocked = false;
-    el.cv.addEventListener("pointermove", onMove);
-    el.cv.addEventListener("pointerleave", onLeave);
-    el.cv.addEventListener("pointerdown", onDown);
-    el.wrap.addEventListener("scroll", hideTip, { passive: true });
+    queue ??= BTViews.expertsLive.createQueue();
+    levels ??= BTViews.expertsLive.createScale();
+    gl ??= BTViews.expertsGl.create(el.cv);
+    layKey = "";
+    el.stage.addEventListener("pointermove", onMove);
+    el.stage.addEventListener("pointerleave", onLeave);
+    el.stage.addEventListener("pointerdown", onDown);
+    el.wrap.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("pointerdown", onDoc);
+    document.addEventListener("visibilitychange", onVisible);
     ro = new ResizeObserver(() => render());
     ro.observe(el.wrap);
     render();
-    poll(seq);
+    connect();
   }
   function stop() {
-    on = false; ++seq;
-    clearTimeout(timer); timer = 0;
+    on = false;
+    disconnect();
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
     if (ro) { ro.disconnect(); ro = null; }
-    if (el.cv) {
-      el.cv.removeEventListener("pointermove", onMove);
-      el.cv.removeEventListener("pointerleave", onLeave);
-      el.cv.removeEventListener("pointerdown", onDown);
-      el.wrap.removeEventListener("scroll", hideTip);
+    if (el.stage) {
+      el.stage.removeEventListener("pointermove", onMove);
+      el.stage.removeEventListener("pointerleave", onLeave);
+      el.stage.removeEventListener("pointerdown", onDown);
+      el.wrap.removeEventListener("scroll", onScroll);
     }
     document.removeEventListener("pointerdown", onDoc);
+    document.removeEventListener("visibilitychange", onVisible);
     pinned = null; at = null;
     hideTip();
   }
-  function unlocked() { if (on) { blocked = false; poll(seq); } }
-  function state(data) { metrics = data; render(); }
+  function unlocked() { if (on) { blocked = false; connect(); } }
+  function state(data) { metrics = data; if (on) render(); }
 
-  return { gridLayout, cellXY, cellAt, parseLookups, rateOf, scale, bright, build, start, stop, unlocked, state };
+  return { gridLayout, cellXY, cellAt, parseLookups, rateOf, scale, bright, build, cardRuns, cardShares, start, stop, unlocked, state };
 })();
