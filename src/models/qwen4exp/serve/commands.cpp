@@ -50,14 +50,17 @@ bool Engine::expert_grid(core::ExpertGrid& grid) {
         grid.home.assign((size_t) total, 0);
         grid.card.assign((size_t) total, -1);
         const int main_dev = home_dev();   // CUDA0's ordinal: cudaGetDevice once, on this thread
-        for (int l = 0; l < (int) g.n_layers; ++l)
+        for (int l = 0; l < (int) g.n_layers; ++l) {
+            int stage_dev = -1;   // a layer split: the layer's experts run on its stage's card, though host_res names every layer
+            for (const auto& st : stages)
+                if (l >= st->lb && l < st->le) stage_dev = st->dev;
             for (int e = 0; e < (int) g.n_expert; ++e) {
                 const int64_t p = (int64_t) l * g.n_expert + e;
                 // the card computing the pair is the first holder in the order of the home: the main card, the TP card, the
                 // layer split's stages (each one's own device), then the peers (each one's own device); -1: RAM or file
                 int card = -1;
                 bool on_gpu = (size_t) p < host_res.size() && host_res[(size_t) p] >= 0;
-                if (on_gpu) card = main_dev;
+                if (on_gpu) card = stage_dev >= 0 ? stage_dev : main_dev;
                 if (tp.active && (size_t) p < tp.host_res.size() && tp.host_res[(size_t) p] >= 0) {
                     if (!on_gpu) card = tp.dev;
                     on_gpu = true;
@@ -79,6 +82,7 @@ bool Engine::expert_grid(core::ExpertGrid& grid) {
                                                                                                  : basalt::core::ExpertHome::File);
                 grid.card[(size_t) p] = (int8_t) (on_gpu || on_peer ? card : -1);
             }
+        }
     }
     else {
         grid.home.clear();
