@@ -1,5 +1,7 @@
 /* The Experts view (web/experts.js): one canvas of hexagons in a box that scrolls when the grid is taller than the screen; the caption is the footer's line and never moves. */
 #view-experts { position: relative; }
+/* the small-screen rule lets the body grow with its content (app.css): here the box scrolls instead, so the caption stays on screen */
+body:has(> #view-experts:not([hidden])) { height: calc(100 * var(--vh)); min-height: 0; }
 .xp-wrap { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 12px 0; }
 .xp-wrap canvas { display: block; flex: none; margin: auto; }
 #foot-experts #xp-cap { color: var(--fg-2); font-family: var(--font-mono); font-size: var(--fs-meta); }

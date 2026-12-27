@@ -176,7 +176,7 @@
 
   // the canvas: one fill per bucket (four tiers at base alpha, 16 brightness levels); no loop, drawn on data and resize only
   function paint(b) {
-    const cv = el.cv, W = el.wrap.clientWidth, H = el.wrap.clientHeight;
+    const cv = el.cv, W = el.wrap.clientWidth, H = el.wrap.clientHeight - 24;   // less the padding of .xp-wrap
     if (!b || !(W > 0) || !(H > 0)) { cv.width = 0; cv.height = 0; cv.style.width = ""; cv.style.height = ""; return; }
     const lay = gridLayout(b.L, b.E, W, H);
     if (!lay) return;
