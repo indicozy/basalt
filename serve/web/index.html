@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="web/buddy.css">
 <link rel="stylesheet" href="web/config.css">
 <link rel="stylesheet" href="web/rtl.css">
+<link rel="stylesheet" href="web/experts.css">
 <script>
 // the language files: each dictionary loads when its language is picked (web/i18n.js)
 window.BASALT_LOCALE_FILES = {
@@ -44,6 +45,7 @@ window.BASALT_LOCALE_FILES = {
 <script defer src="web/console-panes.js"></script>
 <script defer src="web/app.js"></script>
 <script defer src="web/monitor.js"></script>
+<script defer src="web/experts.js"></script>
 <script defer src="web/shell.js"></script>
 </head>
 <body>
@@ -130,6 +132,11 @@ window.BASALT_LOCALE_FILES = {
   </div>
 </main>
 
+<main id="view-experts" tabindex="-1" aria-label="Basalt experts" data-i18n-aria-label="expertsView.title" hidden>
+  <div class="xp-wrap" id="xp-wrap"><canvas id="xp-cv" aria-hidden="true"></canvas></div>
+  <div class="xp-tip" id="xp-tip" role="tooltip" hidden></div>
+</main>
+
 <!-- always on screen: the newest log line (opens Logs) and the session totals -->
 <footer class="tail" id="foot-console">
   <button type="button" class="ticker" id="ticker" title="Open the logs (L)" data-i18n-title="static.main.openLogsTitle"><span id="ticker-t"></span></button>
@@ -141,6 +148,8 @@ window.BASALT_LOCALE_FILES = {
   <span class="grow" id="foot" data-i18n="static.monitor.connecting">Connecting</span>
   <span class="tot mon-keys"><b>j</b> <b>k</b> <span data-i18n="static.monitor.move">move</span> · <b>1</b>–<b>4</b> <span data-i18n="static.monitor.tabs">tabs</span> · <b>c</b> <span data-i18n="static.monitor.copyHint">copy</span></span>
 </footer>
+
+<footer class="tail" id="foot-experts" hidden><span class="grow" id="xp-cap"></span></footer>
 
 </body>
 </html>

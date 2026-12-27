@@ -1,17 +1,17 @@
 "use strict";
-/* The shell: one page, two views. "/" is the Console and "/api-monitor" is Requests; the server sends this page for both, and a click on
+/* The shell: one page, two views. "/" is the Console, "/api-monitor" is Requests and "/experts" is Experts; the server sends this page for both, and a click on
    the top bar's nav (history.pushState) or Back/Forward (popstate) switches the view without a reload, so the top bar, the chat drawer
    (a reply mid-stream included), Share, Bench and the lock screen are made once and keep their state.
    A view (app.js, monitor.js) registers as BTViews[name] = { start, stop, state?, unlocked? }. start() runs when it is shown and stop()
    when it is hidden: its polling, streams, timers and key handlers live between the two. The one state stream belongs to the shell;
    it hands each state to the view on screen. */
 const BTShell = (function () {
-  const VIEWS = { console: { path: "./", title: () => "Basalt" }, requests: { path: "api-monitor", title: () => BTI18N.t("static.monitor.basaltRequests") } };
+  const VIEWS = { console: { path: "./", title: () => "Basalt" }, requests: { path: "api-monitor", title: () => BTI18N.t("static.monitor.basaltRequests") }, experts: { path: "experts", title: () => BTI18N.t("expertsView.title") } };
   const parts = name => [document.getElementById("view-" + name), document.getElementById("foot-" + name)];
   let current = null, connect = null;
 
   // the view a URL path names: "/api-monitor" with or without a trailing slash, anything else is the Console
-  function viewOf(pathname) { return /(^|\/)api-monitor\/?$/.test(pathname) ? "requests" : "console"; }
+  function viewOf(pathname) { return /(^|\/)api-monitor\/?$/.test(pathname) ? "requests" : /(^|\/)experts\/?$/.test(pathname) ? "experts" : "console"; }
 
   function show(name, focus) {
     if (name === current) return;

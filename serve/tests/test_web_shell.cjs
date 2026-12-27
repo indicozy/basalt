@@ -9,7 +9,7 @@ const web = f => fs.readFileSync(path.join(__dirname, "../web/" + f), "utf8");
 
 function boot(url) {
   const log = [], listeners = {}, els = {};
-  const mkEl = id => ({ id, hidden: id.startsWith("view-requests") || id.startsWith("foot-requests"), focused: 0, focus() { this.focused++; log.push("focus " + id); } });
+  const mkEl = id => ({ id, hidden: /(requests|experts)/.test(id), focused: 0, focus() { this.focused++; log.push("focus " + id); } });
   const loc = { href: "", pathname: "" };
   const setUrl = u => { const x = new URL(u, "http://h/"); loc.href = x.href; loc.pathname = x.pathname; };
   setUrl(url);
@@ -17,21 +17,21 @@ function boot(url) {
     title: "", getElementById: id => els[id] || (els[id] = mkEl(id)),
     addEventListener: (t, f) => { listeners[t] = f; },
   };
-  const count = () => ({ console: { start: 0, stop: 0 }, requests: { start: 0, stop: 0 } });
+  const count = () => ({ console: { start: 0, stop: 0 }, requests: { start: 0, stop: 0 }, experts: { start: 0, stop: 0 } });
   const n = count();
   const view = name => ({ start() { n[name].start++; log.push("start " + name); }, stop() { n[name].stop++; log.push("stop " + name); } });
   const ctx = {
     document: doc, location: loc, console,
     history: { pushState(_s, _t, href) { setUrl(href); log.push("push " + loc.pathname); } },
     window: { addEventListener: (t, f) => { listeners[t] = f; } },
-    BTViews: { console: view("console"), requests: view("requests") },
+    BTViews: { console: view("console"), requests: view("requests"), experts: view("experts") },
     BTI18N: { t: k => k === "static.monitor.basaltRequests" ? "Basalt requests" : k, onChange(fn) { ctx.onLang = fn; } },
     BTBar: { page: null, init(_el, p) { this.page = p; log.push("bar " + p); }, setPage(p) { this.page = p; }, follow(cb) { ctx.onState = cb; return () => log.push("reconnect"); } },
     BTLock: { init(cb) { ctx.onKey = cb; } },
   };
   vm.runInNewContext(web("shell.js") + "\nglobalThis.BTShell = BTShell;", ctx);
   const click = (name, mods = {}) => {
-    const a = { dataset: { view: name }, href: new URL(name === "requests" ? "api-monitor" : "./", loc.href).href };
+    const a = { dataset: { view: name }, href: new URL({ requests: "api-monitor", experts: "experts" }[name] || "./", loc.href).href };
     const e = { defaultPrevented: false, button: 0, target: { closest: () => a }, preventDefault() { this.defaultPrevented = true; }, ...mods };
     listeners.click(e);
     return e;
@@ -41,17 +41,17 @@ function boot(url) {
 
 // the URL to view map: both pages, the trailing slash, anything else is the Console
 const { BTShell } = boot("/").ctx;
-for (const [p, v] of [["/", "console"], ["/api-monitor", "requests"], ["/api-monitor/", "requests"], ["/proxy/api-monitor", "requests"], ["/other", "console"], ["/api-monitor-x", "console"]])
+for (const [p, v] of [["/", "console"], ["/api-monitor", "requests"], ["/api-monitor/", "requests"], ["/proxy/api-monitor", "requests"], ["/other", "console"], ["/api-monitor-x", "console"], ["/experts", "experts"], ["/experts/", "experts"], ["/proxy/experts", "experts"], ["/experts-x", "console"]])
   assert.equal(BTShell.viewOf(p), v, p);
 
 // a cold load of each URL starts exactly its view and hides the other
-for (const [url, shown, hidden] of [["/", "console", "requests"], ["/api-monitor", "requests", "console"]]) {
+for (const [url, shown, hidden] of [["/", "console", "requests"], ["/api-monitor", "requests", "console"], ["/experts", "experts", "console"]]) {
   const t = boot(url);
   assert.equal(t.n[shown].start, 1); assert.equal(t.n[hidden].start, 0);
   assert.equal(t.els["view-" + shown].hidden, false); assert.equal(t.els["foot-" + shown].hidden, false);
   assert.equal(t.els["view-" + hidden].hidden, true); assert.equal(t.els["foot-" + hidden].hidden, true);
   assert.equal(t.ctx.BTBar.page, shown);
-  assert.equal(t.doc.title, shown === "console" ? "Basalt" : "Basalt requests");
+  assert.equal(t.doc.title, { console: "Basalt", requests: "Basalt requests", experts: "expertsView.title" }[shown]);
   assert.equal(t.els["view-" + shown].focused, 0, "a cold load leaves focus alone");
 }
 
@@ -89,6 +89,23 @@ for (const [url, shown, hidden] of [["/", "console", "requests"], ["/api-monitor
   // at every moment at most one view is running
   for (const name of ["console", "requests"]) assert.ok(t.n[name].start - t.n[name].stop <= 1);
   assert.equal(t.n.console.start - t.n.console.stop + t.n.requests.start - t.n.requests.stop, 1);
+}
+
+// Console -> Experts -> Requests by nav clicks: the third view starts and stops like the others
+{
+  const t = boot("/");
+  t.click("experts");
+  assert.equal(t.loc.pathname, "/experts");
+  assert.deepEqual([t.n.console.stop, t.n.experts.start, t.n.experts.stop], [1, 1, 0]);
+  assert.equal(t.ctx.BTBar.page, "experts");
+  assert.equal(t.els["view-experts"].hidden, false); assert.equal(t.els["foot-experts"].hidden, false);
+  assert.equal(t.els["view-console"].hidden, true); assert.equal(t.els["foot-console"].hidden, true);
+  t.click("requests");
+  assert.deepEqual([t.n.experts.stop, t.n.requests.start], [1, 1]);
+  assert.equal(t.els["view-experts"].hidden, true); assert.equal(t.els["foot-experts"].hidden, true);
+  t.setUrl("/experts"); t.listeners.popstate();
+  assert.deepEqual([t.n.experts.start, t.n.requests.stop], [2, 1]);
+  for (const name of ["console", "requests", "experts"]) assert.ok(t.n[name].start - t.n[name].stop <= 1);
 }
 
 // modified clicks and other buttons are left to the browser
