@@ -280,9 +280,9 @@ std::vector<model::ModelSession::CardExperts> GlmSession::experts_by_card() cons
     return core::tier_cards({&t, 1});
 }
 
-bool GlmSession::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
+bool GlmSession::expert_grid(core::ExpertGrid& g) {
     core::ExpertTier* const t = model_.tier();
-    return core::tier_map({&t, 1}, total, homes, routed);
+    return core::tier_grid({&t, 1}, g);
 }
 
 std::string GlmSession::info_words() const {

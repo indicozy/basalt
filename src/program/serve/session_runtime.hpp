@@ -116,8 +116,8 @@ public:
     bool adapter_decode_only(uint64_t id) const override { return sessions_[0]->adapter_decode_only(id); }
     bool restore_slot_checkpoint(int b, const ConvCheckpoint& c) override;
     LookupCounts lookup_counts() override;
-    bool expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) override {
-        return sessions_[0]->expert_map(total, homes, routed);
+    bool expert_grid(core::ExpertGrid& g) override {
+        return sessions_[0]->expert_grid(g);
     }
     bool weight_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) override {
         return sessions_[0]->weight_map(total, homes, routed);

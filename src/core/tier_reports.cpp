@@ -32,21 +32,21 @@ std::vector<model::ModelSession::CardExperts> tier_cards(Tiers tiers) {
     return out;
 }
 
-bool tier_map(Tiers tiers, int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
+bool tier_grid(Tiers tiers, ExpertGrid& g) {
     bool any = false;
-    std::vector<uint8_t> pair_home;
-    std::vector<uint32_t> lookups;
+    g.n_expert = 0;
+    g.home.clear();
+    g.lookups.clear();
     for (ExpertTier* t : tiers) {
         if (!t) continue;
         std::vector<uint8_t> c_home;
         std::vector<uint32_t> c_look;
-        t->expert_pairs(c_home, c_look);
-        pair_home.insert(pair_home.end(), c_home.begin(), c_home.end());
-        lookups.insert(lookups.end(), c_look.begin(), c_look.end());
+        t->expert_pairs(c_home, c_look);   // the take: once per tick
+        if (!any) g.n_expert = t->n_expert();
+        g.home.insert(g.home.end(), c_home.begin(), c_home.end());
+        g.lookups.insert(g.lookups.end(), c_look.begin(), c_look.end());
         any = true;
     }
-    total = (int64_t) pair_home.size();
-    expert_map_build(pair_home, lookups, homes, routed);   // one map over the tiers' pairs in layer order
     return any;
 }
 

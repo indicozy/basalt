@@ -240,7 +240,7 @@ public:
     virtual bool restore_slot_checkpoint(int b, const ConvCheckpoint& c) { (void) b; (void) c; return false; }
     /// The expert map's sample: the 576 cells over all pairs, each one's home and its lookups since the last call. False for a model
     /// without routed experts. The first call starts the counting.
-    virtual bool expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed);
+    virtual bool expert_grid(core::ExpertGrid& g);
     /// A dense model's weights as the map: `total` bytes of its layers in `kExpertMapCells` equal slices, each one's home
     /// (where most of its bytes live), the counts all 0 (core/expert_map.hpp). False for a model with experts.
     virtual bool weight_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed);

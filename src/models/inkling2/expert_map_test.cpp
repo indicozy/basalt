@@ -10,6 +10,14 @@ using namespace basalt::models::inkling2;
 
 namespace {
 int failures = 0;
+// the server's fold of one take: the cells (core::expert_map_build) over the grid
+void take_map(ResidentExpertMap& map, const std::vector<uint32_t>& counts, int n_expert, int64_t& total,
+              std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
+    basalt::core::ExpertGrid g;
+    map.take(counts, n_expert, g);
+    total = (int64_t) g.home.size();
+    basalt::core::expert_map_build(g.home, g.lookups, homes, routed);
+}
 void expect(bool ok, const char* what) {
     if (!ok) {
         std::fprintf(stderr, "FAIL %s\n", what);
@@ -26,7 +34,7 @@ int main() {
     std::vector<uint8_t> homes;
     std::vector<uint32_t> routed;
     for (size_t i = 0; i < counts.size(); ++i) counts[i] = (uint32_t) (7 * i);
-    map.take(counts, n_expert, total, homes, routed);
+    take_map(map, counts, n_expert, total, homes, routed);
     expect(total == 3072, "the total is every (layer, expert) pair");
     expect(homes.size() == 576 && routed.size() == 576, "3072 pairs: 576 cells");
     bool vram = true, zero = true;
@@ -38,10 +46,10 @@ int main() {
     expect(zero, "the first take starts the counting");
     // some lookups: pair p looked up p % 5 times, the first pair's count wrapping past 2^32
     counts[0] = 0xfffffffeu;
-    map.take(counts, n_expert, total, homes, routed);
+    take_map(map, counts, n_expert, total, homes, routed);
     for (size_t i = 0; i < counts.size(); ++i) counts[i] += (uint32_t) (i % 5);
     counts[0] = 3u;   // 0xfffffffe + 5
-    map.take(counts, n_expert, total, homes, routed);
+    take_map(map, counts, n_expert, total, homes, routed);
     bool right = true;
     for (size_t c = 0; c < routed.size(); ++c) {
         uint32_t want = 0;
@@ -50,7 +58,7 @@ int main() {
         right = right && routed[c] == want + (c == 0 ? 5u : 0u);
     }
     expect(right, "each cell's lookups since the last take");
-    map.take(counts, n_expert, total, homes, routed);
+    take_map(map, counts, n_expert, total, homes, routed);
     zero = true;
     for (uint32_t r : routed) zero = zero && r == 0;
     expect(zero, "no lookups since the last take");

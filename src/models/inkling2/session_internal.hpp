@@ -349,7 +349,7 @@ public:
     ExpertCounts expert_counts() const override;
     std::vector<CardExperts> experts_by_card() const override;
     double off_card_expert_share() const override;
-    bool expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) override;
+    bool expert_grid(core::ExpertGrid& g) override;
     std::string info_words() const override;
 
 private:

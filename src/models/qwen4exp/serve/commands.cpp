@@ -40,12 +40,13 @@ basalt::program::serve::LookupCounts Engine::lookup_counts() {
 }
 
 // an expert's home as the start's tier report (report_expert_tiers) counts it: a card's cache, the peer tier, RAM, the file
-bool Engine::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
+bool Engine::expert_grid(core::ExpertGrid& grid) {
     basalt::core::ExpertMapTally& m = drive.d.map;
     if (!m.is_open()) m.open((int) g.n_layers, (int) g.n_expert);
-    total = m.total();
+    const int64_t total = m.total();
+    grid.n_expert = (int) g.n_expert;   // g is the engine's model geometry, not the grid
     const bool ram_ok = srcp == &src && src.complement_ready(), arena = srcp != &src;
-    std::vector<uint8_t> pair_home((size_t) total);
+    grid.home.assign((size_t) total, 0);
     for (int l = 0; l < (int) g.n_layers; ++l)
         for (int e = 0; e < (int) g.n_expert; ++e) {
             const int64_t p = (int64_t) l * g.n_expert + e;
@@ -54,22 +55,20 @@ bool Engine::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector
             for (const auto& st : stages) on_gpu = on_gpu || st->cache.slot_of(l, e) >= 0;
             bool on_peer = peer.valid() && peer.has(l, e);
             for (const auto& xpe : xpeers) on_peer = on_peer || (xpe->valid() && xpe->has(l, e));
-            pair_home[(size_t) p] = (uint8_t) (on_gpu ? basalt::core::ExpertHome::Vram : on_peer ? basalt::core::ExpertHome::Peer
+            grid.home[(size_t) p] = (uint8_t) (on_gpu ? basalt::core::ExpertHome::Vram : on_peer ? basalt::core::ExpertHome::Peer
                                                : arena || (ram_ok && src.has_resident(l, e)) ? basalt::core::ExpertHome::Ram
                                                                                              : basalt::core::ExpertHome::File);
         }
-    std::vector<uint32_t> lookups;
-    m.take(lookups);
+    m.take(grid.lookups);
     // the zero-doorbell windows plan on the device and never show the host their routing: their counts come from the
     // plan kernels' tally, the lookups since the last map added to the host's own
     if (basalt::core::route_tally_read(total, tally_now_)) {
         if (tally_prev_.size() == tally_now_.size()) {
-            for (size_t p = 0; p < tally_now_.size() && p < lookups.size(); ++p)
-                lookups[p] += tally_now_[p] - tally_prev_[p];   // wraps as the counts do
+            for (size_t p = 0; p < tally_now_.size() && p < grid.lookups.size(); ++p)
+                grid.lookups[p] += tally_now_[p] - tally_prev_[p];   // wraps as the counts do
         }
         tally_prev_.swap(tally_now_);
     }
-    basalt::core::expert_map_build(pair_home, lookups, homes, routed);
     return true;
 }
 

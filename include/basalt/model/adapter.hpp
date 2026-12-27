@@ -9,6 +9,7 @@
 #include "basalt/core/checkpoint_regions.hpp"
 #include "basalt/core/window_clock.hpp"
 #include "basalt/core/decode_host_timing.hpp"
+#include "basalt/core/expert_map.hpp"
 #include "basalt/core/window_parts.hpp"
 #include "basalt/kernels/cpu/pool.hpp"
 #include "basalt/kernels/sampler.hpp"
@@ -559,9 +560,10 @@ public:
     /// The KV pages each card holds that no session maps: a --kv-pool floor's free pages (core::KvReservoir::free_bytes).
     /// The model's whole count, the same from any of its sessions; empty without a floor.
     virtual std::vector<CardKv> kv_unmapped_by_card() const;
-    /// The server's expert map (core/expert_map.hpp): the 576 cells over `total` pairs (core/expert_map.hpp), each one's home (core::ExpertHome) and its
-    /// decode lookups since the last call; the first call starts the counting. False without routed experts.
-    virtual bool expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed);
+    /// The server's expert grid (core/expert_map.hpp): every (layer, expert) pair's home (core::ExpertHome) and its
+    /// decode lookups since the last call, layer-major, with g.n_expert experts per layer; the first call starts the
+    /// counting. One take per tick. False without routed experts.
+    virtual bool expert_grid(core::ExpertGrid& g);
     /// A dense model's weights as the server's map (core::weight_map_build): `total` bytes of its layers, kExpertMapCells
     /// cells each with its home (core::ExpertHome) and a count of 0. False for a model with routed experts.
     virtual bool weight_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed);

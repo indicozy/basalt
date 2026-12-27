@@ -74,7 +74,7 @@ public:
     /// drafter's tier left out as it is in `expert_counts`.
     std::vector<CardExperts> experts_by_card() const override;
     /// Where each routed expert lives now, for that command's expert-map line.
-    bool expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) override;
+    bool expert_grid(core::ExpertGrid& g) override;
     /// The INFO line's words: the expert tiers' sizes, the cache format and the experts only the file holds. The
     /// drafter's tier counts here, unlike in `expert_counts`: a draft reads its experts from the file too.
     std::string info_words() const override;

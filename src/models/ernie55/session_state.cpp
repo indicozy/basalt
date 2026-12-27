@@ -505,8 +505,8 @@ std::vector<ErnieSession::CardKv> ErnieSession::kv_unmapped_by_card() const {
 }
 
 // The two cards' tiers cover the MoE layers in one contiguous range each, so their maps join in order.
-bool ErnieSession::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
-    return core::tier_map(tiers(), total, homes, routed);
+bool ErnieSession::expert_grid(core::ExpertGrid& g) {
+    return core::tier_grid(tiers(), g);
 }
 
 std::string ErnieSession::info_words() const {

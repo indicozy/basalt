@@ -79,8 +79,8 @@ Session::ExpertCounts Session::expert_counts() const {
 
 std::vector<Session::CardExperts> Session::experts_by_card() const { return e_.cards_experts(); }
 
-bool Session::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
-    return e_.expert_map(total, homes, routed);
+bool Session::expert_grid(core::ExpertGrid& g) {
+    return e_.expert_grid(g);
 }
 
 std::string Session::info_words() const { return e_.info_words(); }

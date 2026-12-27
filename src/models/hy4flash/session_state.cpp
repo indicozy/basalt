@@ -113,8 +113,8 @@ std::vector<Session::CardKv> Session::kv_unmapped_by_card() const {
     return out;
 }
 
-bool Session::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
-    return core::tier_map(tiers(), total, homes, routed);
+bool Session::expert_grid(core::ExpertGrid& g) {
+    return core::tier_grid(tiers(), g);
 }
 
 std::string Session::info_words() const {

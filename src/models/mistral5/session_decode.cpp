@@ -316,10 +316,10 @@ model::Result Session::set_vram_reserve(int64_t mib, int64_t& expert_slots) {
     return {};
 }
 
-bool Session::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
+bool Session::expert_grid(core::ExpertGrid& g) {
     if (m_.tp2()) return false;   // the tensor pair's store keeps no per-card home map
     core::ExpertTier* const t = m_.tier();
-    return core::tier_map({&t, 1}, total, homes, routed);
+    return core::tier_grid({&t, 1}, g);
 }
 
 // The share of the routed experts no card holds (tensor mode; the start's window policy). One card and peer report none.

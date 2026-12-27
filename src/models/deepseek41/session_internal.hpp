@@ -191,7 +191,7 @@ public:
     void end_serving() override;
     std::vector<CardExperts> experts_by_card() const override;
     double off_card_expert_share() const override;
-    bool expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) override;
+    bool expert_grid(core::ExpertGrid& g) override;
     std::string info_words() const override;
     size_t cells_bytes(int64_t positions) const override;
     bool copies_cells() const override { return m_.single_gpu() && m_.sessions() > 1; }

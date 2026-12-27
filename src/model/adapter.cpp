@@ -116,8 +116,8 @@ std::vector<ModelSession::CardKv> ModelSession::kv_by_card() const { return {}; 
 
 std::vector<ModelSession::CardKv> ModelSession::kv_unmapped_by_card() const { return {}; }
 
-bool ModelSession::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
-    (void) total; (void) homes; (void) routed;
+bool ModelSession::expert_grid(core::ExpertGrid& g) {
+    (void) g;
     return false;
 }
 

@@ -145,7 +145,12 @@ void Runtime::stats_tick(bool force) {
     int64_t total = 0;
     std::vector<uint8_t> homes;
     std::vector<uint32_t> routed;
-    if (expert_map(total, homes, routed)) out += ConsoleStats::map_line("experts", total, homes, routed);
+    core::ExpertGrid grid;   // the one take of this tick: the XMAP cells fold it
+    if (expert_grid(grid)) {
+        total = (int64_t) grid.home.size();
+        core::expert_map_build(grid.home, grid.lookups, homes, routed);
+        out += ConsoleStats::map_line("experts", total, homes, routed);
+    }
     else if (weight_map(total, homes, routed)) out += ConsoleStats::map_line("weights", total, homes, routed);
     std::string cards;
     for (const CardFacts& c : card_facts()) {

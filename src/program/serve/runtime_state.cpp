@@ -14,8 +14,8 @@ Runtime::Runtime(basalt::program::CommonOptions& options, basalt::core::ModelFil
                     basalt::core::diagnostics().gap_warnings_all);
 }
 
-bool Runtime::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
-    (void) total; (void) homes; (void) routed;
+bool Runtime::expert_grid(core::ExpertGrid& g) {
+    (void) g;
     return false;
 }
 

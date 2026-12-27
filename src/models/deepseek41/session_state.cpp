@@ -134,8 +134,8 @@ double Session::off_card_expert_share() const {
     return std::clamp((double) (total - on_card) / (double) total, 0.0, 1.0);
 }
 
-bool Session::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
-    return core::tier_map(tiers(), total, homes, routed);
+bool Session::expert_grid(core::ExpertGrid& g) {
+    return core::tier_grid(tiers(), g);
 }
 
 std::string Session::info_words() const {

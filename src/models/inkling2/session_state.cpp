@@ -552,9 +552,9 @@ double Session::off_card_expert_share() const {
     return std::clamp((double) off / (double) expert_pairs(), 0.0, 1.0);
 }
 
-bool Session::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {
+bool Session::expert_grid(core::ExpertGrid& g) {
     if (!refresh_tally()) return false;
-    map_.take(tally_h_, g_.n_expert, total, homes, routed);
+    map_.take(tally_h_, g_.n_expert, g);
     return true;
 }
 

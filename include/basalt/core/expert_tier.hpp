@@ -418,6 +418,8 @@ public:
     /// The tier's pairs (layer-major) with each one's home (core::ExpertHome) and its lookups since the last call (the first
     /// call starts counting them): what core::tier_map joins over a session's tiers into the server's one map.
     void expert_pairs(std::vector<uint8_t>& pair_home, std::vector<uint32_t>& lookups);
+    /// Experts per layer (the pairs of expert_pairs are layer-major over this).
+    int n_expert() const { return n_expert_; }
     /// Append the learned order of this tier's slice of the model, with global layer numbers.
     void append_profile(std::vector<std::pair<int32_t, int32_t>>& pairs) const;
 
