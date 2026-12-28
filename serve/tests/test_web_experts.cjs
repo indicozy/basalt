@@ -7,6 +7,8 @@ const vm = require("node:vm");
 
 const src = fs.readFileSync(path.join(__dirname, "../web/experts.js"), "utf8");
 const ctx = {};
+// the page loads the live module first; experts.js builds its redraw gate from it
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../web/experts-live.js"), "utf8"), ctx);
 vm.runInNewContext(src, ctx);
 const X = ctx.BTViews.experts;
 

@@ -207,7 +207,57 @@ const bytes = new TextEncoder().encode(text);
     }
     assert.deepEqual(log, [name]);
   }
-  console.log("test_web_experts_live: ok");
+// Redraw gate: ticks at a refresh rate, +-0.5 ms of deterministic jitter; the gate's draws are checked against 60 fps.
+{
+  const ticksOf = (hz, ms, from = 0) => {
+    const out = [];
+    for (let i = 0; ; i++) {
+      const t = from + (i * 1000) / hz + 0.5 * Math.sin(i * 78.233);
+      if (t >= from + ms) break;
+      out.push(t);
+    }
+    return out;
+  };
+  const drawsOf = (fps, times) => {
+    const gate = L.createGate(fps);
+    return times.filter((t) => gate.due(t));
+  };
+  const step = 1000 / 60;
+  for (const hz of [60, 144, 180]) {
+    const ticks = ticksOf(hz, 2000);
+    const draws = drawsOf(60, ticks);
+    assert.ok(Math.abs(draws.length - 120) <= 120 * 0.03, `${hz} Hz: ${draws.length} draws in 2 s`);
+    // never above 60 fps: the k-th draw is no earlier than (k-1) intervals after the first, less the 1 ms slack
+    draws.forEach((t, k) => assert.ok((k * step) <= (t - draws[0]) + 1 + EPS, `${hz} Hz: draw ${k} too early`));
+    if (hz === 60) assert.equal(draws.length, ticks.length, "60 Hz skipped a tick");
+  }
+  // a 5 s pause: no burst after it, and the draws resume on the rate
+  for (const hz of [60, 144]) {
+    const before = ticksOf(hz, 1000);
+    const after = ticksOf(hz, 1000, 6000);
+    const gate = L.createGate(60);
+    const drawn = [...before, ...after].filter((t) => gate.due(t));
+    // the rule catches up once: one extra draw at the resume, then the rate holds
+    const first = drawn.filter((t) => t >= 6000 && t < 7000).length;
+    const steady = drawn.filter((t) => t >= 6100 && t < 7000).length;
+    assert.ok(first <= 62, `${hz} Hz after a pause: ${first} draws in 1 s`);
+    assert.ok(steady <= 55, `${hz} Hz after a pause: ${steady} draws in the 0.9 s after the catch-up`);
+    assert.ok(steady >= 52, `${hz} Hz after a pause: only ${steady} draws in the 0.9 s after the catch-up`);
+  }
+  // no limit: fps 0, negative, NaN and Infinity draw every tick
+  const ticks = ticksOf(180, 500);
+  for (const fps of [0, -5, NaN, Infinity]) {
+    assert.equal(drawsOf(fps, ticks).length, ticks.length, `fps ${fps} limited`);
+  }
+  // reset: the first call after a reset is due again
+  const g = L.createGate(60);
+  assert.equal(g.due(100), true);
+  assert.equal(g.due(101), false);
+  g.reset();
+  assert.equal(g.due(101), true);
+}
+
+console.log("test_web_experts_live: ok");
 })().catch((e) => {
   console.error(e);
   process.exit(1);

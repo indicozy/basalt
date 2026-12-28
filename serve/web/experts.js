@@ -116,6 +116,7 @@
   const TIER_KEYS = ["expertsView.vram", "expertsView.peer", "expertsView.ram", "expertsView.file"];
   const CARD_COLS = ["#c2cad0", "#5f9fd8", "#9a86e0", "#6fb89a", "#c9a25a", "#c77f9b", "#7fb2b8", "#a3a86a"];   // base tint per GPU
   const LABELS_W = 56;                     // CSS pixels kept free on the left for the GPU labels
+  const MAX_FPS = 60;                      // the most redraws a second; a higher refresh rate skips the extra ticks
   const GRID_URL = "api/experts/grid", LIVE_URL = "api/experts/live";
   const SECOND = 1000, BUSY_MS = 10000;    // the poll and reconnect pause; the pause when the server has no free place
 
@@ -131,6 +132,7 @@
   let on = false, gen = 0, timer = 0, blocked = false, ro = null, abort = null;
   let gl = null, raf = 0, last = 0, capAt = 0;
   let queue = null, levels = null, waiting = 0;   // steps received and not yet played
+  const gate = BTViews.expertsLive.createGate(MAX_FPS);   // decides which frame ticks draw
   let metrics = null;                      // the /metrics state from the shell's stream
   let grid = null;                         // the last grid answer
   let geo = null;                          // the grid on screen: { L, E, rates, tier, card, gpus, top }
@@ -250,10 +252,11 @@
   }
 
   // ---- the frame loop: plays the queued steps and lets the fires cool; it ends when nothing glows and nothing waits ----
-  function kick() { if (on && gl && geo && !raf) { last = 0; raf = requestAnimationFrame(frame); } }
+  function kick() { if (on && gl && geo && !raf) { last = 0; gate.reset(); raf = requestAnimationFrame(frame); } }
   function frame(now) {
     raf = 0;
     if (!on || !gl || !geo) return;
+    if (!gate.due(now)) { raf = requestAnimationFrame(frame); return; }
     const steps = queue.take(now, last ? now - last : 16);
     last = now;
     waiting = Math.max(0, waiting - steps.length);

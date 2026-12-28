@@ -225,5 +225,22 @@
     say("end");
   }
 
-  return { decodePairs, createQueue, createScale, openStream };
+  // ---- the redraw gate: a deadline that moves by one interval per draw, so the rate holds without drift or a burst ----
+  function createGate(fps) {
+    const limited = Number.isFinite(fps) && fps > 0;
+    const step = limited ? 1000 / fps : 0;
+    let next = null;                       // the next deadline, in ms; null until the first call after a reset
+    return {
+      due(now) {
+        if (!limited) return true;
+        if (next === null) next = now;
+        if (now < next - 1) return false;
+        next = now - next > step ? Math.max(next + step, now) : next + step;
+        return true;
+      },
+      reset() { next = null; },
+    };
+  }
+
+  return { decodePairs, createQueue, createScale, createGate, openStream };
 })();
