@@ -6,7 +6,7 @@
    edges. No library, no fallback: create() returns null without WebGL2. The pure parts (heat, pick rule, epoch, colour
    ramp) are exported as _pure for the node tests. */
 (globalThis.BTViews ??= {}).expertsGl = (() => {
-  // the fire curve, in ms and heat 0..1 (see research/basalt-expert-hex-live-spec.md, 3b)
+  // the fire curve, in ms and heat 0..1
   const RISE_MS = 50;                  // a pick climbs from `from` to `to` in this long, ease-out
   const FAST_MS = 140;                 // the white heat's cooling time constant
   const SLOW_MS = 800;                 // the red embers' cooling time constant
